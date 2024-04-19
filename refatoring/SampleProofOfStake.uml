@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Diagram>
+  <ID>JAVA</ID>
+  <OriginalElement>simblock.node.consensus.SampleProofOfStake</OriginalElement>
+  <nodes>
+    <node x="548.0" y="783.0">simblock.node.task.BlockMessageTask</node>
+    <node x="445.0" y="917.5">simblock.node.consensus.AbstractConsensusAlgo</node>
+    <node x="1140.0" y="622.0">simblock.node.task.AbstractMessageTask</node>
+    <node x="1520.0" y="783.0">simblock.node.task.BusyMessageTask</node>
+    <node x="139.73260073260064" y="622.0">simblock.node.task.AbstractMintingTask</node>
+    <node x="271.0" y="1066.5">simblock.node.consensus.ProofOfWorkEth</node>
+    <node x="0.0" y="1154.0">simblock.simulator.Network</node>
+    <node x="0.0" y="371.0">simblock.node.block.PoW_GHOSTBlock</node>
+    <node x="55.0" y="1054.0">simblock.node.routing.BitcoinCoreTable</node>
+    <node x="2.0" y="220.0">simblock.node.block.ProofOfWorkBlock</node>
+    <node x="1032.0" y="906.0">simblock.settings.SimulationConfiguration</node>
+    <node x="134.0" y="0.0">simblock.node.block.Block</node>
+    <node x="415.0" y="0.0">simblock.node.Node</node>
+    <node x="844.0" y="986.0">simblock.node.block.Coinage</node>
+    <node x="1340.0" y="794.5">simblock.node.task.RecMessageTask</node>
+    <node x="744.0" y="794.5">simblock.node.task.InvMessageTask</node>
+    <node x="0.0" y="906.0">simblock.node.routing.AbstractRoutingTable</node>
+    <node x="607.0" y="1066.5">simblock.node.consensus.SampleProofOfStake</node>
+    <node x="855.5" y="906.0">java.lang.Cloneable</node>
+    <node x="0.0" y="807.0">simblock.node.task.PoWMiningTask</node>
+    <node x="245.0" y="930.0">java.lang.SuppressWarnings</node>
+    <node x="1729.0" y="794.5">simblock.node.task.GetBlockTxnMessageTask</node>
+    <node x="924.0" y="783.0">simblock.node.task.CmpctBlockMessageTask</node>
+    <node x="282.0" y="1154.0">simblock.simulator.Main</node>
+    <node x="451.0" y="1066.5">simblock.node.consensus.ProofOfWork</node>
+    <node x="1807.0" y="906.0">simblock.simulator.Simulator</node>
+    <node x="1562.0" y="906.0">simblock.simulator.SimulateRandomEvent</node>
+    <node x="344.0" y="807.0">simblock.node.task.SampleStakingTask</node>
+    <node x="692.0" y="517.0">simblock.node.task.Task</node>
+    <node x="172.0" y="807.0">simblock.node.task.EthMiningTask</node>
+    <node x="1160.0" y="794.5">simblock.node.task.RSTMessageTask</node>
+    <node x="1309.0" y="906.0">simblock.settings.NetworkConfiguration</node>
+    <node x="149.0" y="1154.0">simblock.simulator.Timer</node>
+    <node x="198.0" y="220.0">simblock.node.block.SamplePoSBlock</node>
+  </nodes>
+  <notes />
+  <edges>
+    <edge source="simblock.node.task.BlockMessageTask" target="simblock.node.task.AbstractMessageTask">
+      <point x="0.0" y="-39.0" />
+      <point x="636.0" y="743.0" />
+      <point x="1154.2857142857142" y="743.0" />
+      <point x="-85.71428571428578" y="50.5" />
+    </edge>
+    <edge source="simblock.node.task.BusyMessageTask" target="simblock.node.task.AbstractMessageTask">
+      <point x="0.0" y="-39.0" />
+      <point x="1614.5" y="753.0" />
+      <point x="1297.142857142857" y="753.0" />
+      <point x="57.14285714285711" y="50.5" />
+    </edge>
+    <edge source="simblock.node.consensus.ProofOfWork" target="java.lang.SuppressWarnings">
+      <point x="-34.0" y="-15.0" />
+      <point x="485.0" y="1024.0" />
+      <point x="355.0" y="1024.0" />
+      <point x="22.0" y="15.0" />
+    </edge>
+    <edge source="simblock.node.task.SampleStakingTask" target="simblock.node.task.AbstractMintingTask">
+      <point x="0.0" y="-15.0" />
+      <point x="436.0" y="763.0" />
+      <point x="306.3992673992673" y="763.0" />
+      <point x="66.66666666666669" y="50.5" />
+    </edge>
+    <edge source="simblock.node.consensus.SampleProofOfStake" target="java.lang.SuppressWarnings">
+      <point x="-48.0" y="-15.0" />
+      <point x="655.0" y="1014.0" />
+      <point x="399.0" y="1014.0" />
+      <point x="66.0" y="15.0" />
+    </edge>
+    <edge source="simblock.node.task.EthMiningTask" target="simblock.node.task.AbstractMintingTask">
+      <point x="0.0" y="-15.0" />
+      <point x="248.0" y="763.0" />
+      <point x="239.73260073260064" y="763.0" />
+      <point x="0.0" y="50.5" />
+    </edge>
+    <edge source="simblock.node.block.Coinage" target="java.lang.Cloneable">
+      <point x="0.0" y="-50.5" />
+      <point x="0.0" y="15.0" />
+    </edge>
+    <edge source="simblock.node.task.InvMessageTask" target="simblock.node.task.AbstractMessageTask">
+      <point x="0.0" y="-27.5" />
+      <point x="824.0" y="753.0" />
+      <point x="1182.857142857143" y="753.0" />
+      <point x="-57.14285714285711" y="50.5" />
+    </edge>
+    <edge source="simblock.node.task.CmpctBlockMessageTask" target="simblock.node.task.AbstractMessageTask">
+      <point x="0.0" y="-39.0" />
+      <point x="1032.0" y="763.0" />
+      <point x="1211.4285714285713" y="763.0" />
+      <point x="-28.57142857142867" y="50.5" />
+    </edge>
+    <edge source="simblock.node.consensus.ProofOfWork" target="simblock.node.consensus.AbstractConsensusAlgo">
+      <point x="34.0" y="-15.0" />
+      <point x="0.0" y="27.5" />
+    </edge>
+    <edge source="simblock.node.block.PoW_GHOSTBlock" target="simblock.node.block.ProofOfWorkBlock">
+      <point x="0.0" y="-50.5" />
+      <point x="0.0" y="50.5" />
+    </edge>
+    <edge source="simblock.node.consensus.ProofOfWorkEth" target="java.lang.SuppressWarnings">
+      <point x="-40.0" y="-15.0" />
+      <point x="-22.0" y="15.0" />
+    </edge>
+    <edge source="simblock.node.task.RSTMessageTask" target="simblock.node.task.AbstractMessageTask">
+      <point x="0.0" y="-27.5" />
+      <point x="0.0" y="50.5" />
+    </edge>
+    <edge source="simblock.node.routing.BitcoinCoreTable" target="java.lang.SuppressWarnings">
+      <point x="49.0" y="-27.5" />
+      <point x="202.0" y="1034.0" />
+      <point x="267.0" y="1034.0" />
+      <point x="-66.0" y="15.0" />
+    </edge>
+    <edge source="simblock.node.task.AbstractMintingTask" target="simblock.node.task.Task">
+      <point x="0.0" y="-50.5" />
+      <point x="239.73260073260064" y="597.0" />
+      <point x="718.0" y="597.0" />
+      <point x="-26.0" y="27.5" />
+    </edge>
+    <edge source="simblock.node.task.AbstractMessageTask" target="simblock.node.task.Task">
+      <point x="0.0" y="-50.5" />
+      <point x="1240.0" y="597.0" />
+      <point x="770.0" y="597.0" />
+      <point x="26.0" y="27.5" />
+    </edge>
+    <edge source="simblock.node.block.SamplePoSBlock" target="simblock.node.block.Block">
+      <point x="0.0" y="-50.5" />
+      <point x="284.0" y="195.0" />
+      <point x="213.5" y="195.0" />
+      <point x="26.5" y="85.0" />
+    </edge>
+    <edge source="simblock.node.consensus.ProofOfWorkEth" target="simblock.node.consensus.AbstractConsensusAlgo">
+      <point x="40.0" y="-15.0" />
+      <point x="391.0" y="1034.0" />
+      <point x="481.0" y="1034.0" />
+      <point x="-72.0" y="27.5" />
+    </edge>
+    <edge source="simblock.node.task.RecMessageTask" target="simblock.node.task.AbstractMessageTask">
+      <point x="0.0" y="-27.5" />
+      <point x="1420.0" y="763.0" />
+      <point x="1268.5714285714284" y="763.0" />
+      <point x="28.57142857142844" y="50.5" />
+    </edge>
+    <edge source="simblock.node.task.GetBlockTxnMessageTask" target="simblock.node.task.AbstractMessageTask">
+      <point x="0.0" y="-27.5" />
+      <point x="1841.0" y="743.0" />
+      <point x="1325.7142857142858" y="743.0" />
+      <point x="85.71428571428578" y="50.5" />
+    </edge>
+    <edge source="simblock.node.task.PoWMiningTask" target="simblock.node.task.AbstractMintingTask">
+      <point x="0.0" y="-15.0" />
+      <point x="76.0" y="763.0" />
+      <point x="173.06593406593402" y="763.0" />
+      <point x="-66.66666666666669" y="50.5" />
+    </edge>
+    <edge source="simblock.node.block.ProofOfWorkBlock" target="simblock.node.block.Block">
+      <point x="0.0" y="-50.5" />
+      <point x="90.0" y="195.0" />
+      <point x="160.5" y="195.0" />
+      <point x="-26.5" y="85.0" />
+    </edge>
+    <edge source="simblock.node.routing.BitcoinCoreTable" target="simblock.node.routing.AbstractRoutingTable">
+      <point x="-49.0" y="-27.5" />
+      <point x="0.0" y="39.0" />
+    </edge>
+    <edge source="simblock.node.consensus.SampleProofOfStake" target="simblock.node.consensus.AbstractConsensusAlgo">
+      <point x="48.0" y="-15.0" />
+      <point x="751.0" y="1004.0" />
+      <point x="625.0" y="1004.0" />
+      <point x="72.0" y="27.5" />
+    </edge>
+  </edges>
+  <settings layout="Hierarchic Group" zoom="1.287363304981774" x="726.0986314299197" y="347.4176498348277" />
+  <SelectedNodes />
+  <Categories>
+    <Category>Properties</Category>
+  </Categories>
+  <SCOPE>All</SCOPE>
+  <VISIBILITY>private</VISIBILITY>
+</Diagram>
+

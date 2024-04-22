@@ -1,9 +1,9 @@
 package simblock.node.consensus;
 
+import simblock.node.node.MiningEnd;
 import simblock.node.block.Block;
 import simblock.node.block.PoW_GHOSTBlock;
 
-import simblock.node.Node;
 import simblock.node.task.EthMiningTask;
 
 import java.math.BigInteger;
@@ -15,8 +15,8 @@ import static simblock.simulator.Main.random;
  */
 @SuppressWarnings("unused")
 public class ProofOfWorkEth extends AbstractConsensusAlgo {
-    public ProofOfWorkEth(Node selfNode) {
-        super(selfNode);
+    public ProofOfWorkEth(MiningEnd selfMiningEnd) {
+        super(selfMiningEnd);
     }
 
     /**
@@ -24,17 +24,17 @@ public class ProofOfWorkEth extends AbstractConsensusAlgo {
      */
     @Override
     public EthMiningTask minting() {
-        Node selfNode = super.getSelfNode();
-        PoW_GHOSTBlock parent = (PoW_GHOSTBlock) selfNode.getBlock();
+        MiningEnd selfMiningEnd = super.getSelfNode();
+        PoW_GHOSTBlock parent = (PoW_GHOSTBlock) selfMiningEnd.getBlock();
         BigInteger difficulty = parent.getNextDifficulty();
         double p = 1.0 / difficulty.doubleValue();
         double u = random.nextDouble();
         long interval = (long) (Math.log(u) / Math.log(
-                1.0 - p) / selfNode.getMiningPower());
+                1.0 - p) / selfMiningEnd.getMiningPower());
         if(interval< INTERVAL){
             System.out.println(interval);
         }
-        return p <= Math.pow(2, -53) ? null : new EthMiningTask(selfNode, interval, difficulty, selfNode.generateUncleA(), selfNode.generateUncleB());
+        return p <= Math.pow(2, -53) ? null : new EthMiningTask(selfMiningEnd, interval, difficulty, selfMiningEnd.generateUncleA(), selfMiningEnd.generateUncleB());
     }
 
     /**

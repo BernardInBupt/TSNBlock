@@ -16,8 +16,8 @@
 
 package simblock.simulator;
 
+import simblock.node.node.MiningEnd;
 import simblock.node.block.Block;
-import simblock.node.Node;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -39,7 +39,7 @@ public class Simulator {
   /**
    * A list of nodes that will be used in a simulation.
    */
-  private static final ArrayList<Node> simulatedNodes = new ArrayList<>();
+  private static final ArrayList<MiningEnd> SIMULATED_MINING_ENDS = new ArrayList<>();
 
   /**
    * The target block interval in milliseconds.
@@ -52,8 +52,8 @@ public class Simulator {
    *
    * @return the array list
    */
-  public static ArrayList<Node> getSimulatedNodes() {
-    return simulatedNodes;
+  public static ArrayList<MiningEnd> getSimulatedNodes() {
+    return SIMULATED_MINING_ENDS;
   }
 
   /**
@@ -77,19 +77,19 @@ public class Simulator {
   /**
    * Add node to the list of simulated nodes.
    *
-   * @param node the node
+   * @param miningEnd the node
    */
-  public static void addNode(Node node) {
-    simulatedNodes.add(node);
+  public static void addNode(MiningEnd miningEnd) {
+    SIMULATED_MINING_ENDS.add(miningEnd);
   }
 
   /**
    * Remove node from the list of simulated nodes.
    *
-   * @param node the node
+   * @param miningEnd the node
    */
-  public static void removeNode(Node node) {
-    simulatedNodes.remove(node);
+  public static void removeNode(MiningEnd miningEnd) {
+    SIMULATED_MINING_ENDS.remove(miningEnd);
   }
 
   /**
@@ -98,8 +98,8 @@ public class Simulator {
    *
    */
   public static void clearNode() {
-    while(simulatedNodes.size() != 0){
-      simulatedNodes.remove(0);
+    while(SIMULATED_MINING_ENDS.size() != 0){
+      SIMULATED_MINING_ENDS.remove(0);
     }
   }
 
@@ -108,14 +108,14 @@ public class Simulator {
    * neighbor to all simulated
    * nodes.
    *
-   * @param node the node
+   * @param miningEnd the node
    */
   @SuppressWarnings("unused")
-  public static void addNodeWithConnection(Node node) {
-    node.joinNetwork();
-    addNode(node);
-    for (Node existingNode : simulatedNodes) {
-      existingNode.addNeighbor(node);
+  public static void addNodeWithConnection(MiningEnd miningEnd) {
+    miningEnd.joinNetwork();
+    addNode(miningEnd);
+    for (MiningEnd existingMiningEnd : SIMULATED_MINING_ENDS) {
+      existingMiningEnd.addNeighbor(miningEnd);
     }
   }
 
@@ -140,9 +140,9 @@ public class Simulator {
    * block propagation information is created.
    *
    * @param block the block
-   * @param node  the node
+   * @param miningEnd  the node
    */
-  public static void arriveBlock(Block block, Node node) {
+  public static void arriveBlock(Block block, MiningEnd miningEnd) {
     // 记录区块抵达节点的传播时间
 
     // If block is already seen by any node
@@ -153,10 +153,10 @@ public class Simulator {
       );
 
       // Update information for the new block
-      propagation.put(node.getNodeID(), getCurrentTime() - block.getTime());
-//      if(propagation.get(node.getNodeID())>5000){
-//        System.out.println(propagation.get(node.getNodeID()));
-//      }
+      propagation.put(miningEnd.getNodeID(), getCurrentTime() - block.getTime());
+      // if(propagation.get(node.getNodeID())>5000){
+      //   System.out.println(propagation.get(node.getNodeID()));
+      // }
     } else {
       // If the block has not been seen by any node and there is ||no memory|| allocated
       // TODO move magic number to constant
@@ -176,10 +176,11 @@ public class Simulator {
 
       }
       // If the block has not been seen by any node and there is additional memory
+      // 记录该节点收到该区块的时间
       LinkedHashMap<Integer, Long> propagation = new LinkedHashMap<>();
       // propagation   (节点ID，该节点收到该区块的时间：区别于接受区块)
       // propagation.put(node.getNodeID(), getCurrentTime() - block.getTime());
-      propagation.put(node.getNodeID(), getCurrentTime() - block.getTime());
+      propagation.put(miningEnd.getNodeID(), getCurrentTime() - block.getTime());
       // Record the block as seen
       observedBlocks.add(block);
       // Record the propagation time
@@ -197,7 +198,7 @@ public class Simulator {
    * node of the <em>node_ID</em> is reached.
    *
    * @param block       the block
-   * @param propagation the propagation of the provided block as a list of {@link Node} IDs and
+   * @param propagation the propagation of the provided block as a list of {@link MiningEnd} IDs and
    *                    propagation times
    */
   public static void printPropagation(Block block, LinkedHashMap<Integer, Long> propagation) {
@@ -266,8 +267,8 @@ public class Simulator {
       printPropagation(b, observedPropagations.get(observedBlocks.indexOf(b)));
     }
 
-//    for (int i = 0; i < observedBlocks.size(); i++) {
-//      printPropagation(observedBlocks.get(i), observedPropagations.get(i));
-//    }
+   // for (int i = 0; i < observedBlocks.size(); i++) {
+   //   printPropagation(observedBlocks.get(i), observedPropagations.get(i));
+   // }
   }
 }

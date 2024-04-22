@@ -16,23 +16,23 @@
 
 package simblock.node.consensus;
 
+import simblock.node.node.MiningEnd;
 import simblock.node.block.Block;
-import simblock.node.Node;
 import simblock.node.task.AbstractMintingTask;
 
 /**
  * The type Abstract consensus algorithm.
  */
 public abstract class AbstractConsensusAlgo {
-  private final Node selfNode;
+  private final MiningEnd selfMiningEnd;
 
   /**
    * Instantiates a new Abstract consensus algo.
    *
-   * @param selfNode the self node
+   * @param selfMiningEnd the self node
    */
-  public AbstractConsensusAlgo(Node selfNode) {
-    this.selfNode = selfNode;
+  public AbstractConsensusAlgo(MiningEnd selfMiningEnd) {
+    this.selfMiningEnd = selfMiningEnd;
   }
 
   /**
@@ -40,8 +40,8 @@ public abstract class AbstractConsensusAlgo {
    *
    * @return the self node
    */
-  public Node getSelfNode() {
-    return this.selfNode;
+  public MiningEnd getSelfNode() {
+    return this.selfMiningEnd;
   }
 
   /**

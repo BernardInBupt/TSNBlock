@@ -1,7 +1,5 @@
 package simblock.event;
 
-import simblock.node.Node;
-
 import static simblock.settings.SimulationConfiguration.NOEXTRA;
 import static simblock.simulator.Main.random;
 

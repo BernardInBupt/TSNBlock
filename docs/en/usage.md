@@ -141,22 +141,22 @@ It is explained later in the section of "Import to IDE".
 | List of latency | *BlockChainSimulator.settings.NetworkConfiguration#LATENCY* | List of latency assigned to each region. (unit: millisecond) |
 | List of upload bandwidth | *BlockChainSimulator.settings.NetworkConfiguration#UPLOAD_BANDWIDTH* | List of upload bandwidth assigned to each region. (unit: bit per second) |
 | List of download bandwidth | *BlockChainSimulator.settings.NetworkConfiguration#DOWNLOAD_BANDWIDTH* | List of download bandwidth assigned to each region. (unit: bit per second) |
-| Distribution of region | *BlockChainSimulator.settings.NetworkConfiguration#REGION_DISTRIBUTION* | The distribution of node's region. Each value means the rate of the number of nodes in the corresponding region to the number of all nodes. |
+| Distribution of region | *BlockChainSimulator.settings.NetworkConfiguration#REGION_DISTRIBUTION* | The distribution of miningEnd's region. Each value means the rate of the number of nodes in the corresponding region to the number of all nodes. |
 | Distribution of degree | *BlockChainSimulator.settings.SimulationConfiguration#DEGREE_DISTRIBUTION* | The cumulative distribution of number of outbound links. Cf. Andrew Miller et al., "Discovering bitcoin's public topology and influential nodes", 2015. |
 | Number of nodes | *BlockChainSimulator.settings.SimulationConfiguration#NUM_OF_NODES* | The number of nodes participating in the blockchain network. |
 | Routing table | *BlockChainSimulator.settings.SimulationConfiguration#TABLE* | The kind of routing tables. |
 | Block interval | *BlockChainSimulator.settings.SimulationConfiguration#INTERVAL* | The expected value of block generation interval. The difficulty of mining is automatically adjusted by this value and the sum of mining power. (unit: millisecond) |
-| Average mining power | *BlockChainSimulator.settings.SimulationConfiguration#AVERAGE_MINING_POWER* | The average mining power of each node. Mining power corresponds to Hash Rate in Bitcoin, and is the number of mining (hash calculation) executed per millisecond. |
-| Standard deviation of mining power | *BlockChainSimulator.settings.SimulationConfiguration#STDEV_OF_MINING_POWER* | The mining power of each node is determined randomly according to the normal distribution whose average is AVERAGE_MINING_POWER and standard deviation is STDEV_OF_MINING_POWER. |
+| Average mining power | *BlockChainSimulator.settings.SimulationConfiguration#AVERAGE_MINING_POWER* | The average mining power of each miningEnd. Mining power corresponds to Hash Rate in Bitcoin, and is the number of mining (hash calculation) executed per millisecond. |
+| Standard deviation of mining power | *BlockChainSimulator.settings.SimulationConfiguration#STDEV_OF_MINING_POWER* | The mining power of each miningEnd is determined randomly according to the normal distribution whose average is AVERAGE_MINING_POWER and standard deviation is STDEV_OF_MINING_POWER. |
 | Max block Height | *BlockChainSimulator.settings.SimulationConfiguration#END_BLOCK_HEIGHT* | The block height when a simulation ends. |
 | Block size | *BlockChainSimulator.settings.SimulationConfiguration#BLOCK_SIZE* | Block size. (unit: byte) |
 | CBR usage rate | *BlockChainSimulator.settings.SimulationConfiguration#CBR_USAGE_RATE* | The usage rate of compact block relay (CBR) protocol.  |
-| Churn node rate | *BlockChainSimulator.settings.SimulationConfiguration#CHURN_NODE_RATE* | The rate of nodes that cause churn. |
+| Churn miningEnd rate | *BlockChainSimulator.settings.SimulationConfiguration#CHURN_NODE_RATE* | The rate of nodes that cause churn. |
 | Compact block size | *BlockChainSimulator.settings.SimulationConfiguration#COMPACT_BLOCK_SIZE* | Compact block size（unit: byte）|
-| CBR failure rate for control node  | *BlockChainSimulator.settings.SimulationConfiguration#CBR_FAILURE_RATE_FOR_CONTROL_NODE* | CBR failure rate for a node that always connect network. |
-| CBR failure rate for churn node | *BlockChainSimulator.settings.SimulationConfiguration#CBR_FAILURE_RATE_FOR_CHURN_NODE* | CBR failure rate for a node that causes churn. |
-| CBR failure block size distribution for control node | *BlockChainSimulator.settings.SimulationConfiguration#CBR_FAILURE_BLOCK_SIZE_DISTRIBUTION_FOR_CONTROL_NODE* | The distribution of data size that a control node receives when fails CBR. |
-| CBR failure block size distribution for churn node | *BlockChainSimulator.settings.SimulationConfiguration#CBR_FAILURE_BLOCK_SIZE_DISTRIBUTION_FOR_CHURN_NODE* | The distribution of data size that a churn node receives when fails CBR. |
+| CBR failure rate for control miningEnd  | *BlockChainSimulator.settings.SimulationConfiguration#CBR_FAILURE_RATE_FOR_CONTROL_NODE* | CBR failure rate for a miningEnd that always connect network. |
+| CBR failure rate for churn miningEnd | *BlockChainSimulator.settings.SimulationConfiguration#CBR_FAILURE_RATE_FOR_CHURN_NODE* | CBR failure rate for a miningEnd that causes churn. |
+| CBR failure block size distribution for control miningEnd | *BlockChainSimulator.settings.SimulationConfiguration#CBR_FAILURE_BLOCK_SIZE_DISTRIBUTION_FOR_CONTROL_NODE* | The distribution of data size that a control miningEnd receives when fails CBR. |
+| CBR failure block size distribution for churn miningEnd | *BlockChainSimulator.settings.SimulationConfiguration#CBR_FAILURE_BLOCK_SIZE_DISTRIBUTION_FOR_CHURN_NODE* | The distribution of data size that a churn miningEnd receives when fails CBR. |
 
 *SimBlock.settings* package has two classes which have these parameters: *NetworkConfiguration.java* and *SimulationConfiguration.java*.
 The former has parameters related to network parameters, and the latter has blockchain parameters.
@@ -171,30 +171,30 @@ output contents are as follows:
 
 - Standard output and *out.txt*
     - The following is listed under block ID
-        - ＜node ID, propagation time＞
-            - Propagation time: The time from when the block of the block ID is generated to when the node of the node ID is reached.
+        - ＜miningEnd ID, propagation time＞
+            - Propagation time: The time from when the block of the block ID is generated to when the miningEnd of the miningEnd ID is reached.
 - *Blocklist.txt*
     - ＜fork information, block height, block ID＞
         - Fork information: One of "OnChain" and "Orphan". "OnChain" denote block is on Main chain. "Orphan" denote block is an orphan block.
 - *graph/*
     - *${number}.txt*: Network information when block height is ${number}
-        - ＜node ID, node ID＞
-            - Connection from left node ID to right node ID.
+        - ＜miningEnd ID, miningEnd ID＞
+            - Connection from left miningEnd ID to right miningEnd ID.
 - *output.json*
 	- This file is listing occurred events. By uploading this file into [SimBlock Visualizer](https://github.com/dsg-titech/simblock-visualizer), you can see the visualization.
 		- ＜event, content＞
 		- Event
-			- add-link: Add a node to neighbor nodes.
-			- remove-link: Remove a node from neighbor nodes.
+			- add-link: Add a miningEnd to neighbor nodes.
+			- remove-link: Remove a miningEnd from neighbor nodes.
 			- flow-block: Block transmmission.
-			- simulation-end: Simulation end.
+			- simulation-miningEnd: Simulation miningEnd.
 		- content
 			- timestamp: Order of events.
 			- block-id: Block id.
 			- transmission-timestamp: Timestamp when a block is transmitted.
 			- reception-timestamp: Timestamp when a block is recieved.
-			- begin-node-id: Source node.
-			- end-node-id: End node.
+			- begin-miningEnd-id: Source miningEnd.
+			- miningEnd-miningEnd-id: End miningEnd.
 
 ## 7. Import to IDE
 By using Gradle, you can generate configuration files of an IDE and easily import them into it.

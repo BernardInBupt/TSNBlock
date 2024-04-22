@@ -102,7 +102,7 @@ import java.util.Properties;
         jsonStringer.key("intValue").value(42);
         jsonStringer.key("doubleValue").value(-23.45e67);
 
-        //We end this prcedure with .ednObject
+        //We miningEnd this prcedure with .ednObject
 
         jsonStringer.endObject();
 

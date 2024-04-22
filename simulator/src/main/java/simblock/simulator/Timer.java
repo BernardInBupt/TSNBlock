@@ -171,7 +171,7 @@ public class Timer {
    * @param task the task
    */
   public static void putTask(Task task) {
-    ScheduledTask scheduledTask = new ScheduledTask(task, currentTime + task.getInterval());
+    ScheduledTask scheduledTask = new ScheduledTask(task, currentTime + task.getDuration());
     taskMap.put(task, scheduledTask);
     taskQueue.add(scheduledTask);
 //    for(ScheduledTask Task:taskQueue)

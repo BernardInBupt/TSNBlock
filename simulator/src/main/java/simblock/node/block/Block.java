@@ -16,7 +16,8 @@
 
 package simblock.node.block;
 
-import simblock.node.Node;
+import simblock.node.node.MiningEnd;
+
 import static simblock.settings.BlockConfiguration.genesisSizeConf;
 import static simblock.settings.SimulationConfiguration.ALGO;
 /**
@@ -35,9 +36,9 @@ public class Block implements Comparable<Block>{
   private final Block parent;
 
   /**
-   * The {@link Node} that minted the block.
+   * The {@link MiningEnd} that minted the block.
    */
-  private final Node minter;
+  private final MiningEnd minter;
 
   /**
    * Minting timestamp, absolute time since the beginning of the simulation.
@@ -71,7 +72,7 @@ public class Block implements Comparable<Block>{
    * @param minter the minter
    * @param time   the time
    */
-  public Block(Block parent, Node minter, long time, long size) {
+  public Block(Block parent, MiningEnd minter, long time, long size) {
     this.height = parent == null ? 0 : parent.getHeight() + 1;
     this.parent = parent;
     this.minter = minter;
@@ -102,7 +103,7 @@ public class Block implements Comparable<Block>{
    * @return the node
    */
   @SuppressWarnings("unused")
-  public Node getMinter() {    return this.minter;  }
+  public MiningEnd getMinter() {    return this.minter;  }
 
   /**
    * Get time.
@@ -132,7 +133,7 @@ public class Block implements Comparable<Block>{
    * @return the block
    */
   @SuppressWarnings("unused")
-  public static Block genesisBlock(Node minter) {
+  public static Block genesisBlock(MiningEnd minter) {
     long GENESIS_SIZE = genesisSizeConf.get(ALGO);
     return new Block(null, minter, 0, GENESIS_SIZE);
   }

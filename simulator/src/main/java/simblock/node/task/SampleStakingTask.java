@@ -20,13 +20,14 @@ import static simblock.simulator.Main.GENESIS_SIZE;
 import static simblock.simulator.Timer.getCurrentTime;
 
 import java.math.BigInteger;
+
+import simblock.node.node.MiningEnd;
 import simblock.node.block.SamplePoSBlock;
-import simblock.node.Node;
 
 public class SampleStakingTask extends AbstractMintingTask {
   private final BigInteger difficulty;
 
-  public SampleStakingTask(Node minter, long interval, BigInteger difficulty) {
+  public SampleStakingTask(MiningEnd minter, long interval, BigInteger difficulty) {
     super(minter, interval);
     this.difficulty = difficulty;
   }

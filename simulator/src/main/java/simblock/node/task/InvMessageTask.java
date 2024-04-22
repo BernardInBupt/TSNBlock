@@ -16,10 +16,8 @@
 
 package simblock.node.task;
 
+import simblock.node.node.MiningEnd;
 import simblock.node.block.Block;
-import simblock.node.Node;
-
-import static simblock.simulator.Network.getLatency;
 
 /**
  * The type Inv message task, allows a node to advertise its knowledge of a block.
@@ -43,8 +41,8 @@ public class InvMessageTask extends AbstractMessageTask {
    * @return the message sending interval
    */
   @Override
-  public long getInterval() {
-    long latency = super.getInterval();
+  public long getDuration() {
+    long latency = super.getDuration();
     // Add 10 milliseconds here, why?
     //TODO
     return latency + this.processInterval;
@@ -57,7 +55,7 @@ public class InvMessageTask extends AbstractMessageTask {
    * @param to    the receiver
    * @param block the block to be advertised
    */
-  public InvMessageTask(Node from, Node to, Block block, long processInterval) {
+  public InvMessageTask(MiningEnd from, MiningEnd to, Block block, long processInterval) {
     super(from, to);
     this.block = block;
     this.processInterval = processInterval;

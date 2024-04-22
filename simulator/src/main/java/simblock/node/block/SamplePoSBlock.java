@@ -27,14 +27,15 @@ import static simblock.simulator.Simulator.getTargetInterval;
 import java.math.BigInteger;
 import java.util.HashMap;
 import java.util.Map;
-import simblock.node.Node;
+
+import simblock.node.node.MiningEnd;
 
 /**
  * The type Sample proof of stake block.
  */
 public class SamplePoSBlock extends Block {
-  private final Map<Node, Coinage> coinages;
-  private static Map<Node, Coinage> genesisCoinages;
+  private final Map<MiningEnd, Coinage> coinages;
+  private static Map<MiningEnd, Coinage> genesisCoinages;
   private final BigInteger difficulty;
   private final BigInteger totalDifficulty;
   private final BigInteger nextDifficulty;
@@ -48,27 +49,27 @@ public class SamplePoSBlock extends Block {
    * @param difficulty the difficulty
    */
   public SamplePoSBlock(
-      SamplePoSBlock parent, Node minter, long time, long size, BigInteger difficulty
+          SamplePoSBlock parent, MiningEnd minter, long time, long size, BigInteger difficulty
   ) {
     super(parent, minter, time, size);
 
     this.coinages = new HashMap<>();
     if (parent == null) {
-      for (Node node : getSimulatedNodes()) {
-        this.coinages.put(node, genesisCoinages.get(node).clone());
+      for (MiningEnd miningEnd : getSimulatedNodes()) {
+        this.coinages.put(miningEnd, genesisCoinages.get(miningEnd).clone());
       }
     } else {
-      for (Node node : getSimulatedNodes()) {
-        this.coinages.put(node, parent.getCoinage(node).clone());
-        this.coinages.get(node).increaseAge();
+      for (MiningEnd miningEnd : getSimulatedNodes()) {
+        this.coinages.put(miningEnd, parent.getCoinage(miningEnd).clone());
+        this.coinages.get(miningEnd).increaseAge();
       }
       this.coinages.get(minter).reward(STAKING_REWARD);
       this.coinages.get(minter).resetAge();
     }
 
     BigInteger totalCoinage = BigInteger.ZERO;
-    for (Node node : getSimulatedNodes()) {
-      totalCoinage = totalCoinage.add(this.coinages.get(node).getCoinage());
+    for (MiningEnd miningEnd : getSimulatedNodes()) {
+      totalCoinage = totalCoinage.add(this.coinages.get(miningEnd).getCoinage());
     }
 
     this.difficulty = difficulty;
@@ -85,12 +86,12 @@ public class SamplePoSBlock extends Block {
   /**
    * Gets coinage.
    *
-   * @param node the node
+   * @param miningEnd the node
    * @return the coinage
    */
   //TODO Coinage is related to proof of stake obviously
-  public Coinage getCoinage(Node node) {
-    return this.coinages.get(node);
+  public Coinage getCoinage(MiningEnd miningEnd) {
+    return this.coinages.get(miningEnd);
   }
 
   /**
@@ -132,10 +133,10 @@ public class SamplePoSBlock extends Block {
    * @param minter the minter
    * @return the sample proof of stake block
    */
-  public static SamplePoSBlock genesisBlock(Node minter) {
+  public static SamplePoSBlock genesisBlock(MiningEnd minter) {
     genesisCoinages = new HashMap<>();
-    for (Node node : getSimulatedNodes()) {
-      genesisCoinages.put(node, genCoinage());
+    for (MiningEnd miningEnd : getSimulatedNodes()) {
+      genesisCoinages.put(miningEnd, genCoinage());
     }
     return new SamplePoSBlock(null, minter, 0, GENESIS_SIZE, BigInteger.ZERO);
   }

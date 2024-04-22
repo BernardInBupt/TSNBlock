@@ -1,7 +1,7 @@
 package simblock.node.task;
 
+import simblock.node.node.MiningEnd;
 import simblock.node.block.Block;
-import simblock.node.Node;
 
 /**
  * @author: Bernard
@@ -37,7 +37,7 @@ public class BusyMessageTask extends AbstractMessageTask {
      * @param to    the receiving node
      * @param message the message to being busy
      */
-    public BusyMessageTask(Node from, Node to, RecMessageTask message) {
+    public BusyMessageTask(MiningEnd from, MiningEnd to, RecMessageTask message) {
         super(from, to);
         this.block = message.getBlock();
         this.message = message;

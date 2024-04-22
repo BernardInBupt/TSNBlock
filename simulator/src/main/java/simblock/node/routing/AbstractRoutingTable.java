@@ -17,22 +17,24 @@
 package simblock.node.routing;
 
 import java.util.ArrayList;
-import simblock.node.Node;
+
+import simblock.node.node.Node;
+import simblock.node.node.Node;
 
 /**
  * An abstraction of the a routing table used by a {@link Node}.
  */
 public abstract class AbstractRoutingTable {
-  private final Node selfNode;
+  private final Node selfMiningEnd;
   private int numConnection = 8;
 
   /**
    * Instantiates a new Abstract routing table.
    *
-   * @param selfNode the self node
+   * @param selfMiningEnd the self node
    */
-  public AbstractRoutingTable(Node selfNode) {
-    this.selfNode = selfNode;
+  public AbstractRoutingTable(Node selfMiningEnd) {
+    this.selfMiningEnd = selfMiningEnd;
   }
 
   /**
@@ -41,7 +43,7 @@ public abstract class AbstractRoutingTable {
    * @return the self node
    */
   protected Node getSelfNode() {
-    return selfNode;
+    return selfMiningEnd;
   }
 
   /**

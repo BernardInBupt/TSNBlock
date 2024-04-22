@@ -1,4 +1,4 @@
-package simblock.blockChain;
+package simblock.node.structure;
 
 import simblock.node.block.Block;
 

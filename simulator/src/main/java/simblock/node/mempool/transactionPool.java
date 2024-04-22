@@ -6,7 +6,7 @@
  */
 package simblock.node.mempool;
 
-import simblock.node.Node;
+import simblock.node.node.MiningEnd;
 import simblock.node.structure.transaction;
 
 import java.util.*;
@@ -17,7 +17,7 @@ import java.util.*;
  * @description:
  */
 public class transactionPool {
-    private final Node selfNode;
+    private final MiningEnd selfMiningEnd;
 
     // 内存空间，分配的
     private long capacity;
@@ -54,9 +54,9 @@ public class transactionPool {
         return BlockTransactions;
     }
 
-    public transactionPool(Node selfNode, long capacity) {
+    public transactionPool(MiningEnd selfMiningEnd, long capacity) {
         this.transactions = new HashMap<>();
-        this.selfNode = selfNode;
+        this.selfMiningEnd = selfMiningEnd;
         this.capacity = capacity;
     }
 }

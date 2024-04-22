@@ -16,8 +16,8 @@
 
 package simblock.node.task;
 
+import simblock.node.node.MiningEnd;
 import simblock.node.block.Block;
-import simblock.node.Node;
 
 /**
  * The type GetBlockTxn message task.
@@ -29,7 +29,7 @@ public class GetBlockTxnMessageTask extends AbstractMessageTask {
      */
 	private Block block;
 
-	public GetBlockTxnMessageTask(Node from, Node to, Block block) {
+	public GetBlockTxnMessageTask(MiningEnd from, MiningEnd to, Block block) {
 		super(from, to);
 		this.block = block;
 	}

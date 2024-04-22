@@ -1,9 +1,8 @@
-package simblock.blockChain;
+package simblock.node.structure;
 
 import simblock.node.block.Block;
 
 import java.util.ArrayList;
-import java.util.LinkedList;
 import java.util.List;
 
 

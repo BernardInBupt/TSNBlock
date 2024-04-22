@@ -16,7 +16,7 @@
 
 package simblock.node.block;
 
-import simblock.node.Node;
+import simblock.node.node.MiningEnd;
 
 import java.math.BigInteger;
 
@@ -52,7 +52,7 @@ public class PoW_GHOSTBlock extends ProofOfWorkBlock {
    * @param uncleA the uncleA
    * @param uncleB the uncleB
    */
-  public PoW_GHOSTBlock(PoW_GHOSTBlock parent, Node minter, long time, long size, BigInteger difficulty, Block uncleA, Block uncleB) {
+  public PoW_GHOSTBlock(PoW_GHOSTBlock parent, MiningEnd minter, long time, long size, BigInteger difficulty, Block uncleA, Block uncleB) {
     super(parent, minter, size, time, difficulty);
     this.parent = parent;
     this.uncleA = uncleA;
@@ -67,10 +67,11 @@ public class PoW_GHOSTBlock extends ProofOfWorkBlock {
    * @param minter the minter
    * @return the genesis block
    */
-  public static PoW_GHOSTBlock genesisBlock(Node minter) {
+  public static PoW_GHOSTBlock genesisBlock(MiningEnd minter) {
     long totalMiningPower = 0;
-    for (Node node : getSimulatedNodes()) {
-      totalMiningPower += node.getMiningPower();
+    //TODO 总量不变时提前计算
+    for (MiningEnd miningEnd : getSimulatedNodes()) {
+      totalMiningPower += miningEnd.getMiningPower();
     }
     genesisNextDifficulty = BigInteger.valueOf(totalMiningPower * getTargetInterval());
     return new PoW_GHOSTBlock(null, minter, 0, GENESIS_SIZE, BigInteger.ZERO, null, null);

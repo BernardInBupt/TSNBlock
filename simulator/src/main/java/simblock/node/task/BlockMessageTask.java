@@ -21,8 +21,8 @@ import static simblock.simulator.Main.OUT_JSON_FILE;
 import static simblock.simulator.Network.getLatency;
 import static simblock.simulator.Timer.getCurrentTime;
 
+import simblock.node.node.MiningEnd;
 import simblock.node.block.Block;
-import simblock.node.Node;
 
 /**
  * The type Block message task.
@@ -47,15 +47,15 @@ public class BlockMessageTask extends AbstractMessageTask {
    * @param block the block instance
    * @param delay the delay of the message transmission
    */
-  public BlockMessageTask(Node from, Node to, Block block, long delay) {
+  public BlockMessageTask(MiningEnd from, MiningEnd to, Block block, long delay) {
     super(from, to);
     this.block = block;
-    this.interval = getLatency(this.getFrom().getRegion(), this.getTo().getRegion()) + delay;
+    this.interval = getLatency(this.getFrom().getRegionID(), this.getTo().getRegionID()) + delay;
   }
 
 
   @Override
-  public long getInterval() {
+  public long getDuration() {
     return this.interval;
   }
 

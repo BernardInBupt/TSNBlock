@@ -17,7 +17,7 @@
 package simblock.node.task;
 
 import simblock.node.block.Block;
-import simblock.node.Node;
+import simblock.node.node.MiningEnd;
 
 /**
  * The type Rec message task receives a block.
@@ -37,7 +37,7 @@ public class RecMessageTask extends AbstractMessageTask {
    * @param to    the receiving node
    * @param block the block to be received
    */
-  public RecMessageTask(Node from, Node to, Block block) {
+  public RecMessageTask(MiningEnd from, MiningEnd to, Block block) {
     super(from, to);
     this.block = block;
   }

@@ -16,8 +16,8 @@
 
 package simblock.node.task;
 
+import simblock.node.node.MiningEnd;
 import simblock.node.block.Block;
-import simblock.node.Node;
 
 import static simblock.simulator.Main.BLOCK_TEXT_FILE;
 
@@ -28,7 +28,7 @@ public abstract class AbstractMintingTask implements Task {
   /**
    * The node to mint the block.
    */
-  private final Node minter;
+  private final MiningEnd minter;
   /**
    * The parent block.
    */
@@ -37,18 +37,18 @@ public abstract class AbstractMintingTask implements Task {
   /**
    * Block interval in milliseconds.
    */
-  private final long interval;
+  private final long duration;
 
   /**
    * Instantiates a new Abstract minting task.
    *
    * @param minter   the minter
-   * @param interval the interval in milliseconds
+   * @param duration the interval in milliseconds
    */
-  public AbstractMintingTask(Node minter, long interval) {
+  public AbstractMintingTask(MiningEnd minter, long duration) {
     this.parent = minter.getBlock();
     this.minter = minter;
-    this.interval = interval;
+    this.duration = duration;
   }
 
   /**
@@ -56,7 +56,7 @@ public abstract class AbstractMintingTask implements Task {
    *
    * @return the minter
    */
-  public Node getMinter() {
+  public MiningEnd getMinter() {
     return minter;
   }
 
@@ -70,12 +70,12 @@ public abstract class AbstractMintingTask implements Task {
   }
 
   @Override
-  public long getInterval() {
-    return this.interval;
+  public long getDuration() {
+    return this.duration;
   }
 
   public void run() {
-    BLOCK_TEXT_FILE.println("interval:" + interval +
+    BLOCK_TEXT_FILE.println("interval:" + duration +
                               ":minter:" + minter.getNodeID() + ":Height:" + (parent.getHeight()+1));
     BLOCK_TEXT_FILE.flush();
 

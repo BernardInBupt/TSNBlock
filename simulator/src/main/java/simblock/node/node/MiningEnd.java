@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package simblock.node;
+package simblock.node.node;
 
 import static simblock.settings.SimulationConfiguration.*;
 
@@ -39,17 +39,7 @@ import simblock.node.transaction.Transaction;
 /**
  * A class representing a node in the network.
  */
-public class Node {
-    /**
-     * Unique node ID.
-     */
-    protected final int nodeID;
-
-    /**
-     * Region assigned to the node.
-     */
-    protected final int region;
-
+public class MiningEnd extends End {
     /**
      * Mining power assigned to the node.
      * Which can Boost by the time minted.
@@ -61,23 +51,6 @@ public class Node {
      */
     // TODO verify
     protected long miningPowerWaste;
-
-    /**
-     * Coin that the Node has been rewarded.
-     */
-    // TODO verify
-    protected float balance;
-
-    /**
-     * A nodes routing table.
-     * current = inbound + outbound
-     */
-    protected AbstractRoutingTable routingTable;
-
-    /**
-     * The consensus algorithm used by the node.
-     */
-    protected AbstractConsensusAlgo consensusAlgo;
 
     /**
      * The TxPool used by the node.
@@ -140,13 +113,6 @@ public class Node {
      */
     private final PriorityQueue<Block> uncleCandidate = new PriorityQueue<>();
 
-
-
-
-    /**
-     * The current minting task
-     */
-    protected AbstractMintingTask mintingTask = null;
     //******************@Process Status@******************//
     //TODO Node own it's status
     /**
@@ -170,8 +136,8 @@ public class Node {
     protected boolean crashed = false;
     protected int spareLinks = 3;// 核心区块额外中继
     // RecRefuseTo Reconnect;
-    public final  Map<Block, Map<Node,AbstractMessageTask>>ReConMap = new HashMap<>();
-    public final  Map<Block, Map<Node,AbstractMessageTask>>BusyConMap = new HashMap<>();
+    public final  Map<Block, Map<MiningEnd,AbstractMessageTask>>ReConMap = new HashMap<>();
+    public final  Map<Block, Map<MiningEnd,AbstractMessageTask>>BusyConMap = new HashMap<>();
     //******************@Process Status@******************//
     public final  Map<Transaction, Integer>PBFTMap = new HashMap<>();
 
@@ -193,71 +159,32 @@ public class Node {
      *
      * @param nodeID            the node id
      * @param numConnection     the number of connections a node can have
-     * @param region            the region
+     * @param regionID            the region
      * @param miningPower       the mining power
      * @param routingTableName  the routing table name
      * @param consensusAlgoName the consensus algorithm name
      * @param useCBR            whether the node uses compact block relay
      * @param isChurnNode       whether the node causes churn
      */
-    public Node(
-            int nodeID, int numConnection, int region, long miningPower, String routingTableName,
+    public MiningEnd(
+            int nodeID, int numConnection, int regionID, long miningPower, String routingTableName,
             String consensusAlgoName, boolean useCBR, boolean isChurnNode, boolean isInsistNode
     ) {
-        this.nodeID = nodeID;
-        this.region = region;
-        this.miningPower = miningPower;
-        this.useCBR = useCBR;
-        this.isChurnNode = isChurnNode;
-        this.balance = 0;
-        this.miningPowerWaste = 0;
-        this.AliveTime = getCurrentTime();
-        this.isInsistNode = isInsistNode;
-
+        super(nodeID, regionID, routingTableName, numConnection, consensusAlgoName);
         try {
-            this.routingTable = (AbstractRoutingTable) Class.forName(routingTableName).getConstructor(
-                    Node.class).newInstance(this);
             this.consensusAlgo = (AbstractConsensusAlgo) Class.forName(consensusAlgoName).getConstructor(
-                    Node.class).newInstance(this);
-            this.setNumConnection(numConnection);
+                    MiningEnd.class).newInstance(this);
         } catch (Exception e) {
             e.printStackTrace();
         }
-    }
-    /**
-     * Generates a uncle
-     */
-    public Block generateUncleA() {
-        checkUncleCandidate(7);
-        return this.uncleCandidate.peek();
-    }
-    public Block generateUncleB() {
-        Block uncleA = this.uncleCandidate.poll();
-        if(uncleA == null)
-            return null;
-        Block uncleB = this.uncleCandidate.poll();
-        if(uncleB != null)
-            this.uncleCandidate.add(uncleB);
-        this.uncleCandidate.add(uncleA);
-        return uncleB;
-    }
-    /**
-     * Gets the node id.
-     *
-     * @return the node id
-     */
-    public int getNodeID() {
-        return this.nodeID;
+        this.miningPower = miningPower;
+        this.useCBR = useCBR;
+        this.isChurnNode = isChurnNode;
+        this.miningPowerWaste = 0;
+        this.AliveTime = getCurrentTime();
+        this.isInsistNode = isInsistNode;
     }
 
-    /**
-     * Gets the region ID assigned to a node.
-     *
-     * @return the region
-     */
-    public int getRegion() {
-        return this.region;
-    }
 
     /**
      * Gets mining power.
@@ -275,12 +202,7 @@ public class Node {
         return this.miningPowerWaste;
     }
 
-    /**
-     * Gets balance.
-     *
-     * @return the balance
-     */
-    public float getBalance() { return this.balance; }
+
 
     /**
      * Gets IsInsistNode.
@@ -296,35 +218,6 @@ public class Node {
      */
     public ArrayList<simblock.node.task.AbstractMessageTask> getMessageQue() {
         return this.messageQue;
-    }
-
-    /**
-     * Gets balance.
-     *
-     * @return the balance
-     */
-    public void addBalance(float coin) {
-        if(coin>0) {
-            this.balance += coin;
-        }
-    }
-    /**
-     * Gets the consensus algorithm.
-     *
-     * @return the consensus algorithm. See {@link AbstractConsensusAlgo}
-     */
-    @SuppressWarnings("unused")
-    public AbstractConsensusAlgo getConsensusAlgo() {
-        return this.consensusAlgo;
-    }
-
-    /**
-     * Gets routing table.
-     *
-     * @return the routing table
-     */
-    public AbstractRoutingTable getRoutingTable() {
-        return this.routingTable;
     }
 
     /**
@@ -352,71 +245,6 @@ public class Node {
      */
     public PriorityQueue<Block> getUncleCandidate() {
         return this.uncleCandidate;
-    }
-
-    /**
-     * Gets the number of connections a node can have.
-     *
-     * @return the number of connection
-     */
-    @SuppressWarnings("unused")
-    public int getNumConnection() {
-        return this.routingTable.getNumConnection();
-    }
-
-    /**
-     * Sets the number of connections a node can have.
-     *
-     * @param numConnection the n connection
-     */
-    public void setNumConnection(int numConnection) {
-        this.routingTable.setNumConnection(numConnection);
-    }
-
-    /**
-     * Gets the nodes neighbors.
-     *
-     * @return the neighbors
-     */
-    public ArrayList<Node> getNeighbors() {
-        return this.routingTable.getNeighbors();
-    }
-
-    /**
-     * Adds the node as a neighbor.
-     *
-     * @param node the node to be added as a neighbor
-     * @return the success state of the operation
-     */
-    @SuppressWarnings("UnusedReturnValue")
-    public boolean addNeighbor(Node node) {
-        return this.routingTable.addNeighbor(node);
-    }
-
-    /**
-     * Removes the neighbor form the node.
-     *
-     * @param node the node to be removed as a neighbor
-     * @return the success state of the operation
-     */
-    @SuppressWarnings("unused")
-    public boolean removeNeighbor(Node node) {
-        return this.routingTable.removeNeighbor(node);
-    }
-
-    /**
-     * Initializes the routing table.
-     */
-    public void joinNetwork() {
-        this.routingTable.initTable();
-    }
-
-    /**
-     * Mint the genesis block.
-     */
-    public void genesisBlock() {
-        Block genesis = this.consensusAlgo.genesisBlock();
-        this.receiveBlock(genesis);
     }
 
     /**
@@ -465,23 +293,172 @@ public class Node {
         this.block = newBlock;
     }
 
+
     /**
-     * Logs the provided block to the logfile.
+     * Receive message.
      *
-     * @param newBlock the block to be logged
+     * @param message the message
      */
-    protected void printAddBlock(Block newBlock) {
-        if(!PRINTADDBLOCK)
-            return;
-        OUT_JSON_FILE.print("{");
-        OUT_JSON_FILE.print("\"kind\":\"add-block\",");
-        OUT_JSON_FILE.print("\"content\":{");
-        OUT_JSON_FILE.print("\"timestamp\":" + getCurrentTime() + ",");
-        OUT_JSON_FILE.print("\"node-id\":" + this.getNodeID() + ",");
-        OUT_JSON_FILE.print("\"block-id\":" + newBlock.getId());
-        OUT_JSON_FILE.print("}");
-        OUT_JSON_FILE.print("},");
-        OUT_JSON_FILE.flush();
+    public void receiveMessage(AbstractMessageTask message) {
+        MiningEnd from = message.getFrom();
+        if(this.downloadingBlocks.size()>3){
+            System.out.println(from + "Should Not Be More Link" + this);
+        }
+        if (message instanceof InvMessageTask) {// 接收节点收到新区块通知
+            Block block = ((InvMessageTask) message).getBlock();
+            if(false == (receivedBlock.contains(block))){
+                receivedBlock.add(block);
+                if (!this.orphans.contains(block) && !this.downloadingBlocks.contains(block)) {// 孤块里没有区块且没在下载 则开始下载
+                    if (this.consensusAlgo.isReceivedBlockValid(block, this.block)) {// 合法块
+                        AbstractMessageTask task = new RecMessageTask(this, from, block);
+                        putTask(task);
+                        downloadingBlocks.add(block);
+                        spareLinks = 2;
+                    } else if (!block.isOnSameChainAs(this.block)) {// 不合法区块且不同链则接受孤块
+                        // get new orphan block
+                        AbstractMessageTask task = new RecMessageTask(this, from, block);
+                        putTask(task);
+                        downloadingBlocks.add(block);
+                    }
+                }
+            }
+            else if(downloadingBlocks.contains(block)){
+                // 区块连接可以重新路由
+                if(ReConMap.containsKey(block)&&spareLinks>0) {//接收繁忙
+                    // 新路由可以中继
+                    /*TODO BlockMessage Should been Splited*/
+                    // this.interval = getLatency(this.getFrom().getRegion(), this.getTo().getRegion()) + delay;
+                    AbstractMessageTask task = new RecMessageTask(this, from, block);
+                    if(putReConMap(block, task, from)){
+                        spareLinks --;
+                        putTask(task);
+                    };// 排队重传
+                }
+                else{//冗余接受 海王
+                    AbstractMessageTask task = new RecMessageTask(this, from, block);
+                    if(putReConMap(block, task, from)){
+                        SpareLinkTimes ++;
+                        spareLinks --;
+                        putTask(task);
+                    };// 排队重传
+                }
+                if(this.block == block){
+                    System.out.println("Should Not Be More Link");
+                }
+            }
+//            else{
+//                if ((block != this.block)&&(false==this.orphans.contains(block)))
+//                    System.out.println("Should Not Be ?");
+//            }
+        }
+
+        if (message instanceof RecMessageTask) {// 发送节点收到获取区块请求
+            this.messageQue.add((RecMessageTask) message);
+            Block block = ((RecMessageTask) message).getBlock();
+            if (true == sendingBlock) {
+                putBusyConMap(block, message, message.getFrom());// 排队重传
+                AbstractMessageTask task = new BusyMessageTask(this, from,(RecMessageTask)message);
+                putTask(task);
+            }
+            else{
+                this.sendNextBlockMessage();
+            }
+        }
+        if (message instanceof BusyMessageTask) {// 接受节点服务繁忙通知
+            BusyTimes ++;
+            spareLinks ++;
+            RecMessageTask busyMessage = ((BusyMessageTask) message).getMessage();
+            Block block = busyMessage.getBlock();
+            if (true == downloadingBlocks.contains(block)){// 排队重连
+                if(false == putReConMap(block, busyMessage, from)){
+                    System.out.println("There should not be can't");
+                };
+            }
+            else{// 不需要下载RST连接
+                // RST
+                // AbstractMessageTask task = new RSTMessageTask(this, RstNode, block);
+                // putTask(task);
+                return;
+            }
+        }
+
+        if (message instanceof GetBlockTxnMessageTask){// 发送节点收到获取交易请求
+            this.messageQue.add((GetBlockTxnMessageTask) message);
+            if (false == sendingBlock) {
+                this.sendNextBlockMessage();
+            }
+        }
+
+        if (message instanceof CmpctBlockMessageTask){// 接收节点
+            Block block = ((CmpctBlockMessageTask) message).getBlock();
+            Random random = new Random();
+            float CBRfailureRate = this.isChurnNode ? CBR_FAILURE_RATE_FOR_CHURN_NODE : CBR_FAILURE_RATE_FOR_CONTROL_NODE;
+            boolean success = random.nextDouble() > CBRfailureRate ? true : false;
+            if(success){
+                if(this.acceptedBlock.contains(block)){
+                    if(this.ReConMap.containsKey(block)){
+                        System.out.println("Should Not Be");// TODO Should BE
+                    }
+                    DelaySuccessRelayDenyTimes ++ ;
+                }
+                else{
+                    // ReConMap
+                    RSTAllConnection(block, message.getFrom());
+                    downloadingBlocks.remove(block);
+                    this.receiveBlock(block);
+                }
+            }else{
+                AbstractMessageTask task = new GetBlockTxnMessageTask(this, from, block);
+                putTask(task);
+            }
+        }
+
+        if (message instanceof BlockMessageTask) {// 接收节点收到区块
+            Block block = ((BlockMessageTask) message).getBlock();
+            if(this.acceptedBlock.contains(block)){
+                if(this.ReConMap.containsKey(block)){
+                    System.out.println("Should Not Be");// TODO Should BE
+                }
+                DelaySuccessRelayDenyTimes ++ ;
+            }
+            else{
+                // ReConMap
+                RSTAllConnection(block, message.getFrom());
+                downloadingBlocks.remove(block);
+                this.receiveBlock(block);
+            }
+        }
+
+        if (message instanceof RSTMessageTask) {// 发送节点收到拒绝区块
+            Block block = ((RSTMessageTask) message).getBlock();
+            RSTTimes += 1;
+            if(false == this.BusyConMap.containsKey(block)){
+                // Interupt block
+                interuptBlock(null);
+            }else if(true == this.BusyConMap.containsKey(block)) {
+                MiningEnd raiseRstMiningEnd = ((RSTMessageTask) message).getFrom();
+                AbstractMessageTask cancelMessageTask = this.BusyConMap.get(block).get(raiseRstMiningEnd);
+                // DeMap
+                DeBusyConMap(block, raiseRstMiningEnd);
+                // DeQue
+                if(this.messageQue.contains(cancelMessageTask)){
+                    // Disconnect
+                    this.messageQue.remove(cancelMessageTask);
+                } else{
+                    // Interupt block
+                    interuptBlock(cancelMessageTask);
+                }
+            }
+
+
+
+        }
+        // if(this.block == null||block.getHeight() > this.block.getHeight()) {// 接受的话必须得是新的才接受
+        //   this.receiveBlock(block);
+        // }
+        if (message instanceof PBFTVoteTask) {// 发送节点收到拒绝区块
+            // Block block = ((PBFTVoteTask) message).getBlock();
+        }
     }
     /**
      * @author: Bernard
@@ -596,16 +573,6 @@ public class Node {
             }
         }
     }
-    /**
-     * Generates a new minting task and registers it
-     */
-    public void minting() {
-        AbstractMintingTask task = this.consensusAlgo.minting();
-        this.mintingTask = task;
-        if (task != null) {
-            putTask(task);
-        }
-    }
 
     /**
      * Send inv.
@@ -618,7 +585,7 @@ public class Node {
             if(true == VALIDBOOST){
                 processInterval = (long) (processInterval * 0.5);
             }
-            AbstractMessageTask task = new InvMessageTask(this, to, block, processInterval);
+            AbstractMessageTask task = new InvMessageTask(this, (MiningEnd) to, block, processInterval);
             putTask(task);
         }
     }
@@ -767,6 +734,13 @@ public class Node {
         }
     }
     /**
+     * Mint the genesis block.
+     */
+    public void genesisBlock() {
+        Block genesis = this.consensusAlgo.genesisBlock();
+        this.receiveBlock(genesis);
+    }
+    /**
      * Receive block.
      *
      * @param block the block
@@ -849,58 +823,58 @@ public class Node {
         }
     }
 
-    public boolean putBusyConMap(Block block, AbstractMessageTask message, Node oppositeNode){
+    public boolean putBusyConMap(Block block, AbstractMessageTask message, MiningEnd oppositeMiningEnd){
         if(spareLinks <= 0){
             return false;
         }
 
         if(this.BusyConMap.containsKey(block)){//
-            this.BusyConMap.get(block).put(oppositeNode,message);// 排队重传
+            this.BusyConMap.get(block).put(oppositeMiningEnd,message);// 排队重传
         }
         else {
-            Map<Node,AbstractMessageTask> collisionTable = new HashMap<>();
-            collisionTable.put(oppositeNode,message);
+            Map<MiningEnd,AbstractMessageTask> collisionTable = new HashMap<>();
+            collisionTable.put(oppositeMiningEnd,message);
             this.BusyConMap.put(block, collisionTable);// 排队重传
         }
         return true;
     };// 排队重传
-    public void DeBusyConMap(Block block, Node oppositeNode){
+    public void DeBusyConMap(Block block, MiningEnd oppositeMiningEnd){
     // 再次发送时去除BusyConMap
         if(false == this.BusyConMap.containsKey(block)){//
             // System.out.println("Where is my Map?");
             return;
         }else if(true == this.BusyConMap.containsKey(block)) {
             if(this.BusyConMap.containsKey(block)){
-                this.BusyConMap.get(block).remove(oppositeNode);// 排队重传
+                this.BusyConMap.get(block).remove(oppositeMiningEnd);// 排队重传
             }
             if(this.BusyConMap.get(block).isEmpty())this.BusyConMap.remove(block);
         }
     }
-    public boolean putReConMap(Block block, AbstractMessageTask message, Node oppositeNode){
+    public boolean putReConMap(Block block, AbstractMessageTask message, MiningEnd oppositeMiningEnd){
         if(spareLinks <= 0){
             return false;
         }
 
         if(this.ReConMap.containsKey(block)){
-            this.ReConMap.get(block).put(oppositeNode,message);// 排队重传
+            this.ReConMap.get(block).put(oppositeMiningEnd,message);// 排队重传
         }
         else {
-            Map<Node,AbstractMessageTask> collisionTable = new HashMap<>();
-            collisionTable.put(oppositeNode,message);
+            Map<MiningEnd,AbstractMessageTask> collisionTable = new HashMap<>();
+            collisionTable.put(oppositeMiningEnd,message);
             this.ReConMap.put(block, collisionTable);// 排队重传
         }
         return true;
     }
-    public void RSTAllConnection(Block block, Node offerNode){
+    public void RSTAllConnection(Block block, MiningEnd offerMiningEnd){
         if(ReConMap.containsKey(block)){
-            this.ReConMap.get(block).remove(offerNode);// 正常传输不需要终止
+            this.ReConMap.get(block).remove(offerMiningEnd);// 正常传输不需要终止
 //            if(this.ReConMap.get(block).size()>50){
 //                System.out.println("Size:" + this.ReConMap.get(block).size());
 //            }
             // 传输完毕，放弃备胎
-            for (Node RstNode:this.ReConMap.get(block).keySet()){
+            for (MiningEnd rstMiningEnd :this.ReConMap.get(block).keySet()){
                 // RST
-                AbstractMessageTask task = new RSTMessageTask(this, RstNode, block);
+                AbstractMessageTask task = new RSTMessageTask(this, rstMiningEnd, block);
                 putTask(task);
             }
             this.ReConMap.remove(block);
@@ -912,176 +886,10 @@ public class Node {
             return;
         }
     }
-//    public void BusyRST(Block block, Node offerNode) {
-//
-//    }
+    // public void BusyRST(Block block, Node offerNode) {
+    //
+    // }
 
-        /**
-         * Receive message.
-         *
-         * @param message the message
-         */
-    public void receiveMessage(AbstractMessageTask message) {
-        Node from = message.getFrom();
-        if(this.downloadingBlocks.size()>3){
-            System.out.println(from + "Should Not Be More Link" + this);
-        }
-        if (message instanceof InvMessageTask) {// 接收节点收到新区块通知
-            Block block = ((InvMessageTask) message).getBlock();
-            if(false == (receivedBlock.contains(block))){
-                receivedBlock.add(block);
-                if (!this.orphans.contains(block) && !this.downloadingBlocks.contains(block)) {// 孤块里没有区块且没在下载 则开始下载
-                    if (this.consensusAlgo.isReceivedBlockValid(block, this.block)) {// 合法块
-                        AbstractMessageTask task = new RecMessageTask(this, from, block);
-                        putTask(task);
-                        downloadingBlocks.add(block);
-                        spareLinks = 2;
-                    } else if (!block.isOnSameChainAs(this.block)) {// 不合法区块且不同链则接受孤块
-                        // get new orphan block
-                        AbstractMessageTask task = new RecMessageTask(this, from, block);
-                        putTask(task);
-                        downloadingBlocks.add(block);
-                    }
-                }
-            }
-            else if(downloadingBlocks.contains(block)){
-                // 区块连接可以重新路由
-                if(ReConMap.containsKey(block)&&spareLinks>0) {//接收繁忙
-                    // 新路由可以中继
-                    /*TODO BlockMessage Should been Splited*/
-                    // this.interval = getLatency(this.getFrom().getRegion(), this.getTo().getRegion()) + delay;
-                    AbstractMessageTask task = new RecMessageTask(this, from, block);
-                    if(putReConMap(block, task, from)){
-                        spareLinks --;
-                        putTask(task);
-                    };// 排队重传
-                }
-                else{//冗余接受 海王
-                    AbstractMessageTask task = new RecMessageTask(this, from, block);
-                    if(putReConMap(block, task, from)){
-                        SpareLinkTimes ++;
-                        spareLinks --;
-                        putTask(task);
-                    };// 排队重传
-                }
-                if(this.block == block){
-                    System.out.println("Should Not Be More Link");
-                }
-            }
-//            else{
-//                if ((block != this.block)&&(false==this.orphans.contains(block)))
-//                    System.out.println("Should Not Be ?");
-//            }
-        }
-
-        if (message instanceof RecMessageTask) {// 发送节点收到获取区块请求
-            this.messageQue.add((RecMessageTask) message);
-            Block block = ((RecMessageTask) message).getBlock();
-            if (true == sendingBlock) {
-                putBusyConMap(block, message, message.getFrom());// 排队重传
-                AbstractMessageTask task = new BusyMessageTask(this, from,(RecMessageTask)message);
-                putTask(task);
-            }
-            else{
-                this.sendNextBlockMessage();
-            }
-        }
-        if (message instanceof BusyMessageTask) {// 接受节点服务繁忙通知
-            BusyTimes ++;
-            spareLinks ++;
-            RecMessageTask busyMessage = ((BusyMessageTask) message).getMessage();
-            Block block = busyMessage.getBlock();
-            if (true == downloadingBlocks.contains(block)){// 排队重连
-                if(false == putReConMap(block, busyMessage, from)){
-                    System.out.println("There should not be can't");
-                };
-            }
-            else{// 不需要下载RST连接
-                // RST
-                // AbstractMessageTask task = new RSTMessageTask(this, RstNode, block);
-                // putTask(task);
-                return;
-            }
-        }
-
-        if (message instanceof GetBlockTxnMessageTask){// 发送节点收到获取交易请求
-            this.messageQue.add((GetBlockTxnMessageTask) message);
-            if (false == sendingBlock) {
-                this.sendNextBlockMessage();
-            }
-        }
-
-        if (message instanceof CmpctBlockMessageTask){// 接收节点
-            Block block = ((CmpctBlockMessageTask) message).getBlock();
-            Random random = new Random();
-            float CBRfailureRate = this.isChurnNode ? CBR_FAILURE_RATE_FOR_CHURN_NODE : CBR_FAILURE_RATE_FOR_CONTROL_NODE;
-            boolean success = random.nextDouble() > CBRfailureRate ? true : false;
-            if(success){
-                if(this.acceptedBlock.contains(block)){
-                    if(this.ReConMap.containsKey(block)){
-                        System.out.println("Should Not Be");// TODO Should BE
-                    }
-                    DelaySuccessRelayDenyTimes ++ ;
-                }
-                else{
-                    // ReConMap
-                    RSTAllConnection(block, message.getFrom());
-                    downloadingBlocks.remove(block);
-                    this.receiveBlock(block);
-                }
-            }else{
-                AbstractMessageTask task = new GetBlockTxnMessageTask(this, from, block);
-                putTask(task);
-            }
-        }
-
-        if (message instanceof BlockMessageTask) {// 接收节点收到区块
-            Block block = ((BlockMessageTask) message).getBlock();
-            if(this.acceptedBlock.contains(block)){
-                if(this.ReConMap.containsKey(block)){
-                    System.out.println("Should Not Be");// TODO Should BE
-                }
-                DelaySuccessRelayDenyTimes ++ ;
-            }
-            else{
-                // ReConMap
-                RSTAllConnection(block, message.getFrom());
-                downloadingBlocks.remove(block);
-                this.receiveBlock(block);
-            }
-        }
-
-        if (message instanceof RSTMessageTask) {// 发送节点收到拒绝区块
-            Block block = ((RSTMessageTask) message).getBlock();
-            RSTTimes += 1;
-            if(false == this.BusyConMap.containsKey(block)){
-                // Interupt block
-                interuptBlock(null);
-            }else if(true == this.BusyConMap.containsKey(block)) {
-                Node raiseRstNode = ((RSTMessageTask) message).getFrom();
-                AbstractMessageTask cancelMessageTask = this.BusyConMap.get(block).get(raiseRstNode);
-                // DeMap
-                DeBusyConMap(block,raiseRstNode);
-                // DeQue
-                if(this.messageQue.contains(cancelMessageTask)){
-                    // Disconnect
-                    this.messageQue.remove(cancelMessageTask);
-                } else{
-                    // Interupt block
-                    interuptBlock(cancelMessageTask);
-                }
-            }
-
-
-
-        }
-        // if(this.block == null||block.getHeight() > this.block.getHeight()) {// 接受的话必须得是新的才接受
-        //   this.receiveBlock(block);
-        // }
-        if (message instanceof PBFTVoteTask) {// 发送节点收到拒绝区块
-        // Block block = ((PBFTVoteTask) message).getBlock();
-        }
-    }
 
 
     /**
@@ -1104,8 +912,8 @@ public class Node {
     // send a block to the sender of the next queued recMessage
     public void sendNextBlockMessage() {
         if (this.messageQue.size() > 0) {
-            Node to = this.messageQue.get(0).getFrom();
-            long bandwidth = getBandwidth(this.getRegion(), to.getRegion());
+            MiningEnd to = this.messageQue.get(0).getFrom();
+            long bandwidth = getBandwidth(this.getRegionID(), to.getRegionID());
             AbstractMessageTask messageTask;
 
             if(this.messageQue.get(0) instanceof RecMessageTask){
@@ -1175,5 +983,21 @@ public class Node {
         }
         return validBlock.getBlockWithHeight(acceptHeight);
     }
-
+    /**
+     * Generates a uncle
+     */
+    public Block generateUncleA() {
+        checkUncleCandidate(7);
+        return this.uncleCandidate.peek();
+    }
+    public Block generateUncleB() {
+        Block uncleA = this.uncleCandidate.poll();
+        if(uncleA == null)
+            return null;
+        Block uncleB = this.uncleCandidate.poll();
+        if(uncleB != null)
+            this.uncleCandidate.add(uncleB);
+        this.uncleCandidate.add(uncleA);
+        return uncleB;
+    }
 }

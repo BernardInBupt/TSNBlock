@@ -1,7 +1,7 @@
 package simblock.node.task;
 
 import simblock.node.block.Block;
-import simblock.node.Node;
+import simblock.node.node.MiningEnd;
 
 /**
  * @author: Bernard
@@ -26,7 +26,7 @@ public class RSTMessageTask extends AbstractMessageTask {
      * @param to    the receiving node
      * @param block the block to be received
      */
-    public RSTMessageTask(Node from, Node to, Block block) {
+    public RSTMessageTask(MiningEnd from, MiningEnd to, Block block) {
         super(from, to);
         this.block = block;
     }

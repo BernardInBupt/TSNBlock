@@ -184,14 +184,14 @@ SimBlock
 			- add-link : 隣接ノードの追加。
 			- remove-link : 隣接ノードの除去。
 			- flow-block : ブロックの送信。
-			- simulation-end : シミュレーションの終了。
+			- simulation-miningEnd : シミュレーションの終了。
 		- データ内容
 			- timestamp : イベントの時系列を表すタイムスタンプ。
 			- block-id : ブロックのID。
 			- transmission-timestamp : 送信時のタイムスタンプ。
 			- reception-timestamp : 受信時のタイムスタンプ。
-			- begin-node-id : 起点ノード。
-			- end-node-id : 終点ノード。
+			- begin-miningEnd-id : 起点ノード。
+			- miningEnd-miningEnd-id : 終点ノード。
 
 ## 7. IDEへの取り込み
 Gradleを使って、IDEの設定ファイルを生成し、簡単にIDEにインポートすることができます。

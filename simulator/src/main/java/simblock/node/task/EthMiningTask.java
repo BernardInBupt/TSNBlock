@@ -16,9 +16,9 @@
 
 package simblock.node.task;
 
+import simblock.node.node.MiningEnd;
 import simblock.node.block.PoW_GHOSTBlock;
 import simblock.node.block.Block;
-import simblock.node.Node;
 
 import java.math.BigInteger;
 
@@ -41,7 +41,7 @@ public class EthMiningTask extends AbstractMintingTask {
    * @param difficulty the difficulty
    */
   //TODO how is the difficulty expressed and used here?
-  public EthMiningTask(Node minter, long interval, BigInteger difficulty, Block uncleA, Block uncleB) {
+  public EthMiningTask(MiningEnd minter, long interval, BigInteger difficulty, Block uncleA, Block uncleB) {
     super(minter, interval);
     this.difficulty = difficulty;
     this.uncleA = uncleA;

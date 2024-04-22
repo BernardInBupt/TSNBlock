@@ -20,8 +20,9 @@ import static simblock.simulator.Main.GENESIS_SIZE;
 import static simblock.simulator.Timer.getCurrentTime;
 
 import java.math.BigInteger;
+
+import simblock.node.node.MiningEnd;
 import simblock.node.block.ProofOfWorkBlock;
-import simblock.node.Node;
 
 /**
  * The type Mining task.
@@ -37,7 +38,7 @@ public class PoWMiningTask extends AbstractMintingTask {
    * @param difficulty the difficulty
    */
   //TODO how is the difficulty expressed and used here?
-  public PoWMiningTask(Node minter, long interval, BigInteger difficulty) {
+  public PoWMiningTask(MiningEnd minter, long interval, BigInteger difficulty) {
     super(minter, interval);
     this.difficulty = difficulty;
   }

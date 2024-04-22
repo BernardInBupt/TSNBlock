@@ -21,8 +21,8 @@ import static simblock.simulator.Main.OUT_JSON_FILE;
 import static simblock.simulator.Network.getLatency;
 import static simblock.simulator.Timer.getCurrentTime;
 
+import simblock.node.node.MiningEnd;
 import simblock.node.block.Block;
-import simblock.node.Node;
 
 /**
  * The type Compact block message task.
@@ -37,7 +37,7 @@ public class CmpctBlockMessageTask extends AbstractMessageTask {
   /**
    * The block message sending delay in milliseconds.
    */
-  private final long interval;
+  private final long duration;
 
   /**
    * Instantiates a new Compact block message task.
@@ -47,16 +47,16 @@ public class CmpctBlockMessageTask extends AbstractMessageTask {
    * @param block the block instance
    * @param delay the delay of the message transmission
    */
-  public CmpctBlockMessageTask(Node from, Node to, Block block, long delay) {
+  public CmpctBlockMessageTask(MiningEnd from, MiningEnd to, Block block, long delay) {
     super(from, to);
     this.block = block;
-    this.interval = getLatency(this.getFrom().getRegion(), this.getTo().getRegion()) + delay;
+    this.duration = getLatency(this.getFrom().getRegionID(), this.getTo().getRegionID()) + delay;
   }
 
 
   @Override
-  public long getInterval() {
-    return this.interval;
+  public long getDuration() {
+    return this.duration;
   }
 
   /**
@@ -64,12 +64,12 @@ public class CmpctBlockMessageTask extends AbstractMessageTask {
    */
   @Override
   public void run() {
-//    if(!this.getFrom().getMessageQue().isEmpty()){// 是否有排队
-//      AbstractMessageTask Message = this.getFrom().getMessageQue().get(0); // 重传完成
-//      Block block = ((RecMessageTask) Message).getBlock();
-//
-//      Message.getTo().ReConMap.get(block).remove(Message.getFrom());// 重传完成
-//    }
+   // if(!this.getFrom().getMessageQue().isEmpty()){// 是否有排队
+   //   AbstractMessageTask Message = this.getFrom().getMessageQue().get(0); // 重传完成
+   //   Block block = ((RecMessageTask) Message).getBlock();
+   //
+   //   Message.getTo().ReConMap.get(block).remove(Message.getFrom());// 重传完成
+   // }
 
     this.getFrom().sendNextBlockMessage();
     this.block.propagationFinished = getCurrentTime();
@@ -77,7 +77,7 @@ public class CmpctBlockMessageTask extends AbstractMessageTask {
       OUT_JSON_FILE.print("{");
       OUT_JSON_FILE.print("\"kind\":\"flow-block\",");
       OUT_JSON_FILE.print("\"content\":{");
-      OUT_JSON_FILE.print("\"transmission-timestamp\":" + (getCurrentTime() - this.interval) + ",");
+      OUT_JSON_FILE.print("\"transmission-timestamp\":" + (getCurrentTime() - this.duration) + ",");
       OUT_JSON_FILE.print("\"reception-timestamp\":" + getCurrentTime() + ",");
       OUT_JSON_FILE.print("\"begin-node-id\":" + getFrom().getNodeID() + ",");
       OUT_JSON_FILE.print("\"end-node-id\":" + getTo().getNodeID() + ",");

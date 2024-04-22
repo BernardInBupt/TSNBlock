@@ -114,7 +114,7 @@ In compliance with RFC8259 page 10 section 9, the parser is more lax with what i
 JSON then the Generator. For Example, the tab character (U+0009) is allowed when reading
 JSON Text strings, but when output by the Generator, the tab is properly converted to \t in
 the string. Other instances may occur where reading invalid JSON text does not cause an
-error to be generated. Malformed JSON Texts such as missing end " (quote) on strings or
+error to be generated. Malformed JSON Texts such as missing miningEnd " (quote) on strings or
 invalid number formats (1.2e6.3) will cause errors as such documents can not be read
 reliably.
 

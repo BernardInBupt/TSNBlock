@@ -19,9 +19,10 @@ package simblock.node.consensus;
 import static simblock.simulator.Main.random;
 
 import java.math.BigInteger;
+
+import simblock.node.node.MiningEnd;
 import simblock.node.block.Block;
 import simblock.node.block.SamplePoSBlock;
-import simblock.node.Node;
 import simblock.node.task.SampleStakingTask;
 
 /**
@@ -32,20 +33,20 @@ public class SampleProofOfStake extends AbstractConsensusAlgo {
   /**
    * Instantiates a new Sample proof of stake.
    *
-   * @param selfNode the self node
+   * @param selfMiningEnd the self node
    */
-  public SampleProofOfStake(Node selfNode) {
-    super(selfNode);
+  public SampleProofOfStake(MiningEnd selfMiningEnd) {
+    super(selfMiningEnd);
   }
 
   @Override
   public SampleStakingTask minting() {
-    Node selfNode = this.getSelfNode();
-    SamplePoSBlock parent = (SamplePoSBlock) selfNode.getBlock();
+    MiningEnd selfMiningEnd = this.getSelfNode();
+    SamplePoSBlock parent = (SamplePoSBlock) selfMiningEnd.getBlock();
     BigInteger difficulty = parent.getNextDifficulty();
-    double p = parent.getCoinage(selfNode).getCoinage().doubleValue() / difficulty.doubleValue();
+    double p = parent.getCoinage(selfMiningEnd).getCoinage().doubleValue() / difficulty.doubleValue();
     double u = random.nextDouble();
-    return p <= Math.pow(2, -53) ? null : new SampleStakingTask(selfNode,
+    return p <= Math.pow(2, -53) ? null : new SampleStakingTask(selfMiningEnd,
                                                                 (long) (Math.log(u) / Math.log(
                                                                     1.0 - p) * 1000), difficulty
     );

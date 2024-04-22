@@ -1,6 +1,6 @@
 package simblock.node.structure;
 
-import simblock.node.Node;
+import simblock.node.node.MiningEnd;
 
 /**
  * @author: Bernard
@@ -11,11 +11,11 @@ public class transaction {
     /**
      * The sending entity.
      */
-    public final Node from;
+    public final MiningEnd from;
     /**
      * The receiving entity.
      */
-    public final Node to;
+    public final MiningEnd to;
 
     /**
      * The fee for miner.
@@ -33,7 +33,7 @@ public class transaction {
      * @param from the sending entity
      * @param to   the receiving entity
      */
-    public transaction(Node from, Node to, float fee, float volume) {
+    public transaction(MiningEnd from, MiningEnd to, float fee, float volume) {
         this.from = from;
         this.to = to;
         this.fee = fee;

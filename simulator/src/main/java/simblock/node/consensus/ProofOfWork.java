@@ -22,7 +22,7 @@ import static simblock.simulator.Main.random;
 import java.math.BigInteger;
 import simblock.node.block.Block;
 import simblock.node.block.ProofOfWorkBlock;
-import simblock.node.Node;
+import simblock.node.node.MiningEnd;
 import simblock.node.task.PoWMiningTask;
 
 /**
@@ -33,10 +33,10 @@ public class ProofOfWork extends AbstractConsensusAlgo {
   /**
    * Instantiates a new Proof of work consensus algorithm.
    *
-   * @param selfNode the self node
+   * @param selfMiningEnd the self node
    */
-  public ProofOfWork(Node selfNode) {
-    super(selfNode);
+  public ProofOfWork(MiningEnd selfMiningEnd) {
+    super(selfMiningEnd);
   }
 
   /**
@@ -44,17 +44,17 @@ public class ProofOfWork extends AbstractConsensusAlgo {
    */
   @Override
   public PoWMiningTask minting() {
-    Node selfNode = this.getSelfNode();
-    ProofOfWorkBlock parent = (ProofOfWorkBlock) selfNode.getBlock();
+    MiningEnd selfMiningEnd = this.getSelfNode();
+    ProofOfWorkBlock parent = (ProofOfWorkBlock) selfMiningEnd.getBlock();
     BigInteger difficulty = parent.getNextDifficulty();
     double p = 1.0 / difficulty.doubleValue();
     double u = random.nextDouble();
     long interval = (long) (Math.log(u) / Math.log(
-            1.0 - p) / selfNode.getMiningPower());
+            1.0 - p) / selfMiningEnd.getMiningPower());
     if(interval < INTERVAL){
       System.out.println(interval);
     }
-    return p <= Math.pow(2, -53) ? null : new PoWMiningTask(selfNode, interval, difficulty);
+    return p <= Math.pow(2, -53) ? null : new PoWMiningTask(selfMiningEnd, interval, difficulty);
   }
 
   /**

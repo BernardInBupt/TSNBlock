@@ -22,7 +22,9 @@ import static simblock.simulator.Timer.getCurrentTime;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import simblock.node.Node;
+
+import simblock.node.node.MiningEnd;
+import simblock.node.node.Node;
 
 /**
  * The implementation of the {@link AbstractRoutingTable} representing the Bitcoin core routing
@@ -98,7 +100,7 @@ public class BitcoinCoreTable extends AbstractRoutingTable {
    */
   public boolean addNeighbor(Node node) {
     if (node == getSelfNode() || this.outbound.contains(node) || this.inbound.contains(
-        node) || this.outbound.size() >= this.getNumConnection()) {
+            node) || this.outbound.size() >= this.getNumConnection()) {
       return false;
     } else if (this.outbound.add(node) && node.getRoutingTable().addInbound(getSelfNode())) {
       printAddLink(node);

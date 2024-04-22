@@ -16,16 +16,10 @@
 
 package simblock.node.task;
 
-import simblock.node.Node;
+import simblock.node.node.MiningEnd;
 import simblock.node.block.Block;
-import simblock.node.block.ProofOfWorkBlock;
 import simblock.node.transaction.Transaction;
 
-import java.math.BigInteger;
-
-import static simblock.simulator.Main.GENESIS_SIZE;
-import static simblock.simulator.Main.currentBlockHeight;
-import static simblock.simulator.Network.getLatency;
 import static simblock.simulator.Timer.getCurrentTime;
 
 /**
@@ -48,12 +42,12 @@ public class PBFTVoteTask extends AbstractMessageTask {
   /**
    * The block message sending delay in milliseconds.
    */
-  private final Node from;
+  private final MiningEnd from;
 
   /**
    * The block message sending delay in milliseconds.
    */
-  private final Node to;
+  private final MiningEnd to;
   /**
    * Instantiates a new Mining task.
    *
@@ -63,16 +57,16 @@ public class PBFTVoteTask extends AbstractMessageTask {
    * @param delay       the OSI—delay
    */
   //TODO how is the difficulty expressed and used here?
-  public PBFTVoteTask(Node from, Node to, Block block,Transaction transaction, long delay) {
+  public PBFTVoteTask(MiningEnd from, MiningEnd to, Block block, Transaction transaction, long delay) {
     super(from,to);
     this.from = from;
     this.to = to;
     this.block = block;
     this.transaction = transaction;
-    this.interval = super.getInterval() + delay;
+    this.interval = super.getDuration() + delay;
   }
   @Override
-  public long getInterval() {
+  public long getDuration() {
     return this.interval;
   }
   @Override

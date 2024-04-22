@@ -23,11 +23,10 @@ package simblock.simulator;
 //import net.sf.json.JSONObject;
 //import org.json.JSONObject;
 
-import org.JSONOBEJECT.JSONObject;
+import simblock.node.node.MiningEnd;
 import simblock.node.block.Block;
 import simblock.node.block.PoW_GHOSTBlock;
 import simblock.node.task.AbstractMintingTask;
-import simblock.node.Node;
 
 
 import java.io.*;
@@ -149,7 +148,6 @@ public class Main {
     /**
      * How much is The unclePayment.
      *
-     * @param  generationGap
      */
     public static float unclePaymentMult(int generationGap) {
       if(8>generationGap&&generationGap>0)
@@ -167,26 +165,40 @@ public class Main {
      * The entry point.
      */
     public static void main(String[] args) {
+        boolean BitcoinMode = true;
+
         while(SimulationEpoch <= TotalSimulationEpoch){
             long start = System.currentTimeMillis();
             long startStamp = getCurrentTime();
             System.out.println("The " + SimulationEpoch + " Epoch finished,start timestamp:"+startStamp);
-            /**
-             * OUT FILE Initialization
+            /*
+              OUT FILE Initialization
              */
             try {
-                OUT_JSON_FILE = new PrintWriter(
-                        new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./output%d.json",SimulationEpoch))))));
-                STATIC_JSON_FILE = new PrintWriter(
-                        new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./static%d.json",SimulationEpoch))))));
-                REWARD_TEXT_FILE = new PrintWriter(
-                        new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./reward%d.txt",SimulationEpoch))))));
-                CUSTOM_TEXT_FILE = new PrintWriter(
-                        new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./custom%d.txt",SimulationEpoch))))));
-                PROPAGATION_TEXT_FILE = new PrintWriter(
-                        new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./propagation%d.txt",SimulationEpoch))))));
-                BLOCK_TEXT_FILE = new PrintWriter(
-                        new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./block%d.txt",SimulationEpoch))))));
+                 /*
+                  BitcoinMode
+                 */
+                if(BitcoinMode){
+                    OUT_JSON_FILE = new PrintWriter(
+                            new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./output%d.json",SimulationEpoch))))));
+                    STATIC_JSON_FILE = new PrintWriter(
+                            new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./static%d.json",SimulationEpoch))))));
+                    REWARD_TEXT_FILE = new PrintWriter(
+                            new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./reward%d.txt",SimulationEpoch))))));
+                    CUSTOM_TEXT_FILE = new PrintWriter(
+                            new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./custom%d.txt",SimulationEpoch))))));
+                    PROPAGATION_TEXT_FILE = new PrintWriter(
+                            new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./propagation%d.txt",SimulationEpoch))))));
+                    BLOCK_TEXT_FILE = new PrintWriter(
+                            new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./block%d.txt",SimulationEpoch))))));
+                }
+                /*
+                  PBFTMode
+                 */
+                else{
+                    OUT_JSON_FILE = new PrintWriter(
+                            new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./output%d.json",SimulationEpoch))))));
+                }
 
             } catch (IOException e) {
                 e.printStackTrace();
@@ -205,289 +217,285 @@ public class Main {
             constructNetworkWithAllNodes(NUM_OF_NODES);
 
 
-
-            /**
-             * PropagationMain
-             */
+            //************************************//
+            //-       PropagationMain主函数       -//
+            //************************************//
             PropagationMain();
             //TODO logger
-            System.out.println();
-            /**
-             * PropagationMain
-             */
-            Set<Block> orphans = new HashSet<>();
-            Set<Block> UncleCandidates = new HashSet<>();
-            Set<Block> OnChainBlock = new HashSet<>();
-            Set<Block> OnChainUncleBlock = new HashSet<>();
+            System.out.println("SimulationFinished");
+            //************************************//
+            //-       PoW统计值        汇总        -//
+            //************************************//
+            if(BitcoinMode){
+                Set<Block> orphans = new HashSet<>();
+                Set<Block> UncleCandidates = new HashSet<>();
+                Set<Block> OnChainBlock = new HashSet<>();
+                Set<Block> OnChainUncleBlock = new HashSet<>();
+                float averageOrphansSize;
+                int totalOrphansSize = -1;
+                int totalUncleCandidatesSize = -1;
+                // Gather all known orphans
+                int OnZhaoAnCount = -1;
+                int RealOrphans = -1;
+                int RealUncleCandidates = -1;
+                int NotZhaoAnNum = -1;
+                int RealNotZhaoAnNum = -1;
+                int OutDateOrphan = -1;
+                int RealZhaoAnRealNum = -1;
+                int AllOrphanCount = -1;
 
-
-
-
-            float averageOrphansSize;
-            int totalOrphansSize = -1;
-            int totalUncleCandidatesSize = -1;
-            // Gather all known orphans
-            int OnZhaoAnCount = -1;
-            int RealOrphans = -1;
-            int RealUncleCandidates = -1;
-            int NotZhaoAnNum = -1;
-            int RealNotZhaoAnNum = -1;
-            int OutDateOrphan = -1;
-            int RealZhaoAnRealNum = -1;
-            int AllOrphanCount = -1;
-
-            Block selBlock = getSimulatedNodes().get(0).getBlock();
-            OnChainBlock.add(selBlock);
-
-
-
-            // 非GHOST没有叔叔
-            if(!GHOST_USE_MODE){
-              for (Node node : getSimulatedNodes()) {
-                orphans.addAll(node.getOrphans());
-              }
-              totalOrphansSize = orphans.size();// 总孤块
-
-              orphans.removeAll(OnChainBlock);// 链上的孤块不算
-
-              RealOrphans = orphans.size();// 真孤块数目
-
-              System.out.println("\"RealOrphans\":" + RealOrphans);// 真孤块数目 valid
-            }
-            // GHOST统计叔叔
-            else{
-              for (Node node : getSimulatedNodes()) {
-                orphans.addAll(node.getOrphans());
-                // TODO Collections.fill();addAll(node.getUncleCandidate().toArray());
-                PriorityQueue<Block> UncleCandidate = node.getUncleCandidate();
-                Block uncle = null;
-                while((uncle = UncleCandidate.poll())!=null){
-                  UncleCandidates.add(uncle);
-                }
-              }
-              Set<Block> orphansCP = new HashSet<>();
-
-              orphansCP.addAll(orphans);
-              totalOrphansSize = orphans.size();
-              totalUncleCandidatesSize = UncleCandidates.size();// 总候选叔叔
-              orphansCP.addAll(OnChainUncleBlock);
-              AllOrphanCount = orphansCP.size();// 全孤块 = 真孤块 + 招安
-
-              orphans.removeAll(OnChainBlock);// 链上的孤块不算
-              orphans.removeAll(OnChainUncleBlock);// 链上的叔叔不算
-              UncleCandidates.removeAll(OnChainBlock);// 链上的不算候选叔叔
-              UncleCandidates.removeAll(OnChainUncleBlock);// 链上的叔叔区块不算候选叔叔
-
-              RealOrphans = orphans.size();// 真孤块数目
-              RealUncleCandidates = UncleCandidates.size();// 真候选叔叔
-              OnZhaoAnCount = OnChainUncleBlock.size();// 链上的叔叔区块
-
-
-              // NotZhaoAnNum = RealOrphans - RealUncleCandidates;// 未招安的真孤块
-              // NotZhaoAnNum = RealOrphans;// 未招安的真孤块
-
-              orphansCP.addAll(orphans);
-              orphansCP.removeAll(OnChainUncleBlock);// A-B 未招安的孤块
-              // RealNotZhaoAnNum = RealOrphans - orphansCP.size();// 因为招安而减少的孤块数目 = 孤块 - 未招安的孤块
-              RealNotZhaoAnNum = AllOrphanCount - RealOrphans;// 因为招安而减少的孤块数目 = 全孤块 - 真孤块
-
-              // orphansCP.clear();
-              // orphansCP.addAll(orphans);
-              // orphansCP.removeAll(UncleCandidates);// A-B 不在候选的孤块
-              // OutDateOrphan = orphansCP.size();// 过期的孤块
-              OutDateOrphan = AllOrphanCount - OnZhaoAnCount - RealUncleCandidates;// 过期的孤块 = 全孤块 - 链上的叔叔区块 - 未招安的孤块
-              // RealZhaoAnRealNum = RealOrphans - orphansCP.size();// 待招安数目 =  孤块 - 过期的孤块
-              // RealZhaoAnRealNum = RealUncleCandidates;// 待招安数目 =  孤块 - 过期的孤块
-
-
-
-
-              System.out.println("\"RealOrphans\":" + RealOrphans);// 真孤块数目 valid
-              System.out.println("\"AllOrphanCount\":" + AllOrphanCount);//  全孤块 valid
-              System.out.println("\"RealNotZhaoAnNum\":" + RealNotZhaoAnNum);// 因为招安而减少的孤块数目 = 全孤块 - 真孤块 valid
-              System.out.println("\"RealUncleCandidates\":" + RealUncleCandidates);// 真候选叔叔 valid
-              System.out.println("\"OnZhaoAnCount\":" + OnZhaoAnCount);// 链上的叔叔区块 Invalid 存在分叉时会导致+-1偏差
-              System.out.println("\"OutDateOrphan\":" + OutDateOrphan);// 过期的孤块 不在候选内 valid  因为没有校验就该为0
-              // System.out.println("\"RealZhaoAnRealNum\":" + RealZhaoAnRealNum);// 待招安数目 valid
-              // System.out.println("\"NotZhaoAnNum\":" + NotZhaoAnNum);// 未招安的孤块 = 真孤块数目 - 真候选叔叔
-
-
-              // 孤块：RealOrphans 75
-              // 叔叔：OnZhaoAnCount 48   RealNotZhaoAnNum 47
-              // 候选：RealUncleCandidates 28
-              // 过期：OutDateOrphan 0
-
-            }
-
-            /**
-             * 获取区块  并  结算矿工工资
-             */
-            while((selBlock = selBlock.getParent())!=null){
+                Block selBlock = getSimulatedNodes().get(0).getBlock();
                 OnChainBlock.add(selBlock);
-                selBlock.getMinter().addBalance(50);
-                int currHeight = selBlock.getHeight();
-                if(GHOST_USE_MODE) {
-                    if(((PoW_GHOSTBlock)selBlock).getUncleA() != null){
-                        OnChainUncleBlock.add(((PoW_GHOSTBlock)selBlock).getUncleA());
-                        ((PoW_GHOSTBlock)selBlock).getUncleA().getMinter().addBalance((float) (50.0 * unclePaymentMult((currHeight-((PoW_GHOSTBlock)selBlock).getUncleA().getHeight()))));
-                        ((PoW_GHOSTBlock)selBlock).getMinter().addBalance((float) (50.0 * (1/32)));
+
+
+
+                // 非GHOST没有叔叔
+                if(!GHOST_USE_MODE){
+                  for (MiningEnd miningEnd : getSimulatedNodes()) {
+                    orphans.addAll(miningEnd.getOrphans());
+                  }
+                  totalOrphansSize = orphans.size();// 总孤块
+
+                  orphans.removeAll(OnChainBlock);// 链上的孤块不算
+
+                  RealOrphans = orphans.size();// 真孤块数目
+
+                  System.out.println("\"RealOrphans\":" + RealOrphans);// 真孤块数目 valid
+                }
+                // GHOST统计叔叔
+                else{
+                  for (MiningEnd miningEnd : getSimulatedNodes()) {
+                    orphans.addAll(miningEnd.getOrphans());
+                    // TODO Collections.fill();addAll(node.getUncleCandidate().toArray());
+                    PriorityQueue<Block> UncleCandidate = miningEnd.getUncleCandidate();
+                    Block uncle = null;
+                    while((uncle = UncleCandidate.poll())!=null){
+                      UncleCandidates.add(uncle);
                     }
-                    if(((PoW_GHOSTBlock)selBlock).getUncleB() != null){
-                        OnChainUncleBlock.add(((PoW_GHOSTBlock)selBlock).getUncleB());
-                        ((PoW_GHOSTBlock)selBlock).getUncleB().getMinter().addBalance((float) (50.0 * unclePaymentMult((currHeight-((PoW_GHOSTBlock)selBlock).getUncleB().getHeight()))));
-                        ((PoW_GHOSTBlock)selBlock).getMinter().addBalance((float) (50.0 * (1/32)));
+                  }
+                  Set<Block> orphansCP = new HashSet<>();
+
+                  orphansCP.addAll(orphans);
+                  totalOrphansSize = orphans.size();
+                  totalUncleCandidatesSize = UncleCandidates.size();// 总候选叔叔
+                  orphansCP.addAll(OnChainUncleBlock);
+                  AllOrphanCount = orphansCP.size();// 全孤块 = 真孤块 + 招安
+
+                  orphans.removeAll(OnChainBlock);// 链上的孤块不算
+                  orphans.removeAll(OnChainUncleBlock);// 链上的叔叔不算
+                  UncleCandidates.removeAll(OnChainBlock);// 链上的不算候选叔叔
+                  UncleCandidates.removeAll(OnChainUncleBlock);// 链上的叔叔区块不算候选叔叔
+
+                  RealOrphans = orphans.size();// 真孤块数目
+                  RealUncleCandidates = UncleCandidates.size();// 真候选叔叔
+                  OnZhaoAnCount = OnChainUncleBlock.size();// 链上的叔叔区块
+
+
+                  // NotZhaoAnNum = RealOrphans - RealUncleCandidates;// 未招安的真孤块
+                  // NotZhaoAnNum = RealOrphans;// 未招安的真孤块
+
+                  orphansCP.addAll(orphans);
+                  orphansCP.removeAll(OnChainUncleBlock);// A-B 未招安的孤块
+                  // RealNotZhaoAnNum = RealOrphans - orphansCP.size();// 因为招安而减少的孤块数目 = 孤块 - 未招安的孤块
+                  RealNotZhaoAnNum = AllOrphanCount - RealOrphans;// 因为招安而减少的孤块数目 = 全孤块 - 真孤块
+
+                  // orphansCP.clear();
+                  // orphansCP.addAll(orphans);
+                  // orphansCP.removeAll(UncleCandidates);// A-B 不在候选的孤块
+                  // OutDateOrphan = orphansCP.size();// 过期的孤块
+                  OutDateOrphan = AllOrphanCount - OnZhaoAnCount - RealUncleCandidates;// 过期的孤块 = 全孤块 - 链上的叔叔区块 - 未招安的孤块
+                  // RealZhaoAnRealNum = RealOrphans - orphansCP.size();// 待招安数目 =  孤块 - 过期的孤块
+                  // RealZhaoAnRealNum = RealUncleCandidates;// 待招安数目 =  孤块 - 过期的孤块
+
+
+
+
+                  System.out.println("\"RealOrphans\":" + RealOrphans);// 真孤块数目 valid
+                  System.out.println("\"AllOrphanCount\":" + AllOrphanCount);//  全孤块 valid
+                  System.out.println("\"RealNotZhaoAnNum\":" + RealNotZhaoAnNum);// 因为招安而减少的孤块数目 = 全孤块 - 真孤块 valid
+                  System.out.println("\"RealUncleCandidates\":" + RealUncleCandidates);// 真候选叔叔 valid
+                  System.out.println("\"OnZhaoAnCount\":" + OnZhaoAnCount);// 链上的叔叔区块 Invalid 存在分叉时会导致+-1偏差
+                  System.out.println("\"OutDateOrphan\":" + OutDateOrphan);// 过期的孤块 不在候选内 valid  因为没有校验就该为0
+                  // System.out.println("\"RealZhaoAnRealNum\":" + RealZhaoAnRealNum);// 待招安数目 valid
+                  // System.out.println("\"NotZhaoAnNum\":" + NotZhaoAnNum);// 未招安的孤块 = 真孤块数目 - 真候选叔叔
+                }
+
+                /**
+                 * 获取区块  并  结算矿工工资
+                 */
+                while((selBlock = selBlock.getParent())!=null){
+                    OnChainBlock.add(selBlock);
+                    selBlock.getMinter().addBalance(50);
+                    int currHeight = selBlock.getHeight();
+                    if(GHOST_USE_MODE) {
+                        if(((PoW_GHOSTBlock)selBlock).getUncleA() != null){
+                            OnChainUncleBlock.add(((PoW_GHOSTBlock)selBlock).getUncleA());
+                            ((PoW_GHOSTBlock)selBlock).getUncleA().getMinter().addBalance((float) (50.0 * unclePaymentMult((currHeight-((PoW_GHOSTBlock)selBlock).getUncleA().getHeight()))));
+                            ((PoW_GHOSTBlock)selBlock).getMinter().addBalance((float) (50.0 * (1/32)));
+                        }
+                        if(((PoW_GHOSTBlock)selBlock).getUncleB() != null){
+                            OnChainUncleBlock.add(((PoW_GHOSTBlock)selBlock).getUncleB());
+                            ((PoW_GHOSTBlock)selBlock).getUncleB().getMinter().addBalance((float) (50.0 * unclePaymentMult((currHeight-((PoW_GHOSTBlock)selBlock).getUncleB().getHeight()))));
+                            ((PoW_GHOSTBlock)selBlock).getMinter().addBalance((float) (50.0 * (1/32)));
+                        }
                     }
                 }
-            }
 
 
-            averageOrphansSize = (float)totalOrphansSize / getSimulatedNodes().size();
+                averageOrphansSize = (float)totalOrphansSize / getSimulatedNodes().size();
 
-            for (Node node : getSimulatedNodes()) {
-              orphans.addAll(node.getOrphans());
-            }
+                for (MiningEnd miningEnd : getSimulatedNodes()) {
+                  orphans.addAll(miningEnd.getOrphans());
+                }
 
-            // Record orphans to the list of all known OnChainBlock
-            OnChainBlock.addAll(orphans);
+                // Record orphans to the list of all known OnChainBlock
+                OnChainBlock.addAll(orphans);
 
-            ArrayList<Block> blockList = new ArrayList<>(OnChainBlock);
+                ArrayList<Block> blockList = new ArrayList<>(OnChainBlock);
 
-            //Sort the OnChainBlock first by time, then by hash code
-            blockList.sort((a, b) -> {
-                int order = Long.signum(a.getTime() - b.getTime());
-                if (order != 0) {
+                //Sort the OnChainBlock first by time, then by hash code
+                blockList.sort((a, b) -> {
+                    int order = Long.signum(a.getTime() - b.getTime());
+                    if (order != 0) {
+                        return order;
+                    }
+                    order = System.identityHashCode(a) - System.identityHashCode(b);
                     return order;
-                }
-                order = System.identityHashCode(a) - System.identityHashCode(b);
-                return order;
-            });
+                });
 
-            //Log all orphans
-            // TODO move to method and use logger
-            for (Block orphan : orphans) {//orphan
-                try {
-                    CUSTOM_TEXT_FILE.print(orphan + "|Height:" + orphan.getHeight() + "|Minter:" + orphan.getMinter() + '\n');
-                    CUSTOM_TEXT_FILE.flush();
-                } catch (Exception e) {
-                    e.printStackTrace();
-                }
-            }
-            for (Node node : getSimulatedNodes()) {//node
-                if(node.getBlock().getHeight()<(END_BLOCK_HEIGHT-1))
-                    System.out.println("\"getHeight\":" + node.getBlock().getHeight());
-
-                try {
-                int IsInsist = 0;
-                if(node.getIsInsistNode() == true)
-                  IsInsist = 1;
-                REWARD_TEXT_FILE.print(node + ":Balance:" + node.getBalance() + ":MiningPower:" + node.getMiningPower() +
-                        ":InsistNode:" + IsInsist + ":NumConnection:" + node.getNumConnection() + '\n');
-                REWARD_TEXT_FILE.flush();
-              } catch (Exception e) {
-                e.printStackTrace();
-              }
-
-            }
-
-
-            //Log all Fork
-            /*
-            Log in format:
-            ＜fork_information, block height, block ID＞
-            fork_information: One of "OnChain" and "Orphan". "OnChain" denote block is on Main chain.
-            "Orphan" denote block is an orphan block.
-            */
-            // TODO move to method and use logger
-            try {
-
-                FileWriter fw = new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./blockList%d.txt",SimulationEpoch))), false);
-                PrintWriter pw = new PrintWriter(new BufferedWriter(fw));
-
-                for (Block b : blockList) {
-                    if (!orphans.contains(b)) {
-                        pw.println("OnChain : " + b.getHeight() + " |Identity: " + b + " |BuildTime: " + b.getTime() + "|PropagationTime: " + (b.propagationFinished - b.getTime()));
-                    } else {
-                        pw.println("Orphan : " + b.getHeight() + " |Identity: " + b + " |BuildTime: " + b.getTime() + "|CompeteTime: " + (b.propagationFinished - b.getTime()));
+                //Log all orphans
+                // TODO move to method and use logger
+                for (Block orphan : orphans) {//orphan
+                    try {
+                        CUSTOM_TEXT_FILE.print(orphan + "|Height:" + orphan.getHeight() + "|Minter:" + orphan.getMinter() + '\n');
+                        CUSTOM_TEXT_FILE.flush();
+                    } catch (Exception e) {
+                        e.printStackTrace();
                     }
                 }
-                pw.close();
+                for (MiningEnd miningEnd : getSimulatedNodes()) {//node
+                    if(miningEnd.getBlock().getHeight()<(END_BLOCK_HEIGHT-1))
+                        System.out.println("\"getHeight\":" + miningEnd.getBlock().getHeight());
 
-            } catch (IOException ex) {
-                ex.printStackTrace();
+                    try {
+                    int IsInsist = 0;
+                    if(miningEnd.getIsInsistNode() == true)
+                      IsInsist = 1;
+                    REWARD_TEXT_FILE.print(miningEnd + ":Balance:" + miningEnd.getBalance() + ":MiningPower:" + miningEnd.getMiningPower() +
+                            ":InsistNode:" + IsInsist + ":NumConnection:" + miningEnd.getNumConnection() + '\n');
+                    REWARD_TEXT_FILE.flush();
+                  } catch (Exception e) {
+                    e.printStackTrace();
+                  }
+
+                }
+
+
+                //Log all Fork
+                /*
+                Log in format:
+                ＜fork_information, block height, block ID＞
+                fork_information: One of "OnChain" and "Orphan". "OnChain" denote block is on Main chain.
+                "Orphan" denote block is an orphan block.
+                */
+                // TODO move to method and use logger
+                try {
+
+                    FileWriter fw = new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./blockList%d.txt",SimulationEpoch))), false);
+                    PrintWriter pw = new PrintWriter(new BufferedWriter(fw));
+
+                    for (Block b : blockList) {
+                        if (!orphans.contains(b)) {
+                            pw.println("OnChain : " + b.getHeight() + " |Identity: " + b + " |BuildTime: " + b.getTime() + "|PropagationTime: " + (b.propagationFinished - b.getTime()));
+                        } else {
+                            pw.println("Orphan : " + b.getHeight() + " |Identity: " + b + " |BuildTime: " + b.getTime() + "|CompeteTime: " + (b.propagationFinished - b.getTime()));
+                        }
+                    }
+                    pw.close();
+
+                } catch (IOException ex) {
+                    ex.printStackTrace();
+                }
+
+                // Print propagation information about all blocks
+                printAllPropagation(blockList);
+
+                long end = System.currentTimeMillis();
+                long endStamp = getCurrentTime();
+                simulationTime = end - start;
+                simulationStamp = endStamp - startStamp;
+
+                // log
+                OUT_JSON_FILE.print("{");
+                OUT_JSON_FILE.print("\"kind\":\"simulation-end\",");
+                OUT_JSON_FILE.print("\"content\":{");
+                OUT_JSON_FILE.print("\"averageOrphansSize\":" + averageOrphansSize);
+                OUT_JSON_FILE.print("\"totalOrphansSize\":" + totalOrphansSize);
+                OUT_JSON_FILE.print("\"totalUncleCandidatesSize\":" + totalUncleCandidatesSize + '\n');
+                OUT_JSON_FILE.print("\"RealOrphans\":" + RealOrphans);// 真孤块数目 valid
+                OUT_JSON_FILE.print("\"AllOrphanCount\":" + AllOrphanCount);//  全孤块 valid
+                OUT_JSON_FILE.print("\"RealNotZhaoAnNum\":" + RealNotZhaoAnNum);// 因为招安而减少的孤块数目 = 全孤块 - 真孤块 valid
+                OUT_JSON_FILE.print("\"RealUncleCandidates\":" + RealUncleCandidates);// 真候选叔叔 valid
+                OUT_JSON_FILE.print("\"OnZhaoAnCount\":" + OnZhaoAnCount);// 链上的叔叔区块 Invalid 存在分叉时会导致+-1偏差
+                OUT_JSON_FILE.print("\"OutDateOrphan\":" + OutDateOrphan);// 过期的孤块 不在候选内 valid  因为没有校验就该为0
+                OUT_JSON_FILE.print("\"timestamp\":" + getCurrentTime());
+                OUT_JSON_FILE.print("}");
+                OUT_JSON_FILE.print("}");
+                OUT_JSON_FILE.print("]");
+                OUT_JSON_FILE.close();
+                // end json format
+                CUSTOM_TEXT_FILE.println("{");
+                CUSTOM_TEXT_FILE.println("\"kind\":\"simulation-end\",");
+                CUSTOM_TEXT_FILE.println("\"content\":{");
+                CUSTOM_TEXT_FILE.println("\"averageOrphansSize\":" + averageOrphansSize);
+                CUSTOM_TEXT_FILE.println("\"totalOrphansSize\":" + totalOrphansSize);
+                CUSTOM_TEXT_FILE.println("\"totalUncleCandidatesSize\":" + totalUncleCandidatesSize);
+                CUSTOM_TEXT_FILE.println("\"RealOrphans\":" + RealOrphans);// 真孤块数目 valid
+                CUSTOM_TEXT_FILE.println("\"AllOrphanCount\":" + AllOrphanCount);//  全孤块 valid
+                CUSTOM_TEXT_FILE.println("\"RealNotZhaoAnNum\":" + RealNotZhaoAnNum);// 因为招安而减少的孤块数目 = 全孤块 - 真孤块 valid
+                CUSTOM_TEXT_FILE.println("\"RealUncleCandidates\":" + RealUncleCandidates);// 真候选叔叔 valid
+                CUSTOM_TEXT_FILE.println("\"OnZhaoAnCount\":" + OnZhaoAnCount);// 链上的叔叔区块 Invalid 存在分叉时会导致+-1偏差
+                CUSTOM_TEXT_FILE.println("\"OutDateOrphan\":" + OutDateOrphan);// 过期的孤块 不在候选内 valid  因为没有校验就该为0
+                CUSTOM_TEXT_FILE.println("\"timestamp\":" + getCurrentTime());
+                CUSTOM_TEXT_FILE.println("\"simulationStamp\":" + simulationStamp);
+                CUSTOM_TEXT_FILE.println("\"RSTTime\":"+RSTTimes);
+                CUSTOM_TEXT_FILE.println("\"BusyTimes\":"+BusyTimes);
+                CUSTOM_TEXT_FILE.println("\"SpareLinkTimes\":"+SpareLinkTimes);
+                CUSTOM_TEXT_FILE.println("\"DelaySuccessRelayDenyTimes\":"+DelaySuccessRelayDenyTimes);
+                CUSTOM_TEXT_FILE.println("}");
+                CUSTOM_TEXT_FILE.println("}");
+                CUSTOM_TEXT_FILE.println("]");
+                CUSTOM_TEXT_FILE.close();
+                PROPAGATION_TEXT_FILE.close();
+                BLOCK_TEXT_FILE.close();
+                  // end json format
+                // Log simulation time in milliseconds
+                System.out.println(simulationTime);
+                System.out.println("\"averageOrphansSize\":" + averageOrphansSize);
+                System.out.println("\"totalOrphansSize\":" + totalOrphansSize);
+                System.out.println("\"totalUncleCandidatesSize\":" + totalUncleCandidatesSize);
+                System.out.println("\"RealOrphans\":" + RealOrphans);// 真孤块数目 valid
+                System.out.println("\"AllOrphanCount\":" + AllOrphanCount);//  全孤块 valid
+                System.out.println("\"RealNotZhaoAnNum\":" + RealNotZhaoAnNum);// 因为招安而减少的孤块数目 = 全孤块 - 真孤块 valid
+                System.out.println("\"RealUncleCandidates\":" + RealUncleCandidates);// 真候选叔叔 valid
+                System.out.println("\"OnZhaoAnCount\":" + OnZhaoAnCount);// 链上的叔叔区块 Invalid 存在分叉时会导致+-1偏差
+                System.out.println("\"OutDateOrphan\":" + OutDateOrphan);// 过期的孤块 不在候选内 valid  因为没有校验就该为0
+                System.out.println("\"timestamp\":" + getCurrentTime());
+                System.out.println("\"simulationStamp\":" + simulationStamp);
+                System.out.println("The " + SimulationEpoch + " Epoch finished,simulation Time:" + (simulationTime/1000)
+                        + " simulation Stamp:" + simulationStamp
+                        + " simulation Stamp Minutes:" + simulationStamp/(1000*60));
+                System.out.println("RSTTime:"+RSTTimes);
+                System.out.println("BusyTimes:"+BusyTimes);
+                System.out.println("SpareLinkTimes:"+SpareLinkTimes);
+                System.out.println("DelaySuccessRelayDenyTimes:"+DelaySuccessRelayDenyTimes);
             }
-
-            // Print propagation information about all blocks
-            printAllPropagation(blockList);
-
-            long end = System.currentTimeMillis();
-            long endStamp = getCurrentTime();
-            simulationTime = end - start;
-            simulationStamp = endStamp - startStamp;
-
-            // log
-            OUT_JSON_FILE.print("{");
-            OUT_JSON_FILE.print("\"kind\":\"simulation-end\",");
-            OUT_JSON_FILE.print("\"content\":{");
-            OUT_JSON_FILE.print("\"averageOrphansSize\":" + averageOrphansSize);
-            OUT_JSON_FILE.print("\"totalOrphansSize\":" + totalOrphansSize);
-            OUT_JSON_FILE.print("\"totalUncleCandidatesSize\":" + totalUncleCandidatesSize + '\n');
-            OUT_JSON_FILE.print("\"RealOrphans\":" + RealOrphans);// 真孤块数目 valid
-            OUT_JSON_FILE.print("\"AllOrphanCount\":" + AllOrphanCount);//  全孤块 valid
-            OUT_JSON_FILE.print("\"RealNotZhaoAnNum\":" + RealNotZhaoAnNum);// 因为招安而减少的孤块数目 = 全孤块 - 真孤块 valid
-            OUT_JSON_FILE.print("\"RealUncleCandidates\":" + RealUncleCandidates);// 真候选叔叔 valid
-            OUT_JSON_FILE.print("\"OnZhaoAnCount\":" + OnZhaoAnCount);// 链上的叔叔区块 Invalid 存在分叉时会导致+-1偏差
-            OUT_JSON_FILE.print("\"OutDateOrphan\":" + OutDateOrphan);// 过期的孤块 不在候选内 valid  因为没有校验就该为0
-            OUT_JSON_FILE.print("\"timestamp\":" + getCurrentTime());
-            OUT_JSON_FILE.print("}");
-            OUT_JSON_FILE.print("}");
-            OUT_JSON_FILE.print("]");
-            OUT_JSON_FILE.close();
-            // end json format
-            CUSTOM_TEXT_FILE.println("{");
-            CUSTOM_TEXT_FILE.println("\"kind\":\"simulation-end\",");
-            CUSTOM_TEXT_FILE.println("\"content\":{");
-            CUSTOM_TEXT_FILE.println("\"averageOrphansSize\":" + averageOrphansSize);
-            CUSTOM_TEXT_FILE.println("\"totalOrphansSize\":" + totalOrphansSize);
-            CUSTOM_TEXT_FILE.println("\"totalUncleCandidatesSize\":" + totalUncleCandidatesSize);
-            CUSTOM_TEXT_FILE.println("\"RealOrphans\":" + RealOrphans);// 真孤块数目 valid
-            CUSTOM_TEXT_FILE.println("\"AllOrphanCount\":" + AllOrphanCount);//  全孤块 valid
-            CUSTOM_TEXT_FILE.println("\"RealNotZhaoAnNum\":" + RealNotZhaoAnNum);// 因为招安而减少的孤块数目 = 全孤块 - 真孤块 valid
-            CUSTOM_TEXT_FILE.println("\"RealUncleCandidates\":" + RealUncleCandidates);// 真候选叔叔 valid
-            CUSTOM_TEXT_FILE.println("\"OnZhaoAnCount\":" + OnZhaoAnCount);// 链上的叔叔区块 Invalid 存在分叉时会导致+-1偏差
-            CUSTOM_TEXT_FILE.println("\"OutDateOrphan\":" + OutDateOrphan);// 过期的孤块 不在候选内 valid  因为没有校验就该为0
-            CUSTOM_TEXT_FILE.println("\"timestamp\":" + getCurrentTime());
-            CUSTOM_TEXT_FILE.println("\"simulationStamp\":" + simulationStamp);
-            CUSTOM_TEXT_FILE.println("\"RSTTime\":"+RSTTimes);
-            CUSTOM_TEXT_FILE.println("\"BusyTimes\":"+BusyTimes);
-            CUSTOM_TEXT_FILE.println("\"SpareLinkTimes\":"+SpareLinkTimes);
-            CUSTOM_TEXT_FILE.println("\"DelaySuccessRelayDenyTimes\":"+DelaySuccessRelayDenyTimes);
-            CUSTOM_TEXT_FILE.println("}");
-            CUSTOM_TEXT_FILE.println("}");
-            CUSTOM_TEXT_FILE.println("]");
-            CUSTOM_TEXT_FILE.close();
-            PROPAGATION_TEXT_FILE.close();
-            BLOCK_TEXT_FILE.close();
-              // end json format
-            // Log simulation time in milliseconds
-            System.out.println(simulationTime);
-            System.out.println("\"averageOrphansSize\":" + averageOrphansSize);
-            System.out.println("\"totalOrphansSize\":" + totalOrphansSize);
-            System.out.println("\"totalUncleCandidatesSize\":" + totalUncleCandidatesSize);
-            System.out.println("\"RealOrphans\":" + RealOrphans);// 真孤块数目 valid
-            System.out.println("\"AllOrphanCount\":" + AllOrphanCount);//  全孤块 valid
-            System.out.println("\"RealNotZhaoAnNum\":" + RealNotZhaoAnNum);// 因为招安而减少的孤块数目 = 全孤块 - 真孤块 valid
-            System.out.println("\"RealUncleCandidates\":" + RealUncleCandidates);// 真候选叔叔 valid
-            System.out.println("\"OnZhaoAnCount\":" + OnZhaoAnCount);// 链上的叔叔区块 Invalid 存在分叉时会导致+-1偏差
-            System.out.println("\"OutDateOrphan\":" + OutDateOrphan);// 过期的孤块 不在候选内 valid  因为没有校验就该为0
-            System.out.println("\"timestamp\":" + getCurrentTime());
-            System.out.println("\"simulationStamp\":" + simulationStamp);
-            System.out.println("The " + SimulationEpoch + " Epoch finished,simulation Time:" + (simulationTime/1000)
-                    + " simulation Stamp:" + simulationStamp
-                    + " simulation Stamp Minutes:" + simulationStamp/(1000*60));
-            System.out.println("RSTTime:"+RSTTimes);
-            System.out.println("BusyTimes:"+BusyTimes);
-            System.out.println("SpareLinkTimes:"+SpareLinkTimes);
-            System.out.println("DelaySuccessRelayDenyTimes:"+DelaySuccessRelayDenyTimes);
+            //************************************//
+            //-       PBFT统计值        汇总       -//
+            //************************************//
+            else{
+                System.out.println(simulationTime);
+            }
             resetTask();
             clearNode();//For multiEpoch
             SimulationEpoch ++;
@@ -498,6 +506,7 @@ public class Main {
     }
 
     public static void PropagationMain() {
+            getSimulatedNodes().get(0).genesisBlock();
             // Iterate over tasks and handler
             try {
                 while (getTask() != null) {
@@ -639,12 +648,12 @@ public class Main {
         for (int id = 1; id <= numNodes; id++) {
             // Each node gets assigned a region, its degree, mining power, routing table and
             // consensus algorithm
-            Node node = new Node(
+            MiningEnd miningEnd = new MiningEnd(
                     id, degreeList.get(id - 1) + 1, regionList.get(id - 1), genMiningPower(), TABLE,
                     ALGO, useCBRNodes.get(id - 1), churnNodes.get(id - 1),insistNodes.get(id - 1)
             );
             // Add the node to the list of simulated nodes
-            addNode(node);
+            addNode(miningEnd);
 
             OUT_JSON_FILE.print("{");
             OUT_JSON_FILE.print("\"kind\":\"add-node\",");
@@ -659,12 +668,11 @@ public class Main {
         }
 
         // Link newly generated nodes
-        for (Node node : getSimulatedNodes()) {
-            node.joinNetwork();
+        for (MiningEnd miningEnd : getSimulatedNodes()) {
+            miningEnd.joinNetwork();
         }
 
         // Designates a random node (nodes in list are randomized) to mint the genesis block
-        getSimulatedNodes().get(0).genesisBlock();
     }
 
     /**
@@ -685,10 +693,10 @@ public class Main {
                 PrintWriter pw = new PrintWriter(new BufferedWriter(fw));
 
                 for (int index = 1; index <= getSimulatedNodes().size(); index++) {
-                    Node node = getSimulatedNodes().get(index - 1);
-                    for (int i = 0; i < node.getNeighbors().size(); i++) {
-                        Node neighbor = (Node) node.getNeighbors().get(i);
-                        pw.println(node.getNodeID() + " " + neighbor.getNodeID());
+                    MiningEnd miningEnd = getSimulatedNodes().get(index - 1);
+                    for (int i = 0; i < miningEnd.getNeighbors().size(); i++) {
+                        MiningEnd neighbor = (MiningEnd) miningEnd.getNeighbors().get(i);
+                        pw.println(miningEnd.getNodeID() + " " + neighbor.getNodeID());
                     }
                 }
                 pw.close();

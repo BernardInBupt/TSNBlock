@@ -21,7 +21,7 @@ import static simblock.simulator.Simulator.getSimulatedNodes;
 import static simblock.simulator.Simulator.getTargetInterval;
 
 import java.math.BigInteger;
-import simblock.node.Node;
+import simblock.node.node.MiningEnd;
 
 
 /**
@@ -41,7 +41,7 @@ public class ProofOfWorkBlock extends Block {
    * @param time       the time
    * @param difficulty the difficulty
    */
-  public ProofOfWorkBlock(ProofOfWorkBlock parent, Node minter, long size, long time, BigInteger difficulty) {
+  public ProofOfWorkBlock(ProofOfWorkBlock parent, MiningEnd minter, long size, long time, BigInteger difficulty) {
     super(parent, minter, time, size);
     this.difficulty = difficulty;
 
@@ -90,10 +90,10 @@ public class ProofOfWorkBlock extends Block {
    * @param minter the minter
    * @return the genesis block
    */
-  public static ProofOfWorkBlock genesisBlock(Node minter) {
+  public static ProofOfWorkBlock genesisBlock(MiningEnd minter) {
     long totalMiningPower = 0;
-    for (Node node : getSimulatedNodes()) {
-      totalMiningPower += node.getMiningPower();
+    for (MiningEnd miningEnd : getSimulatedNodes()) {
+      totalMiningPower += miningEnd.getMiningPower();
     }
     genesisNextDifficulty = BigInteger.valueOf(totalMiningPower * getTargetInterval());
     return new ProofOfWorkBlock(null, minter, 0, GENESIS_SIZE, BigInteger.ZERO);

@@ -5,11 +5,9 @@ package simblock.node.transaction;
  * @date: 2023/8/16 16:57
  * @description:
  */
-import simblock.node.Node;
+import simblock.node.node.MiningEnd;
 import simblock.node.block.Block;
 
-import static simblock.settings.BlockConfiguration.genesisSizeConf;
-import static simblock.settings.SimulationConfiguration.ALGO;
 /**
  * The representation of a Transaction.
  */
@@ -26,9 +24,9 @@ public class Transaction implements Comparable<Transaction>{
     private final Block parent;
 
     /**
-     * The {@link Node} that raise the Transaction.
+     * The {@link MiningEnd} that raise the Transaction.
      */
-    private final Node sender;
+    private final MiningEnd sender;
 
     /**
      * Minting timestamp, absolute time since the beginning of the simulation.
@@ -73,7 +71,7 @@ public class Transaction implements Comparable<Transaction>{
      * @param sender the minter
      * @param time   the time
      */
-    public Transaction(Block parent, Node sender, long time, long size, double value, double fee) {
+    public Transaction(Block parent, MiningEnd sender, long time, long size, double value, double fee) {
         this.height = parent == null ? 0 : parent.getHeight() + 1;
         this.parent = parent;
         this.sender = sender;
@@ -106,7 +104,7 @@ public class Transaction implements Comparable<Transaction>{
      * @return the node
      */
     @SuppressWarnings("unused")
-    public Node getSender() {    return this.sender;  }
+    public MiningEnd getSender() {    return this.sender;  }
 
     /**
      * Get time.

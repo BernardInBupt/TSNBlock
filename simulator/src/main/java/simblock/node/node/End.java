@@ -4,14 +4,38 @@ import simblock.node.block.Block;
 import simblock.node.consensus.AbstractConsensusAlgo;
 import simblock.node.task.*;
 
+import java.util.HashSet;
 import java.util.Random;
+import java.util.Set;
 
 import static simblock.settings.SimulationConfiguration.*;
 import static simblock.simulator.Main.*;
-import static simblock.simulator.Timer.getCurrentTime;
-import static simblock.simulator.Timer.putTask;
+import static simblock.simulator.Simulator.arriveBlock;
+import static simblock.simulator.Timer.*;
 
 public abstract class End extends Node {
+    /**
+     * The current block.
+     */
+    protected Block block;
+
+    /**
+     * received blocks known to node.
+     * receivedBlock = orphans + OnChain
+     */
+    protected final Set<Block> receivedBlock = new HashSet<>();
+
+    /**
+     * received blocks known to node.
+     * receivedBlock = orphans + OnChain
+     */
+    protected final Set<Block> acceptedBlock = new HashSet<>();
+
+    /**
+     * Orphaned blocks receive to the node,while uncle OnChain do not count in
+     * orphans = UncleOnChain + uncleCandidate + uncleOutDate
+     */
+    protected final Set<Block> orphans = new HashSet<>();
     /**
      * Coin that the Node has been rewarded.
      */
@@ -86,6 +110,40 @@ public abstract class End extends Node {
         OUT_JSON_FILE.print("}");
         OUT_JSON_FILE.print("},");
         OUT_JSON_FILE.flush();
+    }
+    /**
+     * Add orphans.
+     *
+     * @param orphanBlock the orphan block  作为孤块
+     * @param validBlock  the valid block   作为合法块
+     */
+    //TODO check this out later
+    public void addOrphans(Block orphanBlock, Block validBlock) {
+        if (orphanBlock != validBlock) {
+            // TODO Abandon Design
+            // receiveOrphanCount += 1;
+
+            this.orphans.add(orphanBlock);
+            this.orphans.remove(validBlock);
+            if (validBlock == null || orphanBlock.getHeight() > validBlock.getHeight()) {//
+                this.addOrphans(orphanBlock.getParent(), validBlock); // 发现分叉
+            } else if (orphanBlock.getHeight() == validBlock.getHeight()) {
+                this.addOrphans(orphanBlock.getParent(), validBlock.getParent()); // 发现竞争分叉
+            } else {//合法链更长 开始承认合法链
+                this.addOrphans(orphanBlock, validBlock.getParent());
+            }
+        }
+    }
+    /**
+     * Adds a new block to the to chain. If node was minting that task instance is abandoned, and
+     * the new block arrival is handled.
+     *
+     * @param newBlock the new block
+     */
+    public void addToChain(Block newBlock) {
+        // TODO if accept block need chain relay
+        // Update the current block
+        this.block = newBlock;
     }
 
 }

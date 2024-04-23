@@ -30,6 +30,14 @@ import simblock.node.block.Block;
 // Compact block relay protocol Wiki: https://github.com/bitcoin/bips/blob/master/bip-0152.mediawiki
 public class CmpctBlockMessageTask extends AbstractMessageTask {
   /**
+   * The sending entity.
+   */
+  public final MiningEnd from;
+  /**
+   * The receiving entity.
+   */
+  private final MiningEnd to;
+  /**
    * The {@link Block} that is sent.
    */
   private final Block block;
@@ -49,6 +57,8 @@ public class CmpctBlockMessageTask extends AbstractMessageTask {
    */
   public CmpctBlockMessageTask(MiningEnd from, MiningEnd to, Block block, long delay) {
     super(from, to);
+    this.from = from;
+    this.to = to;
     this.block = block;
     this.duration = getLatency(this.getFrom().getRegionID(), this.getTo().getRegionID()) + delay;
   }
@@ -71,7 +81,7 @@ public class CmpctBlockMessageTask extends AbstractMessageTask {
    //   Message.getTo().ReConMap.get(block).remove(Message.getFrom());// 重传完成
    // }
 
-    this.getFrom().sendNextBlockMessage();
+    this.from.sendNextBlockMessage();
     this.block.propagationFinished = getCurrentTime();
     if(PRINTOUT) {
       OUT_JSON_FILE.print("{");

@@ -23,7 +23,7 @@ import static simblock.settings.SimulationConfiguration.ALGO;
 /**
  * The representation of a block.
  */
-public class Block implements Comparable<Block>{
+public class Block extends DataBlock implements Comparable<Block> {
 
   /**
    * The current height of the block.
@@ -44,11 +44,6 @@ public class Block implements Comparable<Block>{
    * Minting timestamp, absolute time since the beginning of the simulation.
    */
   private final long time;
-
-  /**
-   * the Block size, relative with propagation_delay
-   */
-  private final long size;
 
   /**
    * The target block propagation finished time in milliseconds.
@@ -73,12 +68,12 @@ public class Block implements Comparable<Block>{
    * @param time   the time
    */
   public Block(Block parent, MiningEnd minter, long time, long size) {
+    super(size);
     this.height = parent == null ? 0 : parent.getHeight() + 1;
     this.parent = parent;
     this.minter = minter;
     this.time = time;
     this.propagationFinished = time;
-    this.size = size;
     this.id = latestId;
     latestId++;
   }

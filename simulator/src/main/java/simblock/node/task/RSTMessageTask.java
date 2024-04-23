@@ -13,7 +13,14 @@ import simblock.node.node.MiningEnd;
  * The type RST message task deny receive.
  */
 public class RSTMessageTask extends AbstractMessageTask {
-
+    /**
+     * The sending entity.
+     */
+    public final MiningEnd from;
+    /**
+     * The receiving entity.
+     */
+    private final MiningEnd to;
     /**
      * The block to  be received.
      */
@@ -28,6 +35,8 @@ public class RSTMessageTask extends AbstractMessageTask {
      */
     public RSTMessageTask(MiningEnd from, MiningEnd to, Block block) {
         super(from, to);
+        this.from = from;
+        this.to = to;
         this.block = block;
     }
 

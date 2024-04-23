@@ -18,7 +18,7 @@ package simblock.node.task;
 
 import static simblock.simulator.Network.getLatency;
 
-import simblock.node.node.MiningEnd;
+import simblock.node.node.End;
 
 /**
  * The type Abstract message task.
@@ -27,11 +27,11 @@ public abstract class AbstractMessageTask implements Task {
   /**
    * The sending entity.
    */
-  private final MiningEnd from;
+  private final End from;
   /**
    * The receiving entity.
    */
-  private final MiningEnd to;
+  private final End to;
 
   /**
    * Instantiates a new Abstract message task.
@@ -39,7 +39,7 @@ public abstract class AbstractMessageTask implements Task {
    * @param from the sending entity
    * @param to   the receiving entity
    */
-  public AbstractMessageTask(MiningEnd from, MiningEnd to) {
+  public AbstractMessageTask(End from, End to) {
     this.from = from;
     this.to = to;
   }
@@ -49,7 +49,7 @@ public abstract class AbstractMessageTask implements Task {
    *
    * @return the <em>from</em> node
    */
-  public MiningEnd getFrom() {
+  public End getFrom() {
     return this.from;
   }
 
@@ -69,7 +69,7 @@ public abstract class AbstractMessageTask implements Task {
    *
    * @return the <em>to</em> node
    */
-  public MiningEnd getTo() {
+  public End getTo() {
     return this.to;
   }
 

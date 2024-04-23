@@ -24,7 +24,14 @@ import simblock.node.node.MiningEnd;
  */
 
 public class RecMessageTask extends AbstractMessageTask {
-
+  /**
+   * The sending entity.
+   */
+  public final MiningEnd from;
+  /**
+   * The receiving entity.
+   */
+  private final MiningEnd to;
   /**
    * The block to  be received.
    */
@@ -39,6 +46,8 @@ public class RecMessageTask extends AbstractMessageTask {
    */
   public RecMessageTask(MiningEnd from, MiningEnd to, Block block) {
     super(from, to);
+    this.from = from;
+    this.to = to;
     this.block = block;
   }
 

@@ -16,6 +16,7 @@
 
 package simblock.simulator;
 
+import simblock.node.node.End;
 import simblock.node.node.MiningEnd;
 import simblock.node.block.Block;
 
@@ -135,14 +136,15 @@ public class Simulator {
           new ArrayList<>();
 
   /**
+   * 记录区块抵达节点的传播时间
    * Handle the arrival of a new block. For every observed block, propagation information is
    * updated, and for a new
    * block propagation information is created.
    *
    * @param block the block
-   * @param miningEnd  the node
+   * @param end  the node
    */
-  public static void arriveBlock(Block block, MiningEnd miningEnd) {
+  public static void arriveBlock(Block block, End end) {
     // 记录区块抵达节点的传播时间
 
     // If block is already seen by any node
@@ -153,7 +155,7 @@ public class Simulator {
       );
 
       // Update information for the new block
-      propagation.put(miningEnd.getNodeID(), getCurrentTime() - block.getTime());
+      propagation.put(end.getNodeID(), getCurrentTime() - block.getTime());
       // if(propagation.get(node.getNodeID())>5000){
       //   System.out.println(propagation.get(node.getNodeID()));
       // }
@@ -180,7 +182,7 @@ public class Simulator {
       LinkedHashMap<Integer, Long> propagation = new LinkedHashMap<>();
       // propagation   (节点ID，该节点收到该区块的时间：区别于接受区块)
       // propagation.put(node.getNodeID(), getCurrentTime() - block.getTime());
-      propagation.put(miningEnd.getNodeID(), getCurrentTime() - block.getTime());
+      propagation.put(end.getNodeID(), getCurrentTime() - block.getTime());
       // Record the block as seen
       observedBlocks.add(block);
       // Record the propagation time

@@ -81,29 +81,6 @@ public class MiningEnd extends End {
     protected final boolean isInsistNode;
 
     /**
-     * The current block.
-     */
-    protected Block block;
-
-    /**
-     * received blocks known to node.
-     * receivedBlock = orphans + OnChain
-     */
-    private final Set<Block> receivedBlock = new HashSet<>();
-
-    /**
-     * received blocks known to node.
-     * receivedBlock = orphans + OnChain
-     */
-    private final Set<Block> acceptedBlock = new HashSet<>();
-
-    /**
-     * Orphaned blocks receive to the node,while uncle OnChain do not count in
-     * orphans = UncleOnChain + uncleCandidate + uncleOutDate
-     */
-    private final Set<Block> orphans = new HashSet<>();
-
-    /**
      * Orphaned blocks On the chain to node.
      */
     private final Set<Block> UncleOnChain = new HashSet<>();
@@ -141,7 +118,7 @@ public class MiningEnd extends End {
     //******************@Process Status@******************//
     public final  Map<Transaction, Integer>PBFTMap = new HashMap<>();
 
-    //TODO
+    // TODO
     protected final ArrayList<AbstractMessageTask> messageQue = new ArrayList<>();
     // TODO
     protected final Set<Block> downloadingBlocks = new HashSet<Block>();
@@ -254,13 +231,8 @@ public class MiningEnd extends End {
      * @param newBlock the new block
      */
     public void addToChain(PoW_GHOSTBlock newBlock) {
-        // If the node has been minting
-        if (this.mintingTask != null) {
-            removeTask(this.mintingTask);
-            this.mintingTask = null;
-        }
         // Update the current block
-        this.block = newBlock;
+        super.addToChain(newBlock);
 
         if(newBlock.getUncleA()!=null){
             if(!this.uncleCandidate.isEmpty()){
@@ -276,23 +248,6 @@ public class MiningEnd extends End {
         }
 
     }
-    /**
-     * Adds a new block to the to chain. If node was minting that task instance is abandoned, and
-     * the new block arrival is handled.
-     *
-     * @param newBlock the new block
-     */
-    public void addToChain(Block newBlock) {
-        // TODO if accept block need chain relay
-        // If the node has been minting
-        if (this.mintingTask != null) {
-            removeTask(this.mintingTask);
-            this.mintingTask = null;
-        }
-        // Update the current block
-        this.block = newBlock;
-    }
-
 
     /**
      * Receive message.
@@ -300,7 +255,7 @@ public class MiningEnd extends End {
      * @param message the message
      */
     public void receiveMessage(AbstractMessageTask message) {
-        MiningEnd from = message.getFrom();
+        MiningEnd from = (MiningEnd) message.getFrom();
         if(this.downloadingBlocks.size()>3){
             System.out.println(from + "Should Not Be More Link" + this);
         }
@@ -356,7 +311,7 @@ public class MiningEnd extends End {
             this.messageQue.add((RecMessageTask) message);
             Block block = ((RecMessageTask) message).getBlock();
             if (true == sendingBlock) {
-                putBusyConMap(block, message, message.getFrom());// 排队重传
+                putBusyConMap(block, message, ((RecMessageTask) message).from);// 排队重传
                 AbstractMessageTask task = new BusyMessageTask(this, from,(RecMessageTask)message);
                 putTask(task);
             }
@@ -403,7 +358,7 @@ public class MiningEnd extends End {
                 }
                 else{
                     // ReConMap
-                    RSTAllConnection(block, message.getFrom());
+                    RSTAllConnection(block, ((CmpctBlockMessageTask)message).from);
                     downloadingBlocks.remove(block);
                     this.receiveBlock(block);
                 }
@@ -423,7 +378,7 @@ public class MiningEnd extends End {
             }
             else{
                 // ReConMap
-                RSTAllConnection(block, message.getFrom());
+                RSTAllConnection(block, ((BlockMessageTask)message).from);
                 downloadingBlocks.remove(block);
                 this.receiveBlock(block);
             }
@@ -436,7 +391,7 @@ public class MiningEnd extends End {
                 // Interupt block
                 interuptBlock(null);
             }else if(true == this.BusyConMap.containsKey(block)) {
-                MiningEnd raiseRstMiningEnd = ((RSTMessageTask) message).getFrom();
+                MiningEnd raiseRstMiningEnd = ((RSTMessageTask) message).from;
                 AbstractMessageTask cancelMessageTask = this.BusyConMap.get(block).get(raiseRstMiningEnd);
                 // DeMap
                 DeBusyConMap(block, raiseRstMiningEnd);
@@ -527,29 +482,7 @@ public class MiningEnd extends End {
         }
     }
 
-    /**
-     * Add orphans.
-     *
-     * @param orphanBlock the orphan block  作为孤块
-     * @param validBlock  the valid block   作为合法块
-     */
-    //TODO check this out later
-    public void addOrphans(Block orphanBlock, Block validBlock) {
-        if (orphanBlock != validBlock) {
-            // TODO Abandon Design
-            // receiveOrphanCount += 1;
 
-            this.orphans.add(orphanBlock);
-            this.orphans.remove(validBlock);
-            if (validBlock == null || orphanBlock.getHeight() > validBlock.getHeight()) {//
-                this.addOrphans(orphanBlock.getParent(), validBlock); // 发现分叉
-            } else if (orphanBlock.getHeight() == validBlock.getHeight()) {
-                this.addOrphans(orphanBlock.getParent(), validBlock.getParent()); // 发现竞争分叉
-            } else {//合法链更长 开始承认合法链
-                this.addOrphans(orphanBlock, validBlock.getParent());
-            }
-        }
-    }
     /**
      * Add orphans.
      *
@@ -677,6 +610,7 @@ public class MiningEnd extends End {
      */
     private void acceptBlock(Block block){
         // Else add to canonical chain
+        this.removeMintingTask();
         this.addToChain(block);
         printAddBlock(block);
         arriveBlock(block, this);
@@ -685,23 +619,7 @@ public class MiningEnd extends End {
         // Advertise received block
         this.sendInv(block);
     }
-    /**
-     * acceptBlock a block.
-     *
-     * @param block the block
-     */
-    private void acceptBlock(PoW_GHOSTBlock block){
-        // Else add to canonical chain
-        this.addToChain(block);
-        // Observe and handle new block arrival
-        arriveBlock(block, this);
-        printAddBlock(block);
-        // Generates a new minting task
-        this.minting();
-        // Advertise received block
-        this.sendInv(block);
 
-    }
     /**
      * Make Node Keep Insisting.
      *
@@ -912,14 +830,14 @@ public class MiningEnd extends End {
     // send a block to the sender of the next queued recMessage
     public void sendNextBlockMessage() {
         if (this.messageQue.size() > 0) {
-            MiningEnd to = this.messageQue.get(0).getFrom();
+            MiningEnd to = (MiningEnd) this.messageQue.get(0).getFrom();
             long bandwidth = getBandwidth(this.getRegionID(), to.getRegionID());
             AbstractMessageTask messageTask;
 
             if(this.messageQue.get(0) instanceof RecMessageTask){
                 Block block = ((RecMessageTask) this.messageQue.get(0)).getBlock();
                 // If use compact block relay.
-                if(this.messageQue.get(0).getFrom().useCBR && this.useCBR) {
+                if(((RecMessageTask)this.messageQue.get(0)).from.useCBR && this.useCBR) {
                     // Convert bytes to bits and divide by the bandwidth expressed as bit per millisecond, add
                     // processing time.
                     long delay = COMPACT_BLOCK_SIZE * 8 / (bandwidth / 1000) + processingTimeExtra(processingTime, -1);
@@ -946,7 +864,7 @@ public class MiningEnd extends End {
             // 除非是交易请求否则不DeMap
             if(false == (this.messageQue.get(0) instanceof GetBlockTxnMessageTask)){
                 DeBusyConMap(((RecMessageTask) this.messageQue.get(0)).getBlock(),
-                                ((RecMessageTask) this.messageQue.get(0)).getFrom());
+                                ((RecMessageTask) this.messageQue.get(0)).from);
             }
 
             this.messageQue.remove(0);
@@ -999,5 +917,12 @@ public class MiningEnd extends End {
             this.uncleCandidate.add(uncleB);
         this.uncleCandidate.add(uncleA);
         return uncleB;
+    }
+    public void removeMintingTask(){
+        // If the node has been minting
+        if (this.mintingTask != null) {
+            removeTask(this.mintingTask);
+            this.mintingTask = null;
+        }
     }
 }

@@ -16,7 +16,8 @@
 
 package simblock.node.task;
 
-import simblock.node.node.MiningEnd;
+import simblock.node.block.DataBlock;
+import simblock.node.node.ElectEnd;
 import simblock.node.block.Block;
 import simblock.node.transaction.Transaction;
 
@@ -29,25 +30,13 @@ public class PBFTVoteTask extends AbstractMessageTask {
   /**
    * The {@link Block} that is sent.
    */
-  private final Block block;
-  /**
-   * The block message sending delay in milliseconds.
-   */
-  private final Transaction transaction;
-  /**
-   * The block message sending delay in milliseconds.
-   */
-  private final long interval;
+  private final DataBlock block;
 
   /**
    * The block message sending delay in milliseconds.
    */
-  private final MiningEnd from;
+  private final Integer phase;
 
-  /**
-   * The block message sending delay in milliseconds.
-   */
-  private final MiningEnd to;
   /**
    * Instantiates a new Mining task.
    *
@@ -56,37 +45,13 @@ public class PBFTVoteTask extends AbstractMessageTask {
    * @param block       the parent
    * @param delay       the OSI—delay
    */
-  //TODO how is the difficulty expressed and used here?
-  public PBFTVoteTask(MiningEnd from, MiningEnd to, Block block, Transaction transaction, long delay) {
+  public PBFTVoteTask(ElectEnd from, ElectEnd to, Block block, Transaction transaction, long delay, Integer phase) {
     super(from,to);
-    this.from = from;
-    this.to = to;
     this.block = block;
-    this.transaction = transaction;
-    this.interval = super.getDuration() + delay;
-  }
-  @Override
-  public long getDuration() {
-    return this.interval;
+    this.phase = phase;
   }
   @Override
   public void run() {
     super.run();
-    switch (this.to.PBFTMap.get(this.transaction))
-    {
-      case 1://request
-        this.to.PBFTMap.put(this.transaction, 2);
-        break;
-      case 2://preprepare
-        this.to.PBFTMap.replace(this.transaction, 3);
-        break;
-      case 3://prepare
-        this.to.PBFTMap.replace(this.transaction, 4);
-        break;
-      case 4://commit
-        this.to.PBFTMap.remove(this.transaction);
-        break;
-    }
-    transaction.propagationFinished = getCurrentTime();
   }
 }

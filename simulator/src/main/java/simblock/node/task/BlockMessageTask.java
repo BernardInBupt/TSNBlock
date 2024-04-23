@@ -21,6 +21,7 @@ import static simblock.simulator.Main.OUT_JSON_FILE;
 import static simblock.simulator.Network.getLatency;
 import static simblock.simulator.Timer.getCurrentTime;
 
+import simblock.node.node.End;
 import simblock.node.node.MiningEnd;
 import simblock.node.block.Block;
 
@@ -29,6 +30,14 @@ import simblock.node.block.Block;
  */
 // Bitcoin protocol Wiki: https://en.bitcoin.it/wiki/Protocol_documentation#block
 public class BlockMessageTask extends AbstractMessageTask {
+  /**
+   * The sending entity.
+   */
+  public final MiningEnd from;
+  /**
+   * The receiving entity.
+   */
+  private final MiningEnd to;
   /**
    * The {@link Block} that is sent.
    */
@@ -49,6 +58,8 @@ public class BlockMessageTask extends AbstractMessageTask {
    */
   public BlockMessageTask(MiningEnd from, MiningEnd to, Block block, long delay) {
     super(from, to);
+    this.from = from;
+    this.to = to;
     this.block = block;
     this.interval = getLatency(this.getFrom().getRegionID(), this.getTo().getRegionID()) + delay;
   }
@@ -65,7 +76,7 @@ public class BlockMessageTask extends AbstractMessageTask {
   @Override
   public void run() {
 
-    this.getFrom().sendNextBlockMessage();
+    this.from.sendNextBlockMessage();
     this.block.propagationFinished = getCurrentTime();
     if(PRINTOUT) {
       OUT_JSON_FILE.print("{");

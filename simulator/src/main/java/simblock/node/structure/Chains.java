@@ -1,7 +1,5 @@
 package simblock.node.structure;
 
-import simblock.node.block.Block;
-
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;

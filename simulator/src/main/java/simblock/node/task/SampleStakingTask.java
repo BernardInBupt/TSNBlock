@@ -22,7 +22,7 @@ import static simblock.simulator.Timer.getCurrentTime;
 import java.math.BigInteger;
 
 import simblock.node.node.MiningEnd;
-import simblock.node.block.SamplePoSBlock;
+import simblock.node.structure.SamplePoSBlock;
 
 public class SampleStakingTask extends AbstractMintingTask {
   private final BigInteger difficulty;

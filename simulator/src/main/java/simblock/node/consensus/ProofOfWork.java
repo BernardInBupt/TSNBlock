@@ -20,8 +20,8 @@ import static simblock.settings.SimulationConfiguration.INTERVAL;
 import static simblock.simulator.Main.random;
 
 import java.math.BigInteger;
-import simblock.node.block.Block;
-import simblock.node.block.ProofOfWorkBlock;
+import simblock.node.structure.Block;
+import simblock.node.structure.ProofOfWorkBlock;
 import simblock.node.node.MiningEnd;
 import simblock.node.task.PoWMiningTask;
 

@@ -1,12 +1,12 @@
 package simblock.node.task;
 
-import simblock.node.block.Block;
+import simblock.node.structure.Block;
 import simblock.node.node.MiningEnd;
 
 /**
  * @author: Bernard
  * @date: 2021/5/10 17:33
- * @description:
+ * @description:自建，未实现
  */
 
 /**

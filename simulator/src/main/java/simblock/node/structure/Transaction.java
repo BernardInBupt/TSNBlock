@@ -1,4 +1,4 @@
-package simblock.node.transaction;
+package simblock.node.structure;
 
 /**
  * @author: Bernard
@@ -6,7 +6,6 @@ package simblock.node.transaction;
  * @description:
  */
 import simblock.node.node.MiningEnd;
-import simblock.node.block.Block;
 
 /**
  * The representation of a Transaction.

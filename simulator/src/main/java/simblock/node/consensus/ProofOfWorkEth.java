@@ -1,8 +1,8 @@
 package simblock.node.consensus;
 
 import simblock.node.node.MiningEnd;
-import simblock.node.block.Block;
-import simblock.node.block.PoW_GHOSTBlock;
+import simblock.node.structure.Block;
+import simblock.node.structure.PoW_GHOSTBlock;
 
 import simblock.node.task.EthMiningTask;
 

@@ -1,16 +1,15 @@
 package simblock.node.node;
 
-import simblock.node.block.Block;
+import simblock.node.structure.Block;
 import simblock.node.consensus.AbstractConsensusAlgo;
+import simblock.node.structure.Transaction;
 import simblock.node.task.*;
 
 import java.util.HashSet;
-import java.util.Random;
 import java.util.Set;
 
 import static simblock.settings.SimulationConfiguration.*;
 import static simblock.simulator.Main.*;
-import static simblock.simulator.Simulator.arriveBlock;
 import static simblock.simulator.Timer.*;
 
 public abstract class End extends Node {
@@ -41,6 +40,12 @@ public abstract class End extends Node {
      */
     // TODO verify
     protected float balance;
+
+    /**
+     * The {@link Transaction} that is sent.
+     */
+    public final Set<Transaction> TxnSet = new HashSet<>();
+
     /**
      * Gets balance.
      *

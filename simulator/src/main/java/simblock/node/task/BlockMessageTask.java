@@ -21,9 +21,8 @@ import static simblock.simulator.Main.OUT_JSON_FILE;
 import static simblock.simulator.Network.getLatency;
 import static simblock.simulator.Timer.getCurrentTime;
 
-import simblock.node.node.End;
 import simblock.node.node.MiningEnd;
-import simblock.node.block.Block;
+import simblock.node.structure.Block;
 
 /**
  * The type Block message task.

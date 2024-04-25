@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package simblock.node.block;
+package simblock.node.structure;
 
 import simblock.node.node.MiningEnd;
 

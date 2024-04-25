@@ -4,10 +4,9 @@
  * @author Bernard
  * @date 2021/7/18
  */
-package simblock.node.mempool;
+package simblock.node.structure;
 
 import simblock.node.node.MiningEnd;
-import simblock.node.structure.transaction;
 
 import java.util.*;
 
@@ -22,10 +21,10 @@ public class transactionPool {
     // 内存空间，分配的
     private long capacity;
     // 内存内容，交易实例
-    private Map<Integer, transaction> transactions;
+    private Map<Integer, transactionSmall> transactions;
 
     // 添加交易
-    public void addTransactions(transaction A){
+    public void addTransactions(transactionSmall A){
         try{
             transactions.put(A.hashCode(),A);
         }
@@ -43,15 +42,15 @@ public class transactionPool {
         }
     };
     // 初始化区块链体
-    public List<transaction> generateBlockTransactions(int packNum){
+    public List<transactionSmall> generateBlockTransactions(int packNum){
         Object[] transactionsHash = transactions.keySet().toArray().clone();
         Iterator entriesIterator = Arrays.stream(transactionsHash).iterator();
-        List<transaction> BlockTransactions = new ArrayList<>();
+        List<transactionSmall> blockTransactionSmalls = new ArrayList<>();
         while (entriesIterator.hasNext() && packNum>0) {
-            BlockTransactions.add(transactions.get(entriesIterator.next()));
+            blockTransactionSmalls.add(transactions.get(entriesIterator.next()));
             packNum --;
         }
-        return BlockTransactions;
+        return blockTransactionSmalls;
     }
 
     public transactionPool(MiningEnd selfMiningEnd, long capacity) {

@@ -16,21 +16,26 @@
 
 package simblock.node.task;
 
-import simblock.node.block.DataBlock;
+import simblock.node.structure.DataBlock;
 import simblock.node.node.ElectEnd;
-import simblock.node.block.Block;
-import simblock.node.transaction.Transaction;
-
-import static simblock.simulator.Timer.getCurrentTime;
+import simblock.node.structure.Block;
 
 /**
  * The type Mining task.
  */
 public class PBFTVoteTask extends AbstractMessageTask {
+  public DataBlock getBlock() {
+    return dataBlock;
+  }
+
   /**
    * The {@link Block} that is sent.
    */
-  private final DataBlock block;
+  private final DataBlock dataBlock;
+
+  public Integer getPhase() {
+    return phase;
+  }
 
   /**
    * The block message sending delay in milliseconds.
@@ -38,17 +43,22 @@ public class PBFTVoteTask extends AbstractMessageTask {
   private final Integer phase;
 
   /**
+   * Block to be advertised.
+   */
+  private final Integer processDuration;
+  /**
    * Instantiates a new Mining task.
    *
    * @param from
    * @param to
    * @param block       the parent
-   * @param delay       the OSI—delay
+   * @param processDuration       the process Duration
    */
-  public PBFTVoteTask(ElectEnd from, ElectEnd to, Block block, Transaction transaction, long delay, Integer phase) {
+  public PBFTVoteTask(ElectEnd from, ElectEnd to, DataBlock block, Integer processDuration, Integer phase) {
     super(from,to);
-    this.block = block;
+    this.dataBlock = block;
     this.phase = phase;
+    this.processDuration = processDuration;
   }
   @Override
   public void run() {

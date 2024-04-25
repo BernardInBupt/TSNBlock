@@ -16,7 +16,7 @@
 
 package simblock.node.task;
 
-import simblock.node.block.Block;
+import simblock.node.structure.Block;
 import simblock.node.node.MiningEnd;
 
 /**

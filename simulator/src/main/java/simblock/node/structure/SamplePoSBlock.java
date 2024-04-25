@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package simblock.node.block;
+package simblock.node.structure;
 
 import static simblock.settings.SimulationConfiguration.AVERAGE_COINS;
 import static simblock.settings.SimulationConfiguration.STAKING_REWARD;

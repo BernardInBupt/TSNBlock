@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package simblock.node.block;
+package simblock.node.structure;
 
 import simblock.node.node.MiningEnd;
 
@@ -44,11 +44,6 @@ public class Block extends DataBlock implements Comparable<Block> {
    * Minting timestamp, absolute time since the beginning of the simulation.
    */
   private final long time;
-
-  /**
-   * The target block propagation finished time in milliseconds.
-   */
-  public long propagationFinished;
 
   /**
    * Block unique id.

@@ -22,7 +22,7 @@ import static simblock.simulator.Timer.getCurrentTime;
 import java.math.BigInteger;
 
 import simblock.node.node.MiningEnd;
-import simblock.node.block.ProofOfWorkBlock;
+import simblock.node.structure.ProofOfWorkBlock;
 
 /**
  * The type Mining task.

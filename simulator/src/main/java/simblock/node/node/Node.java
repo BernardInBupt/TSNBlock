@@ -1,17 +1,9 @@
 package simblock.node.node;
 
-import simblock.node.block.Block;
-import simblock.node.consensus.AbstractConsensusAlgo;
 import simblock.node.routing.AbstractRoutingTable;
 import simblock.node.task.*;
 
 import java.util.ArrayList;
-import java.util.Random;
-
-import static simblock.settings.SimulationConfiguration.CBR_FAILURE_RATE_FOR_CHURN_NODE;
-import static simblock.settings.SimulationConfiguration.CBR_FAILURE_RATE_FOR_CONTROL_NODE;
-import static simblock.simulator.Main.*;
-import static simblock.simulator.Timer.putTask;
 
 public abstract class Node {
     /**

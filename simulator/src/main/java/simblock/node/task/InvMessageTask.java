@@ -17,7 +17,7 @@
 package simblock.node.task;
 
 import simblock.node.node.MiningEnd;
-import simblock.node.block.Block;
+import simblock.node.structure.Block;
 
 /**
  * The type Inv message task, allows a node to advertise its knowledge of a block.

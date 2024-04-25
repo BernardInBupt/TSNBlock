@@ -28,13 +28,11 @@ import static simblock.simulator.Timer.removeTask;
 
 import java.util.*;
 
-import simblock.node.block.Block;
-import simblock.node.block.PoW_GHOSTBlock;
+import simblock.node.structure.Block;
+import simblock.node.structure.PoW_GHOSTBlock;
 import simblock.node.consensus.AbstractConsensusAlgo;
-import simblock.node.mempool.transactionPool;
-import simblock.node.routing.AbstractRoutingTable;
+import simblock.node.structure.transactionPool;
 import simblock.node.task.*;
-import simblock.node.transaction.Transaction;
 
 /**
  * A class representing a node in the network.
@@ -116,7 +114,6 @@ public class MiningEnd extends End {
     public final  Map<Block, Map<MiningEnd,AbstractMessageTask>>ReConMap = new HashMap<>();
     public final  Map<Block, Map<MiningEnd,AbstractMessageTask>>BusyConMap = new HashMap<>();
     //******************@Process Status@******************//
-    public final  Map<Transaction, Integer>PBFTMap = new HashMap<>();
 
     // TODO
     protected final ArrayList<AbstractMessageTask> messageQue = new ArrayList<>();

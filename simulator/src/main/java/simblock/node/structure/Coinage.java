@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package simblock.node.block;
+package simblock.node.structure;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;

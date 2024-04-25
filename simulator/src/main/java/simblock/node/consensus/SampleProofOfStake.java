@@ -21,8 +21,8 @@ import static simblock.simulator.Main.random;
 import java.math.BigInteger;
 
 import simblock.node.node.MiningEnd;
-import simblock.node.block.Block;
-import simblock.node.block.SamplePoSBlock;
+import simblock.node.structure.Block;
+import simblock.node.structure.SamplePoSBlock;
 import simblock.node.task.SampleStakingTask;
 
 /**

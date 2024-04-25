@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package simblock.node.block;
+package simblock.node.structure;
 
 import static simblock.simulator.Main.GENESIS_SIZE;
 import static simblock.simulator.Simulator.getSimulatedNodes;

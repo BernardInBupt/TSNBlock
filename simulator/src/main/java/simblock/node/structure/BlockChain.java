@@ -1,7 +1,5 @@
 package simblock.node.structure;
 
-import simblock.node.block.Block;
-
 import java.util.ArrayList;
 import java.util.List;
 

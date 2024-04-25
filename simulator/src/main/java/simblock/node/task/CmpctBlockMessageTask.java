@@ -22,7 +22,7 @@ import static simblock.simulator.Network.getLatency;
 import static simblock.simulator.Timer.getCurrentTime;
 
 import simblock.node.node.MiningEnd;
-import simblock.node.block.Block;
+import simblock.node.structure.Block;
 
 /**
  * The type Compact block message task.

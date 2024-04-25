@@ -7,7 +7,7 @@ import simblock.node.node.MiningEnd;
  * @date: 2021/7/18 20:06
  * @description:不可篡改的交易
  */
-public class transaction {
+public class transactionSmall {
     /**
      * The sending entity.
      */
@@ -33,7 +33,7 @@ public class transaction {
      * @param from the sending entity
      * @param to   the receiving entity
      */
-    public transaction(MiningEnd from, MiningEnd to, float fee, float volume) {
+    public transactionSmall(MiningEnd from, MiningEnd to, float fee, float volume) {
         this.from = from;
         this.to = to;
         this.fee = fee;

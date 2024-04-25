@@ -18,7 +18,7 @@ package simblock.simulator;
 
 import simblock.node.node.End;
 import simblock.node.node.MiningEnd;
-import simblock.node.block.Block;
+import simblock.node.structure.Block;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;

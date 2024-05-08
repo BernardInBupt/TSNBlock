@@ -266,7 +266,7 @@ public class MiningEnd extends End {
                         putTask(task);
                         downloadingBlocks.add(block);
                         spareLinks = 2;
-                    } else if (!block.isOnSameChainAs(this.block)) {// 不合法区块且不同链则接受孤块
+                    } else if (!block.IsValidWhereDifferentParent(this.block)) {// 不合法区块且不同链则接受孤块
                         // get new orphan block
                         AbstractMessageTask task = new RecMessageTask(this, from, block);
                         putTask(task);
@@ -510,7 +510,7 @@ public class MiningEnd extends End {
      * @param block the block
      */
     public void sendInv(Block block) {
-        for (Node to : this.routingTable.getNeighbors()) {
+        for (Node to : this.routingTable.getPeers()) {
             long processInterval = processingTime;
             if(true == VALIDBOOST){
                 processInterval = (long) (processInterval * 0.5);
@@ -680,7 +680,7 @@ public class MiningEnd extends End {
                     return;
                 }
 
-                if (!this.block.isOnSameChainAs(block)) {// 不同链则丢弃自己的区块，接受新链，
+                if (!this.block.IsValidWhereDifferentParent(block)) {// 不同链则丢弃自己的区块，接受新链，
                     // 竞争策略
                     if(this.isInsistNode){
                         insistBlock(block);// 竞争坚持
@@ -702,7 +702,7 @@ public class MiningEnd extends End {
                     return;
                 }
 
-                if (!this.block.isOnSameChainAs(block)){// 不同链
+                if (!this.block.IsValidWhereDifferentParent(block)){// 不同链
                     // 竞争策略
                     if(this.isInsistNode){
                         insistBlock((PoW_GHOSTBlock)block);// 竞争坚持
@@ -722,7 +722,7 @@ public class MiningEnd extends End {
             return;
         }
         // 如果难度不够变成孤块  注册未登记的孤块
-        else if (!this.orphans.contains(block) && !block.isOnSameChainAs(this.block)) {
+        else if (!this.orphans.contains(block) && !block.IsValidWhereDifferentParent(this.block)) {
 
             // TODO better understand - what if orphan is not valid?
             // If the block was not valid but was an unknown orphan and is not on the same chain as the

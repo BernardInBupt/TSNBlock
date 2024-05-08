@@ -4,6 +4,7 @@ import simblock.node.routing.AbstractRoutingTable;
 import simblock.node.task.*;
 
 import java.util.ArrayList;
+import java.util.Objects;
 
 public abstract class Node {
     /**
@@ -14,6 +15,7 @@ public abstract class Node {
      * Region assigned to the node.
      */
     protected final int regionID;
+
     /**
      * A nodes routing table.
      * current = inbound + outbound
@@ -22,13 +24,9 @@ public abstract class Node {
     public Node(int nodeID, int regionID, String routingTableName, int numConnection) {
         this.nodeID = nodeID;
         this.regionID = regionID;
-        try {
-            this.routingTable = (AbstractRoutingTable) Class.forName(routingTableName).getConstructor(
-                    Node.class).newInstance(this);
-            this.setNumConnection(numConnection);
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
+    }
+    public String identify() {
+        return "Node";
     }
     /**
      * Gets the node id.
@@ -63,6 +61,13 @@ public abstract class Node {
      */
     public void receiveMessage(AbstractMessageTask message) {
 
+    }
+    /**
+     * Do Schedule.
+     *
+     * @param task the message
+     */
+    public void doSchedule(AbstractScheduledTask task) {
     }
     /**
      * Gets the number of connections a node can have.
@@ -102,7 +107,9 @@ public abstract class Node {
     public boolean addNeighbor(Node node) {
         return this.routingTable.addNeighbor(node);
     }
-
+    public void setLinkDelay(Node node, int delay) {
+        this.routingTable.setLinkDelay(node, delay);
+    }
     /**
      * Removes the neighbor form the node.
      *
@@ -115,10 +122,43 @@ public abstract class Node {
     }
 
     /**
+     * TODO 原文是Neighbor而编程是相邻节点
+     * Adds the node as a neighbor.
+     * buildConnection
+     * addNeighbor
+     * SetLinkDelay
+     * @param node the node to be added as a neighbor
+     // * @return the success state of the operation
+     */
+    @SuppressWarnings("UnusedReturnValue")
+    public void buildConnection(Node node, int delay) {
+        if(Objects.equals(this.identify(), "End")&&Objects.equals(node.identify(), "End")){
+            this.routingTable.addNeighbor(node);
+            node.routingTable.addNeighbor(this);
+            System.out.println("End Link End withoutHop");
+        }
+        this.setLinkDelay(node, delay);
+        node.setLinkDelay(this, delay);
+    }
+
+    /**
+     * Removes the neighbor form the node.
+     *
+     * @param node the node to be removed as a neighbor
+     * @return the success state of the operation
+     */
+    @SuppressWarnings("unused")
+    public boolean removeLink(Node node) {
+        return this.routingTable.removeNeighbor(node);
+    }
+
+    /**
      * Initializes the routing table.
      */
     public void joinNetwork() {
         this.routingTable.initTable();
     }
+
+
 }
 

@@ -1,10 +1,12 @@
 package simblock.node.node;
 
+import simblock.node.routing.AbstractRoutingTable;
 import simblock.node.structure.Block;
 import simblock.node.consensus.AbstractConsensusAlgo;
 import simblock.node.structure.Transaction;
 import simblock.node.task.*;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -47,6 +49,11 @@ public abstract class End extends Node {
     public final Set<Transaction> TxnSet = new HashSet<>();
 
     /**
+     * The {@link Transaction} that is sent.
+     */
+    public final Set<Transaction> TxnPool = new HashSet<>();
+
+    /**
      * Gets balance.
      *
      * @return the balance
@@ -64,12 +71,17 @@ public abstract class End extends Node {
     public End(int nodeID, int regionID, String routingTableName, int numConnection, String consensusAlgoName) {
         super(nodeID, regionID, routingTableName, numConnection);
         this.balance = 0;
-        // try {
-        //     this.consensusAlgo = (AbstractConsensusAlgo) Class.forName(consensusAlgoName).getConstructor(
-        //             End.class).newInstance(this);
-        // } catch (Exception e) {
-        //     e.printStackTrace();
-        // }
+        try {
+            this.routingTable = (AbstractRoutingTable) Class.forName(routingTableName).getConstructor(
+                    End.class).newInstance(this);
+            this.setNumConnection(numConnection);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+
+    }
+    public String identify() {
+        return "End";
     }
     /**
      * addBalance.
@@ -87,6 +99,14 @@ public abstract class End extends Node {
     @SuppressWarnings("unused")
     public AbstractConsensusAlgo getConsensusAlgo() {
         return this.consensusAlgo;
+    }
+    /**
+     * Gets the nodes neighbors.
+     *
+     * @return the neighbors
+     */
+    public ArrayList<End> getPeers() {
+        return this.routingTable.getPeers();
     }
     /**
      * Generates a new minting task and registers it

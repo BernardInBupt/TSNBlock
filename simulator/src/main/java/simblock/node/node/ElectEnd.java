@@ -1,21 +1,25 @@
 package simblock.node.node;
 
-import simblock.node.structure.Block;
-import simblock.node.structure.DataBlock;
+import simblock.node.structure.*;
 import simblock.node.consensus.AbstractConsensusAlgo;
 import simblock.node.routing.AbstractRoutingTable;
 import simblock.node.task.*;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 
+import static simblock.simulator.Main.GENESIS_SIZE;
 import static simblock.simulator.Simulator.arriveBlock;
+import static simblock.simulator.Timer.getCurrentTime;
 import static simblock.simulator.Timer.putTask;
+import static simblock.settings.SimulationConfiguration.*;
 
 public class ElectEnd extends End {
 
-    public static final Integer makeVoteProcessDuration = 2;
+    public final Integer makeVoteProcessDuration = MAKEVOTEPROCESSDURATION;
     public final  Map<DataBlock, Map<Integer,Integer>>theVoteCount = new HashMap<>();//
+
     /**
      * Instantiates a new Node.
      * @param nodeID            the node id
@@ -43,10 +47,11 @@ public class ElectEnd extends End {
      */
     public void genesisBlock() {
         Block genesis = this.consensusAlgo.genesisBlock();
-        this.receiveBlock(genesis);
+        this.raiseProposal(genesis);
     }
     /**
      * Receive block.
+     * Recive(raise) Accept(mid) AddToChain(node) Arrive(log)
      * @param block the block
      */
     public void receiveBlock(Block block) {
@@ -62,16 +67,16 @@ public class ElectEnd extends End {
                 acceptBlock(block);
                 return;
             }
-
-            if(this.block.getHeight() >= block.getHeight()) {// 旧区块不要(保护)
+            // 旧区块不要(保护)
+            if(this.block.getHeight() >= block.getHeight()) {
                 addOrphans(block,this.block);
                 return;
             }
-
-            if (!this.block.isOnSameChainAs(block)) {// 不同链则丢弃自己的区块，接受新链，
+            // 收到不同链的长链则丢弃自己的区块，接受新链，
+            if (!this.block.IsValidWhereDifferentParent(block)) {
                 // If orphan mark orphan
                 this.addOrphans(this.block, block);
-                acceptBlock(block);// 最长链共识
+                acceptBlock(block);
             }
             else{// 同链的新区块接受
                 acceptBlock(block);
@@ -107,22 +112,45 @@ public class ElectEnd extends End {
         // Else add to canonical chain
         switch (phase) {
             case 1:
-                //#主节点寻找全部从节点
-                //#向从节点发送PrePrepare
-                putTask(new PBFTVoteTask(this,this, dataBlock, makeVoteProcessDuration, 1));//TODO to is wrong role
+                // 寻找全部其他节点
+                for (Node electNode:getNeighbors()){
+                    // 向其他节点发送Prepare
+                    putTask(new PBFTVoteTask(this, (ElectEnd) electNode, dataBlock, makeVoteProcessDuration, 1));
+                }
                 break;
             case 2:
-                //#寻找全部其他节点
-                //#向其他节点发送Prepare
-                putTask(new PBFTVoteTask(this,this, dataBlock, makeVoteProcessDuration, 2));//TODO to is wrong role
+                // 寻找全部其他节点
+                for (Node electNode:getNeighbors()){
+                    // 向其他节点发送Prepare
+                    putTask(new PBFTVoteTask(this, (ElectEnd) electNode, dataBlock, makeVoteProcessDuration, 2));
+                }
                 break;
             case 3:
-                //#寻找全部其他节点
-                //#向其他节点发送Prepare
-                putTask(new PBFTVoteTask(this,this, dataBlock, makeVoteProcessDuration, 3));//TODO to is wrong role
+                // 寻找全部其他节点
+                for (Node electNode:getNeighbors()){
+                    // 向其他节点发送Prepare
+                    putTask(new PBFTVoteTask(this, (ElectEnd) electNode, dataBlock, makeVoteProcessDuration, 3));
+                }
                 break;
         }
     }
+    /**
+     * countTheVote
+     * @param Vote the Vote from peer
+     * @param phase the phase number, 1 as pre-prepare, 2 as prepare, 3 as commit
+     */
+    private void countTheVote(PBFTVoteTask Vote, Integer phase){
+        theVoteCount.get(Vote.getBlock()).put(phase, theVoteCount.get(Vote.getBlock()).get(phase)+1);//记票加一
+        if(theVoteCount.get(Vote.getBlock()).get(phase)==30){//TODO 三阶段大于三分之二
+            if(phase!=3){
+                makeFastPath(Vote.getBlock(),phase+1);
+            }
+            else{
+                receiveBlock((Block)Vote.getBlock());
+            }
+        }
+    }
+
     /**
      * Receive message.
      *
@@ -158,21 +186,18 @@ public class ElectEnd extends End {
         }
     }
     /**
-     * countTheVote
-     * @param Vote the Vote from peer
-     * @param phase the phase number, 1 as pre-prepare, 2 as prepare, 3 as commit
+     * Do Schedule.
+     *
+     * @param task the message
      */
-    private void countTheVote(PBFTVoteTask Vote, Integer phase){
-        theVoteCount.get(Vote.getBlock()).put(phase, theVoteCount.get(Vote.getBlock()).get(phase)+1);//记票加一
-        if(theVoteCount.get(Vote.getBlock()).get(phase)==30){//TODO 三阶段大于三分之二
-            if(phase!=3){
-                makeFastPath(Vote.getBlock(),phase+1);
-            }
-            else{
-                addToChain((Block)Vote.getBlock());
-            }
+    public void doSchedule(AbstractScheduledTask task) {
+        if(task instanceof LeaderRaisePBFTProposalTask){
+            PBFTBlock createdBlock = new PBFTBlock((PBFTBlock) this.block, this, getCurrentTime(), 160L, this.TxnPool);
+            receivedBlock.add(createdBlock);
+            this.TxnPool.clear();
         }
     }
+
 
 
 }

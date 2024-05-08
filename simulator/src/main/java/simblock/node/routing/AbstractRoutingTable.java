@@ -17,24 +17,33 @@
 package simblock.node.routing;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 
+import simblock.node.node.End;
 import simblock.node.node.Node;
-import simblock.node.node.Node;
+
+import static simblock.simulator.Main.OUT_JSON_FILE;
+import static simblock.simulator.Timer.getCurrentTime;
 
 /**
  * An abstraction of the a routing table used by a {@link Node}.
  */
 public abstract class AbstractRoutingTable {
-  private final Node selfMiningEnd;
+  private final Node selfEnd;
   private int numConnection = 8;
-
+  /**
+   * NODE TO NODE LinkDelay
+   * TODO private设计
+   */
+  public final Map<Node, Integer> LinkDelayN2N = new HashMap<>();
   /**
    * Instantiates a new Abstract routing table.
    *
-   * @param selfMiningEnd the self node
+   * @param selfEnd the self node
    */
-  public AbstractRoutingTable(Node selfMiningEnd) {
-    this.selfMiningEnd = selfMiningEnd;
+  public AbstractRoutingTable(Node selfEnd) {
+    this.selfEnd = selfEnd;
   }
 
   /**
@@ -43,7 +52,7 @@ public abstract class AbstractRoutingTable {
    * @return the self node
    */
   protected Node getSelfNode() {
-    return selfMiningEnd;
+    return selfEnd;
   }
 
   /**
@@ -83,7 +92,9 @@ public abstract class AbstractRoutingTable {
    * @return the success state of the operation
    */
   public abstract boolean addNeighbor(Node node);
-
+  public void setLinkDelay(Node node, int delay) {
+    this.LinkDelayN2N.put(node, delay);
+  }
   /**
    * Remove the neighbor from the list of neighbors.
    *
@@ -114,10 +125,31 @@ public abstract class AbstractRoutingTable {
     return false;
   }
 
-  /**
-   * Accept block.
-   */
-  //TODO unclear what this does
-  public void acceptBlock() {
+  //TODO add example
+  void printAddLink(Node endNode) {
+    OUT_JSON_FILE.print("{");
+    OUT_JSON_FILE.print("\"kind\":\"add-link\",");
+    OUT_JSON_FILE.print("\"content\":{");
+    OUT_JSON_FILE.print("\"timestamp\":" + getCurrentTime() + ",");
+    OUT_JSON_FILE.print("\"begin-node-id\":" + getSelfNode().getNodeID() + ",");
+    OUT_JSON_FILE.print("\"end-node-id\":" + endNode.getNodeID());
+    OUT_JSON_FILE.print("}");
+    OUT_JSON_FILE.print("},");
+    OUT_JSON_FILE.flush();
   }
+
+  //TODO add example
+  void printRemoveLink(Node endNode) {
+    OUT_JSON_FILE.print("{");
+    OUT_JSON_FILE.print("\"kind\":\"remove-link\",");
+    OUT_JSON_FILE.print("\"content\":{");
+    OUT_JSON_FILE.print("\"timestamp\":" + getCurrentTime() + ",");
+    OUT_JSON_FILE.print("\"begin-node-id\":" + getSelfNode().getNodeID() + ",");
+    OUT_JSON_FILE.print("\"end-node-id\":" + endNode.getNodeID());
+    OUT_JSON_FILE.print("}");
+    OUT_JSON_FILE.print("},");
+    OUT_JSON_FILE.flush();
+  }
+
+  public abstract ArrayList<End>  getPeers();
 }

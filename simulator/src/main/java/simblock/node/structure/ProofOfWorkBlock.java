@@ -17,10 +17,12 @@
 package simblock.node.structure;
 
 import static simblock.simulator.Main.GENESIS_SIZE;
-import static simblock.simulator.Simulator.getSimulatedNodes;
+import static simblock.simulator.Simulator.getSimulatedEnds;
 import static simblock.simulator.Simulator.getTargetInterval;
 
 import java.math.BigInteger;
+
+import simblock.node.node.End;
 import simblock.node.node.MiningEnd;
 
 
@@ -92,8 +94,8 @@ public class ProofOfWorkBlock extends Block {
    */
   public static ProofOfWorkBlock genesisBlock(MiningEnd minter) {
     long totalMiningPower = 0;
-    for (MiningEnd miningEnd : getSimulatedNodes()) {
-      totalMiningPower += miningEnd.getMiningPower();
+    for (End miningEnd : getSimulatedEnds()) {
+      totalMiningPower += ((MiningEnd)miningEnd).getMiningPower();
     }
     genesisNextDifficulty = BigInteger.valueOf(totalMiningPower * getTargetInterval());
     return new ProofOfWorkBlock(null, minter, 0, GENESIS_SIZE, BigInteger.ZERO);

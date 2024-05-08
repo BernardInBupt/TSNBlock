@@ -17,13 +17,11 @@
 package simblock.simulator;
 
 import simblock.node.node.End;
-import simblock.node.node.MiningEnd;
+import simblock.node.node.Hop;
+import simblock.node.node.Node;
 import simblock.node.structure.Block;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 import static simblock.settings.SimulationConfiguration.*;
 import static simblock.settings.NetworkConfiguration.*;
@@ -37,10 +35,13 @@ import static simblock.simulator.Timer.getCurrentTime;
  */
 public class Simulator {
 
+
   /**
-   * A list of nodes that will be used in a simulation.
+   * A list of nodes that will be used in a simulation.static关键字用于创建独立于类对象的静态变量，即它属于类本身而不是类的某个特定实例
    */
-  private static final ArrayList<MiningEnd> SIMULATED_MINING_ENDS = new ArrayList<>();
+  private static final ArrayList<Node> SIMULATED_NODES = new ArrayList<>();//抽象类不能实例化，但是可以作为对象数组的元素
+  private static final ArrayList<End> SIMULATED_ENDS = new ArrayList<>();
+  private static final ArrayList<Hop> SIMULATED_HOPS = new ArrayList<>();
 
   /**
    * The target block interval in milliseconds.
@@ -53,10 +54,15 @@ public class Simulator {
    *
    * @return the array list
    */
-  public static ArrayList<MiningEnd> getSimulatedNodes() {
-    return SIMULATED_MINING_ENDS;
+  public static ArrayList<End> getSimulatedEnds() {
+    return SIMULATED_ENDS;
   }
-
+  public static ArrayList<Node> getSimulatedNodes() {
+    return SIMULATED_NODES;
+  }
+  public static ArrayList<Hop> getSimulatedHops() {
+    return SIMULATED_HOPS;
+  }
   /**
    * Get target block interval.
    *
@@ -78,29 +84,75 @@ public class Simulator {
   /**
    * Add node to the list of simulated nodes.
    *
-   * @param miningEnd the node
+   * @param node the node
    */
-  public static void addNode(MiningEnd miningEnd) {
-    SIMULATED_MINING_ENDS.add(miningEnd);
+  public static void addNode(Node node) {
+    SIMULATED_NODES.add(node);
   }
+
+  /**
+   * Add node to the list of simulated nodes.
+   *
+   * @param end the node
+   */
+  public static void addEnd(End end) {
+    SIMULATED_ENDS.add(end);
+    addNode(end);
+  }
+
+  /**
+   * Add node to the list of simulated nodes.
+   *
+   * @param hop the node
+   */
+  public static void addHop(Hop hop) {
+    SIMULATED_HOPS.add(hop);
+    addNode(hop);
+  }
+
+
 
   /**
    * Remove node from the list of simulated nodes.
    *
-   * @param miningEnd the node
+   * @param node the node
    */
-  public static void removeNode(MiningEnd miningEnd) {
-    SIMULATED_MINING_ENDS.remove(miningEnd);
+  public static void removeNode(Node node) {
+    SIMULATED_ENDS.remove(node);
+    if (Objects.equals(node.identify(), "End")){
+      removeEnd((End) node);
+    }else if(Objects.equals(node.identify(), "Hop")){
+      removeHop((Hop) node);
+    }else{
+      System.out.println("Error:Wrong node type");
+    }
+  }
+
+  private static void removeEnd(End end) {
+    SIMULATED_ENDS.remove(end);
+  }
+  private static void removeHop(Hop hop) {
+    SIMULATED_HOPS.remove(hop);
   }
 
   /**
    * Clear node from the list of simulated nodes.
-   *
-   *
    */
   public static void clearNode() {
-    while(SIMULATED_MINING_ENDS.size() != 0){
-      SIMULATED_MINING_ENDS.remove(0);
+    while(SIMULATED_NODES.size() != 0){
+      SIMULATED_NODES.remove(0);
+    }
+    clearEnd();
+    clearHop();
+  }
+  public static void clearEnd() {
+    while(SIMULATED_ENDS.size() != 0){
+      SIMULATED_ENDS.remove(0);
+    }
+  }
+  public static void clearHop() {
+    while(SIMULATED_HOPS.size() != 0){
+      SIMULATED_HOPS.remove(0);
     }
   }
 
@@ -109,14 +161,14 @@ public class Simulator {
    * neighbor to all simulated
    * nodes.
    *
-   * @param miningEnd the node
+   * @param end the node
    */
   @SuppressWarnings("unused")
-  public static void addNodeWithConnection(MiningEnd miningEnd) {
-    miningEnd.joinNetwork();
-    addNode(miningEnd);
-    for (MiningEnd existingMiningEnd : SIMULATED_MINING_ENDS) {
-      existingMiningEnd.addNeighbor(miningEnd);
+  public static void addNodeWithConnection(End end) {
+    end.joinNetwork();
+    addEnd(end);
+    for (End existingEnd : SIMULATED_ENDS) {
+      existingEnd.addNeighbor(end);
     }
   }
 
@@ -200,7 +252,7 @@ public class Simulator {
    * node of the <em>node_ID</em> is reached.
    *
    * @param block       the block
-   * @param propagation the propagation of the provided block as a list of {@link MiningEnd} IDs and
+   * @param propagation the propagation of the provided block as a list of {@link End} IDs and
    *                    propagation times
    */
   public static void printPropagation(Block block, LinkedHashMap<Integer, Long> propagation) {

@@ -1,0 +1,106 @@
+/*
+ * Copyright 2019 Distributed Systems Group
+ *
+ * <p>Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * <p>http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * <p>Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package simblock.node.routing;
+
+import simblock.node.node.ElectEnd;
+import simblock.node.node.End;
+import simblock.node.node.Node;
+
+import java.util.ArrayList;
+
+import static simblock.simulator.Simulator.getSimulatedEnds;
+
+/**
+ * The implementation of the {@link AbstractRoutingTable} representing the Bitcoin core routing
+ * table.
+ */
+@SuppressWarnings("unused")
+public abstract class HopCoreTable extends AbstractRoutingTable {
+
+  /**
+   * The list of outbound connections.
+   */
+  private final ArrayList<End> peers = new ArrayList<>();
+
+
+
+  /**
+   * Instantiates a new Bitcoin core table.
+   *
+   * @param selfNode the self node
+   */
+  public HopCoreTable(End selfNode) {
+    super(selfNode);
+  }
+
+
+  /**
+   * Gets all known outbound and inbound nodes.
+   *
+   * @return a list of known neighbors
+   */
+  public ArrayList<End> getPeers() {
+    return peers;
+  }
+
+  /**
+   * Initializes a new BitcoinCore routing table. From a pool of
+   * all available nodes, choose candidates at random and
+   * fill the table using the allowed outbound connections
+   * amount.
+   */
+  //TODO this should be done using the bootstrap node
+  public void initTable() {
+    for (End end : getSimulatedEnds()) {
+      if (end instanceof ElectEnd) {
+        peers.add((ElectEnd) end); // 强制转换，并添加到新列表
+      }
+      else{
+        System.err.println("Error: End is not a ElectEnd");
+      }
+    }
+  }
+
+  /**
+   * Adds the provided node to the list of outbound connections of self node.The provided node
+   * will not be added if it is the self node, it exists as an outbound connection of the self node,
+   * it exists as an inbound connection of the self node or the self node does not allow for
+   * additional outbound connections. Otherwise, the self node will add the provided node to the
+   * list of outbound connections and the provided node will add the self node to the list of
+   * inbound connections.
+   *
+   * @param node the node to be connected to the self node.
+   * @return the success state
+   */
+  public boolean addNeighbor(Node node) {
+      return false;
+  }
+
+  /**
+   * Remove the provided node from the list of outbound connections of the self node and the
+   * self node from the list inbound connections from the provided node.
+   *
+   * @param node the node to be disconnected from the self node.
+   * @return the success state of the operation
+   */
+  public boolean removeNeighbor(Node node) {
+    return false;
+  }
+
+
+
+}

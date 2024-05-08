@@ -16,12 +16,13 @@
 
 package simblock.node.structure;
 
+import simblock.node.node.End;
 import simblock.node.node.MiningEnd;
 
 import java.math.BigInteger;
 
 import static simblock.simulator.Main.GENESIS_SIZE;
-import static simblock.simulator.Simulator.getSimulatedNodes;
+import static simblock.simulator.Simulator.getSimulatedEnds;
 import static simblock.simulator.Simulator.getTargetInterval;
 
 /**
@@ -70,8 +71,8 @@ public class PoW_GHOSTBlock extends ProofOfWorkBlock {
   public static PoW_GHOSTBlock genesisBlock(MiningEnd minter) {
     long totalMiningPower = 0;
     //TODO 总量不变时提前计算
-    for (MiningEnd miningEnd : getSimulatedNodes()) {
-      totalMiningPower += miningEnd.getMiningPower();
+    for (End miningEnd : getSimulatedEnds()) {
+      totalMiningPower += ((MiningEnd)miningEnd).getMiningPower();
     }
     genesisNextDifficulty = BigInteger.valueOf(totalMiningPower * getTargetInterval());
     return new PoW_GHOSTBlock(null, minter, 0, GENESIS_SIZE, BigInteger.ZERO, null, null);

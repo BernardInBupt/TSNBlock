@@ -16,14 +16,12 @@
 
 package simblock.node.routing;
 
-import static simblock.simulator.Main.OUT_JSON_FILE;
-import static simblock.simulator.Simulator.getSimulatedNodes;
-import static simblock.simulator.Timer.getCurrentTime;
+import static simblock.simulator.Simulator.getSimulatedEnds;
 
 import java.util.ArrayList;
 import java.util.Collections;
 
-import simblock.node.node.MiningEnd;
+import simblock.node.node.End;
 import simblock.node.node.Node;
 
 /**
@@ -31,24 +29,24 @@ import simblock.node.node.Node;
  * table.
  */
 @SuppressWarnings("unused")
-public class BitcoinCoreTable extends AbstractRoutingTable {
+public class BitcoinCoreTable extends EndRoutingTable {
 
   /**
    * The list of outbound connections.
    */
-  private final ArrayList<Node> outbound = new ArrayList<>();
+  private final ArrayList<End> outbound = new ArrayList<>();
 
   /**
    * The list of inbound connections.
    */
-  private final ArrayList<Node> inbound = new ArrayList<>();
+  private final ArrayList<End> inbound = new ArrayList<>();
 
   /**
    * Instantiates a new Bitcoin core table.
    *
    * @param selfNode the self node
    */
-  public BitcoinCoreTable(Node selfNode) {
+  public BitcoinCoreTable(End selfNode) {
     super(selfNode);
   }
 
@@ -58,33 +56,11 @@ public class BitcoinCoreTable extends AbstractRoutingTable {
    *
    * @return a list of known neighbors
    */
-  public ArrayList<Node> getNeighbors() {
-    ArrayList<Node> neighbors = new ArrayList<>();
-    neighbors.addAll(outbound);
-    neighbors.addAll(inbound);
-    return neighbors;
-  }
-
-  /**
-   * Initializes a new BitcoinCore routing table. From a pool of
-   * all available nodes, choose candidates at random and
-   * fill the table using the allowed outbound connections
-   * amount.
-   */
-  //TODO this should be done using the bootstrap node
-  public void initTable() {
-    ArrayList<Integer> candidates = new ArrayList<>();
-    for (int i = 0; i < getSimulatedNodes().size(); i++) {
-      candidates.add(i);
-    }
-    Collections.shuffle(candidates);
-    for (int candidate : candidates) {
-      if (this.outbound.size() < this.getNumConnection()) {
-        this.addNeighbor(getSimulatedNodes().get(candidate));
-      } else {
-        break;
-      }
-    }
+  public ArrayList<End> getPeers() {
+    ArrayList<End> peers = new ArrayList<>();
+    peers.addAll(outbound);
+    peers.addAll(inbound);
+    return peers;
   }
 
   /**
@@ -98,7 +74,7 @@ public class BitcoinCoreTable extends AbstractRoutingTable {
    * @param node the node to be connected to the self node.
    * @return the success state
    */
-  public boolean addNeighbor(Node node) {
+  public boolean addPeer(End node) {
     if (node == getSelfNode() || this.outbound.contains(node) || this.inbound.contains(
             node) || this.outbound.size() >= this.getNumConnection()) {
       return false;
@@ -109,6 +85,43 @@ public class BitcoinCoreTable extends AbstractRoutingTable {
       return false;
     }
   }
+  @Override
+  public boolean removePeer(Node node) {
+    return false;
+  }
+
+  /**
+   * Initializes a new BitcoinCore routing table. From a pool of
+   * all available nodes, choose candidates at random and
+   * fill the table using the allowed outbound connections
+   * amount.
+   */
+  //TODO this should be done using the bootstrap node
+  public void initTable() {
+    ArrayList<Integer> candidates = new ArrayList<>();
+    for (int i = 0; i < getSimulatedEnds().size(); i++) {
+      candidates.add(i);
+    }
+    Collections.shuffle(candidates);
+    for (int candidate : candidates) {
+      if (this.outbound.size() < this.getNumConnection()) {
+        this.addPeer(getSimulatedEnds().get(candidate));
+      } else {
+        break;
+      }
+    }
+  }
+
+  @Override
+  public ArrayList<Node> getNeighbors() {
+    return null;
+  }
+
+  @Override
+  public boolean addNeighbor(Node node) {
+    return false;
+  }
+
 
   /**
    * Remove the provided node from the list of outbound connections of the self node and the
@@ -131,7 +144,7 @@ public class BitcoinCoreTable extends AbstractRoutingTable {
    * @param from the node to be added as an inbound connection
    * @return the success state of the operation
    */
-  public boolean addInbound(Node from) {
+  public boolean addInbound(End from) {
     if (this.inbound.add(from)) {
       printAddLink(from);
       return true;
@@ -145,38 +158,11 @@ public class BitcoinCoreTable extends AbstractRoutingTable {
    * @param from the node to be removed as an inbound connection
    * @return the success state of the operation
    */
-  public boolean removeInbound(Node from) {
+  public boolean removeInbound(End from) {
     if (this.inbound.remove(from)) {
       printRemoveLink(from);
       return true;
     }
     return false;
   }
-
-  //TODO add example
-  private void printAddLink(Node endNode) {
-    OUT_JSON_FILE.print("{");
-    OUT_JSON_FILE.print("\"kind\":\"add-link\",");
-    OUT_JSON_FILE.print("\"content\":{");
-    OUT_JSON_FILE.print("\"timestamp\":" + getCurrentTime() + ",");
-    OUT_JSON_FILE.print("\"begin-node-id\":" + getSelfNode().getNodeID() + ",");
-    OUT_JSON_FILE.print("\"end-node-id\":" + endNode.getNodeID());
-    OUT_JSON_FILE.print("}");
-    OUT_JSON_FILE.print("},");
-    OUT_JSON_FILE.flush();
-  }
-
-  //TODO add example
-  private void printRemoveLink(Node endNode) {
-    OUT_JSON_FILE.print("{");
-    OUT_JSON_FILE.print("\"kind\":\"remove-link\",");
-    OUT_JSON_FILE.print("\"content\":{");
-    OUT_JSON_FILE.print("\"timestamp\":" + getCurrentTime() + ",");
-    OUT_JSON_FILE.print("\"begin-node-id\":" + getSelfNode().getNodeID() + ",");
-    OUT_JSON_FILE.print("\"end-node-id\":" + endNode.getNodeID());
-    OUT_JSON_FILE.print("}");
-    OUT_JSON_FILE.print("},");
-    OUT_JSON_FILE.flush();
-  }
-
 }

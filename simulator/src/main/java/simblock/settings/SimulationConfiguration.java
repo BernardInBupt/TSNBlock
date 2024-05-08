@@ -67,6 +67,11 @@ public class SimulationConfiguration {
     public static final String TABLE = "simblock.node.routing.BitcoinCoreTable";
 
     /**
+     * The kind of routing table.
+     */
+    public static final String HOPTABLE = "simblock.node.routing.HopTable";
+
+    /**
      * Block size. (unit: byte).
      */
     public static final long BLOCK_SIZE = 1048576;//535000;//6110;//8000;
@@ -241,4 +246,5 @@ public class SimulationConfiguration {
             0.72f,0.73f,0.74f,0.75f,0.76f,0.77f,0.78f,0.79f,0.8f,0.81f,0.82f,0.83f,0.84f,0.85f,0.86f,
             0.87f,0.88f,0.89f,0.9f,0.91f,0.92f,0.93f,0.94f,0.95f,0.96f
     };
+    public static final Integer MAKEVOTEPROCESSDURATION = 2;
 }

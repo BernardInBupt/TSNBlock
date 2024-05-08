@@ -16,12 +16,7 @@
 
 package simblock.simulator;
 
-import static simblock.settings.NetworkConfiguration.DEGREE_DISTRIBUTION;
-import static simblock.settings.NetworkConfiguration.DOWNLOAD_BANDWIDTH;
-import static simblock.settings.NetworkConfiguration.LATENCY;
-import static simblock.settings.NetworkConfiguration.REGION_DISTRIBUTION;
-import static simblock.settings.NetworkConfiguration.REGION_LIST;
-import static simblock.settings.NetworkConfiguration.UPLOAD_BANDWIDTH;
+import static simblock.settings.NetworkConfiguration.*;
 import static simblock.settings.SimulationConfiguration.NOBANDWITTHREDUCTION;
 import static simblock.settings.SimulationConfiguration.NOEXTRA;
 import static simblock.simulator.Main.STATIC_JSON_FILE;
@@ -88,6 +83,15 @@ public class Network {
   }
 
   /**
+   * Return the number of nodes in the corresponding region as a portion the number of all nodes.
+   *
+   * @return an array the distribution
+   */
+  public static double[] getRegionSizeDistribution() {
+    return REGIONSIZE_DISTRIBUTION;
+  }
+
+  /**
    * Get degree distribution double [ ].
    *
    * @return the double [ ]
@@ -95,6 +99,16 @@ public class Network {
   //TODO
   public static double[] getDegreeDistribution() {
     return DEGREE_DISTRIBUTION;
+  }
+
+  /**
+   * Get degree distribution double [ ].
+   *
+   * @return the double [ ]
+   */
+  //TODO
+  public static double[] getLinkDelayDistribution() {
+    return LINKDELAY_DISTRIBUTION;
   }
 
   /**

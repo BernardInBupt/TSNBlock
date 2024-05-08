@@ -16,6 +16,7 @@
 
 package simblock.node.structure;
 
+import simblock.node.node.End;
 import simblock.node.node.MiningEnd;
 
 import static simblock.settings.BlockConfiguration.genesisSizeConf;
@@ -36,9 +37,9 @@ public class Block extends DataBlock implements Comparable<Block> {
   private final Block parent;
 
   /**
-   * The {@link MiningEnd} that minted the block.
+   * The {@link End} that minted the block.
    */
-  private final MiningEnd minter;
+  private final End minter;
 
   /**
    * Minting timestamp, absolute time since the beginning of the simulation.
@@ -62,7 +63,7 @@ public class Block extends DataBlock implements Comparable<Block> {
    * @param minter the minter
    * @param time   the time
    */
-  public Block(Block parent, MiningEnd minter, long time, long size) {
+  public Block(Block parent, End minter, long time, long size) {
     super(size);
     this.height = parent == null ? 0 : parent.getHeight() + 1;
     this.parent = parent;
@@ -93,7 +94,7 @@ public class Block extends DataBlock implements Comparable<Block> {
    * @return the node
    */
   @SuppressWarnings("unused")
-  public MiningEnd getMinter() {    return this.minter;  }
+  public End getMinter() {    return this.minter;  }
 
   /**
    * Get time.
@@ -151,15 +152,15 @@ public class Block extends DataBlock implements Comparable<Block> {
    * @param block the block to be checked
    * @return true if block are on the same chain false otherwise
    */
-  public boolean isOnSameChainAs(Block block) {
-    if (block == null) {//空
+  public boolean IsValidWhereDifferentParent(Block block) {
+    if (block == null) {//保护
       return false;
-    } else if (this.height <= block.height) {//非空 该区块超前 //T我过时了 F我的区块被否定了
+    }
+    else if (this.height < block.height) {//非空 该区块超前 //T父块相同，则我过时了 F父块不同，我的区块被否定了
       return this.equals(block.getBlockWithHeight(this.height));// T 我认可的区块已经被接受并有新的人支持 F 这是一个比我超前的竞争区块链条
-    } else {//非空 该区块落后 //T过时   F失败竞争
-      // TODO return T时 会发生冒险，下游程序会接受旧区块
-      // 已经补充
-      return this.getBlockWithHeight(block.height).equals(block);// T 我收到的块已经被我认可了 F 这是一个比我劣势的竞争区块
+    }
+    else {//非空 该区块落后 //T过时   F失败竞争
+      return this.getBlockWithHeight(block.height).equals(block);// T父块相同，我收到的块已经被我认可了 F父块不同，这是一个比我劣势的竞争区块
     }
   }
   /**

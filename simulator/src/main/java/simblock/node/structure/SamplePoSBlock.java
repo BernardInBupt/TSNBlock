@@ -21,13 +21,14 @@ import static simblock.settings.SimulationConfiguration.STAKING_REWARD;
 import static simblock.settings.SimulationConfiguration.STDEV_OF_COINS;
 import static simblock.simulator.Main.GENESIS_SIZE;
 import static simblock.simulator.Main.random;
-import static simblock.simulator.Simulator.getSimulatedNodes;
+import static simblock.simulator.Simulator.getSimulatedEnds;
 import static simblock.simulator.Simulator.getTargetInterval;
 
 import java.math.BigInteger;
 import java.util.HashMap;
 import java.util.Map;
 
+import simblock.node.node.End;
 import simblock.node.node.MiningEnd;
 
 /**
@@ -55,12 +56,12 @@ public class SamplePoSBlock extends Block {
 
     this.coinages = new HashMap<>();
     if (parent == null) {
-      for (MiningEnd miningEnd : getSimulatedNodes()) {
-        this.coinages.put(miningEnd, genesisCoinages.get(miningEnd).clone());
+      for (End miningEnd : getSimulatedEnds()) {
+        this.coinages.put((MiningEnd) miningEnd, genesisCoinages.get(miningEnd).clone());
       }
     } else {
-      for (MiningEnd miningEnd : getSimulatedNodes()) {
-        this.coinages.put(miningEnd, parent.getCoinage(miningEnd).clone());
+      for (End miningEnd : getSimulatedEnds()) {
+        this.coinages.put((MiningEnd) miningEnd, parent.getCoinage((MiningEnd) miningEnd).clone());
         this.coinages.get(miningEnd).increaseAge();
       }
       this.coinages.get(minter).reward(STAKING_REWARD);
@@ -68,7 +69,7 @@ public class SamplePoSBlock extends Block {
     }
 
     BigInteger totalCoinage = BigInteger.ZERO;
-    for (MiningEnd miningEnd : getSimulatedNodes()) {
+    for (End miningEnd : getSimulatedEnds()) {
       totalCoinage = totalCoinage.add(this.coinages.get(miningEnd).getCoinage());
     }
 
@@ -135,8 +136,8 @@ public class SamplePoSBlock extends Block {
    */
   public static SamplePoSBlock genesisBlock(MiningEnd minter) {
     genesisCoinages = new HashMap<>();
-    for (MiningEnd miningEnd : getSimulatedNodes()) {
-      genesisCoinages.put(miningEnd, genCoinage());
+    for (End miningEnd : getSimulatedEnds()) {
+      genesisCoinages.put((MiningEnd) miningEnd, genCoinage());
     }
     return new SamplePoSBlock(null, minter, 0, GENESIS_SIZE, BigInteger.ZERO);
   }

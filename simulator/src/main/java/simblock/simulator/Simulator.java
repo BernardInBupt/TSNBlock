@@ -86,7 +86,7 @@ public class Simulator {
    *
    * @param node the node
    */
-  public static void addNode(Node node) {
+  private static void addNode(Node node) {
     SIMULATED_NODES.add(node);
   }
 
@@ -139,19 +139,19 @@ public class Simulator {
    * Clear node from the list of simulated nodes.
    */
   public static void clearNode() {
-    while(SIMULATED_NODES.size() != 0){
+    while(!SIMULATED_NODES.isEmpty()){
       SIMULATED_NODES.remove(0);
     }
     clearEnd();
     clearHop();
   }
   public static void clearEnd() {
-    while(SIMULATED_ENDS.size() != 0){
+    while(!SIMULATED_ENDS.isEmpty()){
       SIMULATED_ENDS.remove(0);
     }
   }
   public static void clearHop() {
-    while(SIMULATED_HOPS.size() != 0){
+    while(!SIMULATED_HOPS.isEmpty()){
       SIMULATED_HOPS.remove(0);
     }
   }
@@ -165,7 +165,7 @@ public class Simulator {
    */
   @SuppressWarnings("unused")
   public static void addNodeWithConnection(End end) {
-    end.joinNetwork();
+    end.joinConsensus();
     addEnd(end);
     for (End existingEnd : SIMULATED_ENDS) {
       existingEnd.addNeighbor(end);

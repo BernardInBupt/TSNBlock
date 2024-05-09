@@ -58,24 +58,6 @@ public abstract class HopCoreTable extends AbstractRoutingTable {
   }
 
   /**
-   * Initializes a new BitcoinCore routing table. From a pool of
-   * all available nodes, choose candidates at random and
-   * fill the table using the allowed outbound connections
-   * amount.
-   */
-  //TODO this should be done using the bootstrap node
-  public void initTable() {
-    for (End end : getSimulatedEnds()) {
-      if (end instanceof ElectEnd) {
-        peers.add((ElectEnd) end); // 强制转换，并添加到新列表
-      }
-      else{
-        System.err.println("Error: End is not a ElectEnd");
-      }
-    }
-  }
-
-  /**
    * Adds the provided node to the list of outbound connections of self node.The provided node
    * will not be added if it is the self node, it exists as an outbound connection of the self node,
    * it exists as an inbound connection of the self node or the self node does not allow for

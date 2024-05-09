@@ -78,15 +78,26 @@ public class BitcoinCoreTable extends EndRoutingTable {
     if (node == getSelfNode() || this.outbound.contains(node) || this.inbound.contains(
             node) || this.outbound.size() >= this.getNumConnection()) {
       return false;
-    } else if (this.outbound.add(node) && node.getRoutingTable().addInbound(getSelfNode())) {
+    } else if (this.outbound.add(node) && ((BitcoinCoreTable)node.getRoutingTable()).addInbound(((End)getSelfNode()))) {
       printAddLink(node);
       return true;
     } else {
       return false;
     }
   }
-  @Override
-  public boolean removePeer(Node node) {
+
+  /**
+   * Remove the provided node from the list of outbound connections of the self node and the
+   * self node from the list inbound connections from the provided node.
+   *
+   * @param node the node to be disconnected from the self node.
+   * @return the success state of the operation
+   */
+  public boolean removePeer(End node) {
+    if (this.outbound.remove(node) && ((BitcoinCoreTable)node.getRoutingTable()).removeInbound(((End)getSelfNode()))) {
+      printRemoveLink(node);
+      return true;
+    }
     return false;
   }
 
@@ -97,7 +108,7 @@ public class BitcoinCoreTable extends EndRoutingTable {
    * amount.
    */
   //TODO this should be done using the bootstrap node
-  public void initTable() {
+  public void initPeerTable() {
     ArrayList<Integer> candidates = new ArrayList<>();
     for (int i = 0; i < getSimulatedEnds().size(); i++) {
       candidates.add(i);
@@ -112,31 +123,6 @@ public class BitcoinCoreTable extends EndRoutingTable {
     }
   }
 
-  @Override
-  public ArrayList<Node> getNeighbors() {
-    return null;
-  }
-
-  @Override
-  public boolean addNeighbor(Node node) {
-    return false;
-  }
-
-
-  /**
-   * Remove the provided node from the list of outbound connections of the self node and the
-   * self node from the list inbound connections from the provided node.
-   *
-   * @param node the node to be disconnected from the self node.
-   * @return the success state of the operation
-   */
-  public boolean removeNeighbor(Node node) {
-    if (this.outbound.remove(node) && node.getRoutingTable().removeInbound(getSelfNode())) {
-      printRemoveLink(node);
-      return true;
-    }
-    return false;
-  }
 
   /**
    * Adds the provided node as an inbound connection.

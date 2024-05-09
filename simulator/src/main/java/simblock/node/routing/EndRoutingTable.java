@@ -55,34 +55,16 @@ public abstract class EndRoutingTable extends AbstractRoutingTable {
   public abstract boolean addPeer(End node);
 
   /**
+   * PeerTable initialization.
+   */
+  public abstract void initPeerTable();
+  /**
    * Remove the neighbor from the list of neighbors.
    *
    * @param node the node
    * @return the success state of the operation
    */
-  public abstract boolean removePeer(Node node);
-
-  /**
-   * Add inbound boolean.
-   *
-   * @param from the from
-   * @return the boolean
-   */
-  //TODO possibly incoming requests - just the hook I need
-  public boolean addInbound(Node from) {
-    return false;
-  }
-
-  /**
-   * Remove inbound boolean.
-   *
-   * @param from the from
-   * @return the boolean
-   */
-  //TODO possibly incoming requests - just the hook I need
-  public boolean removeInbound(Node from) {
-    return false;
-  }
+  public abstract boolean removePeer(End node);
 
   //TODO add example
   void printAddLink(Node endNode) {

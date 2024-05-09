@@ -39,6 +39,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.*;
 
+import static simblock.node.routing.AbstractRoutingTable.initRoutingTable;
 import static simblock.settings.NetworkConfiguration.LINKDELAY_DISTRIBUTION;
 import static simblock.settings.SimulationConfiguration.*;
 import static simblock.settings.BlockConfiguration.genesisSizeConf;
@@ -734,7 +735,7 @@ public class Main {
 
         // Link newly generated nodes
         for (End end : Simulator.getSimulatedEnds()) {
-            end.joinNetwork();
+            end.joinConsensus();
         }
 
         // Designates a random node (nodes in list are randomized) to mint the genesis block
@@ -792,6 +793,7 @@ public class Main {
             newHop.buildConnection(end, generateLinkDelay(LINKDELAY_DISTRIBUTION));
 
         }
+        initRoutingTable();
         // Designates a random node (nodes in list are randomized) to mint the genesis block
     }
     public static int generateLinkDelay(double[] distribution){

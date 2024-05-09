@@ -1,10 +1,10 @@
 package simblock.node.node;
 
 import simblock.node.routing.AbstractRoutingTable;
+import simblock.node.routing.EndRoutingTable;
 import simblock.node.task.*;
 
 import java.util.ArrayList;
-import java.util.Objects;
 
 public abstract class Node {
     /**
@@ -132,11 +132,8 @@ public abstract class Node {
      */
     @SuppressWarnings("UnusedReturnValue")
     public void buildConnection(Node node, int delay) {
-        if(Objects.equals(this.identify(), "End")&&Objects.equals(node.identify(), "End")){
-            this.routingTable.addNeighbor(node);
-            node.routingTable.addNeighbor(this);
-            System.out.println("End Link End withoutHop");
-        }
+        this.routingTable.addNeighbor(node);
+        node.routingTable.addNeighbor(this);
         this.setLinkDelay(node, delay);
         node.setLinkDelay(this, delay);
     }
@@ -153,10 +150,18 @@ public abstract class Node {
     }
 
     /**
-     * Initializes the routing table.
+     * Initializes the Peer Neighbor table.对标joinNetwork，本方法是初始化peer，
+     * joinNetwork是生成路由表
+     */
+    public void joinConsensus() {
+        ((EndRoutingTable)this.routingTable).initPeerTable();
+    }
+    /**
+     * Initializes the Routing table.对标joinConsensus，本方法是生成路由表
+     * joinConsensus是初始化peer，
      */
     public void joinNetwork() {
-        this.routingTable.initTable();
+        this.routingTable.joinRoutingTable();
     }
 
 

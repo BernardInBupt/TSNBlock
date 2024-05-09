@@ -22,6 +22,9 @@ import java.util.Map;
 
 import simblock.node.node.End;
 import simblock.node.node.Node;
+import simblock.simulator.Simulator;
+import simblock.node.FloydWarshallWithPath;
+
 
 import static simblock.simulator.Main.OUT_JSON_FILE;
 import static simblock.simulator.Timer.getCurrentTime;
@@ -36,7 +39,10 @@ public abstract class AbstractRoutingTable {
    * NODE TO NODE LinkDelay
    * TODO private设计
    */
+  private final ArrayList<Node> neighbors = new ArrayList<>();
   public final Map<Node, Integer> LinkDelayN2N = new HashMap<>();
+  public static int[][] distanceGraph;
+  public static int[][] next;
   /**
    * Instantiates a new Abstract routing table.
    *
@@ -73,17 +79,16 @@ public abstract class AbstractRoutingTable {
     return this.numConnection;
   }
 
-  /**
-   * Table initialization.
-   */
-  public abstract void initTable();
+
 
   /**
    * Gets neighbors.
    *
    * @return the neighbors
    */
-  public abstract ArrayList<Node> getNeighbors();
+  public ArrayList<Node> getNeighbors() {
+    return neighbors;
+  };
 
   /**
    * Add a neighbor to the list of neighbors.
@@ -91,39 +96,32 @@ public abstract class AbstractRoutingTable {
    * @param node the node
    * @return the success state of the operation
    */
-  public abstract boolean addNeighbor(Node node);
+  public boolean addNeighbor(Node node){
+    if(!neighbors.contains(node)){
+      neighbors.add(node);
+      return true;
+    }else{
+      return false;
+    }
+  };
   public void setLinkDelay(Node node, int delay) {
     this.LinkDelayN2N.put(node, delay);
   }
+
   /**
-   * Remove the neighbor from the list of neighbors.
+   * Remove the provided node from the connections from the provided node.
    *
-   * @param node the node
+   * @param node the node to be disconnected from the self node.
    * @return the success state of the operation
    */
-  public abstract boolean removeNeighbor(Node node);
-
-  /**
-   * Add inbound boolean.
-   *
-   * @param from the from
-   * @return the boolean
-   */
-  //TODO possibly incoming requests - just the hook I need
-  public boolean addInbound(Node from) {
+  public boolean removeNeighbor(Node node) {
+    if (neighbors.contains(node)) {
+      neighbors.remove(node);
+      return true;
+    }
     return false;
   }
 
-  /**
-   * Remove inbound boolean.
-   *
-   * @param from the from
-   * @return the boolean
-   */
-  //TODO possibly incoming requests - just the hook I need
-  public boolean removeInbound(Node from) {
-    return false;
-  }
 
   //TODO add example
   void printAddLink(Node endNode) {
@@ -152,4 +150,28 @@ public abstract class AbstractRoutingTable {
   }
 
   public abstract ArrayList<End>  getPeers();
+
+  /**
+   * Create distanceGraph,next.
+   */
+  public static void createRoutingTable(int size) {
+    distanceGraph = new int[size][size];
+    next = new int[size][size];
+  }
+  /**
+   * build  distanceGraph,next.
+   */
+  public static void initRoutingTable() {
+    int size = Simulator.getSimulatedNodes().size();
+    createRoutingTable(size);
+    for(Node node : Simulator.getSimulatedNodes()) {
+      for(Node neighbor : node.getNeighbors()) {
+        distanceGraph[node.getNodeID()-1][neighbor.getNodeID()-1] = node.getRoutingTable().LinkDelayN2N.get(neighbor);
+      }
+    }
+    FloydWarshallWithPath.printSolution(distanceGraph, size);
+  }
+
+  public void joinRoutingTable() {
+  }
 }

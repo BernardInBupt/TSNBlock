@@ -64,14 +64,9 @@ public class PBFTCoreTable extends EndRoutingTable {
    * amount.
    */
   //TODO this should be done using the bootstrap node
-  public void initTable() {
+  public void initPeerTable() {
     for (End end : getSimulatedEnds()) {
-      if (end instanceof ElectEnd) {
-        peers.add((ElectEnd) end); // 强制转换，并添加到新列表
-      }
-      else{
-        System.err.println("Error: End is not a ElectEnd");
-      }
+      peers.addAll(getSimulatedEnds());// 强制转换，并添加到新列表
     }
   }
 
@@ -106,7 +101,7 @@ public class PBFTCoreTable extends EndRoutingTable {
   }
 
   @Override
-  public boolean removePeer(Node node) {
+  public boolean removePeer(End node) {
     return false;
   }
 

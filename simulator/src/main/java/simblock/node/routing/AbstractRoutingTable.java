@@ -19,6 +19,7 @@ package simblock.node.routing;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 
 import simblock.node.node.End;
 import simblock.node.node.Node;
@@ -26,7 +27,9 @@ import simblock.simulator.Simulator;
 import simblock.node.FloydWarshallWithPath;
 
 
+import static simblock.node.FloydWarshallWithPath.INF;
 import static simblock.simulator.Main.OUT_JSON_FILE;
+import static simblock.simulator.Main.ROUTING_TEXT_FILE;
 import static simblock.simulator.Timer.getCurrentTime;
 
 /**
@@ -165,11 +168,30 @@ public abstract class AbstractRoutingTable {
     int size = Simulator.getSimulatedNodes().size();
     createRoutingTable(size);
     for(Node node : Simulator.getSimulatedNodes()) {
-      for(Node neighbor : node.getNeighbors()) {
-        distanceGraph[node.getNodeID()-1][neighbor.getNodeID()-1] = node.getRoutingTable().LinkDelayN2N.get(neighbor);
+      if(Objects.equals(node.identify(), "Hop")){
+        System.out.println("Hop");
+        for(Node neighbor : node.getNeighbors()) {
+          distanceGraph[node.getNodeID()-1][neighbor.getNodeID()-1] = node.getRoutingTable().LinkDelayN2N.get(neighbor);
+        }
+      }
+      else if(Objects.equals(node.identify(), "End")){
+        System.out.println("End");
+        for(Node neighbor : node.getNeighbors()) {
+          distanceGraph[node.getNodeID()-1][neighbor.getNodeID()-1] = node.getRoutingTable().LinkDelayN2N.get(neighbor);
+        }
       }
     }
-    FloydWarshallWithPath.printSolution(distanceGraph, size);
+    // 初始化距离矩阵和路径矩阵
+    for (int i = 0; i < size; i++) {
+      for (int j = 0; j < size; j++) {
+        if (distanceGraph[i][j] != INF && i != j) {
+          next[i][j] = j;
+        } else {
+          next[i][j] = -1;
+        }
+      }
+    }
+    FloydWarshallWithPath.printSolution(distanceGraph, size, next, ROUTING_TEXT_FILE);
   }
 
   public void joinRoutingTable() {

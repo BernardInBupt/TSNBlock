@@ -15,6 +15,7 @@ public class BlockConfiguration {
     static {
         genesisSizeConf.put("BITCOIN", 160L);
         genesisSizeConf.put("simblock.node.consensus.ProofOfWorkEth", 160L);
+        genesisSizeConf.put("simblock.node.consensus.PBFT", 160L);
     }
 
 }

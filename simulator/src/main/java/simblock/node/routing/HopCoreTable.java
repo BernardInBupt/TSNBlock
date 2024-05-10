@@ -17,7 +17,7 @@
 package simblock.node.routing;
 
 import simblock.node.node.ElectEnd;
-import simblock.node.node.End;
+import simblock.node.node.Hop;
 import simblock.node.node.Node;
 
 import java.util.ArrayList;
@@ -32,57 +32,12 @@ import static simblock.simulator.Simulator.getSimulatedEnds;
 public abstract class HopCoreTable extends AbstractRoutingTable {
 
   /**
-   * The list of outbound connections.
-   */
-  private final ArrayList<End> peers = new ArrayList<>();
-
-
-
-  /**
    * Instantiates a new Bitcoin core table.
    *
    * @param selfNode the self node
    */
-  public HopCoreTable(End selfNode) {
+  public HopCoreTable(Hop selfNode) {
     super(selfNode);
   }
-
-
-  /**
-   * Gets all known outbound and inbound nodes.
-   *
-   * @return a list of known neighbors
-   */
-  public ArrayList<End> getPeers() {
-    return peers;
-  }
-
-  /**
-   * Adds the provided node to the list of outbound connections of self node.The provided node
-   * will not be added if it is the self node, it exists as an outbound connection of the self node,
-   * it exists as an inbound connection of the self node or the self node does not allow for
-   * additional outbound connections. Otherwise, the self node will add the provided node to the
-   * list of outbound connections and the provided node will add the self node to the list of
-   * inbound connections.
-   *
-   * @param node the node to be connected to the self node.
-   * @return the success state
-   */
-  public boolean addNeighbor(Node node) {
-      return false;
-  }
-
-  /**
-   * Remove the provided node from the list of outbound connections of the self node and the
-   * self node from the list inbound connections from the provided node.
-   *
-   * @param node the node to be disconnected from the self node.
-   * @return the success state of the operation
-   */
-  public boolean removeNeighbor(Node node) {
-    return false;
-  }
-
-
 
 }

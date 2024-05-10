@@ -35,9 +35,9 @@ public class ElectEnd extends End {
 
         try {
             this.routingTable = (AbstractRoutingTable) Class.forName(routingTableName).getConstructor(
-                    ElectEnd.class).newInstance(this);
+                    End.class).newInstance(this);
             this.consensusAlgo = (AbstractConsensusAlgo) Class.forName(consensusAlgoName).getConstructor(
-                    MiningEnd.class).newInstance(this);
+                    End.class).newInstance(this);
         } catch (Exception e) {
             e.printStackTrace();
         }

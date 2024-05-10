@@ -72,7 +72,7 @@ public abstract class End extends Node {
         super(nodeID, regionID, routingTableName, numConnection);
         this.balance = 0;
         try {
-            this.routingTable = (AbstractRoutingTable) Class.forName(routingTableName).getConstructor(
+            super.routingTable = (AbstractRoutingTable) Class.forName(routingTableName).getConstructor(
                     End.class).newInstance(this);
             this.setNumConnection(numConnection);
         } catch (Exception e) {

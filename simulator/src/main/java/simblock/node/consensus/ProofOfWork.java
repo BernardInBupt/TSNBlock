@@ -44,7 +44,7 @@ public class ProofOfWork extends AbstractConsensusAlgo {
    */
   @Override
   public PoWMiningTask minting() {
-    MiningEnd selfMiningEnd = this.getSelfNode();
+    MiningEnd selfMiningEnd = (MiningEnd) this.getSelfNode();
     ProofOfWorkBlock parent = (ProofOfWorkBlock) selfMiningEnd.getBlock();
     BigInteger difficulty = parent.getNextDifficulty();
     double p = 1.0 / difficulty.doubleValue();
@@ -90,7 +90,7 @@ public class ProofOfWork extends AbstractConsensusAlgo {
 
   @Override
   public ProofOfWorkBlock genesisBlock() {
-    return ProofOfWorkBlock.genesisBlock(this.getSelfNode());
+    return ProofOfWorkBlock.genesisBlock(((MiningEnd)this.getSelfNode()));
   }
 
 }

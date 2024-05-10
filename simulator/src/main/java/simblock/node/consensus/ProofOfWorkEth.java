@@ -24,7 +24,7 @@ public class ProofOfWorkEth extends AbstractConsensusAlgo {
      */
     @Override
     public EthMiningTask minting() {
-        MiningEnd selfMiningEnd = super.getSelfNode();
+        MiningEnd selfMiningEnd = (MiningEnd) super.getSelfNode();
         PoW_GHOSTBlock parent = (PoW_GHOSTBlock) selfMiningEnd.getBlock();
         BigInteger difficulty = parent.getNextDifficulty();
         double p = 1.0 / difficulty.doubleValue();
@@ -70,6 +70,6 @@ public class ProofOfWorkEth extends AbstractConsensusAlgo {
 
     @Override
     public PoW_GHOSTBlock genesisBlock() {
-        return PoW_GHOSTBlock.genesisBlock(this.getSelfNode());
+        return PoW_GHOSTBlock.genesisBlock(((MiningEnd)this.getSelfNode()));
     }
 }

@@ -41,7 +41,7 @@ public class SampleProofOfStake extends AbstractConsensusAlgo {
 
   @Override
   public SampleStakingTask minting() {
-    MiningEnd selfMiningEnd = this.getSelfNode();
+    MiningEnd selfMiningEnd = (MiningEnd) this.getSelfNode();
     SamplePoSBlock parent = (SamplePoSBlock) selfMiningEnd.getBlock();
     BigInteger difficulty = parent.getNextDifficulty();
     double p = parent.getCoinage(selfMiningEnd).getCoinage().doubleValue() / difficulty.doubleValue();
@@ -76,6 +76,6 @@ public class SampleProofOfStake extends AbstractConsensusAlgo {
 
   @Override
   public SamplePoSBlock genesisBlock() {
-    return SamplePoSBlock.genesisBlock(this.getSelfNode());
+    return SamplePoSBlock.genesisBlock(((MiningEnd)this.getSelfNode()));
   }
 }

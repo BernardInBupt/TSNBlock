@@ -1,13 +1,14 @@
 package simblock.node;
 
+import java.io.PrintWriter;
 import java.util.Arrays;
 import java.util.Stack;
 
 public class FloydWarshallWithPath {
-    final static int INF = 99999;
+    public final static int INF = 99999;
     static int[][] next;
 
-    void floydWarshallWithPath(int graph[][], int V) {
+    void floydWarshallWithPath(int graph[][], int V, PrintWriter File) {
         int[][] dist = new int[V][V];
         next = new int[V][V];
 
@@ -35,41 +36,41 @@ public class FloydWarshallWithPath {
             }
         }
 
-        // 输出结果
-        printSolution(dist, V);
+        // // 输出结果
+        // printSolution(dist, V, int[][] next, File);
     }
 
-    public static void printSolution(int dist[][], int V) {
-        System.out.println("Shortest distances between every pair of vertices:");
+    public static void printSolution(int dist[][], int V, int[][] next, PrintWriter File) {
+        File.println("Shortest distances between every pair of vertices:");
         for (int i = 0; i < V; i++) {
             for (int j = 0; j < V; j++) {
                 if (dist[i][j] == INF)
-                    System.out.print("INF ");
+                    File.print("INF ");
                 else
-                    System.out.print(dist[i][j] + "   ");
+                    File.print(dist[i][j] + "   ");
             }
-            System.out.println();
+            File.println();
         }
 
-        System.out.println("\nPaths:");
+        File.println("\nPaths:");
         for (int i = 0; i < V; i++) {
             for (int j = 0; j < V; j++) {
                 if (i != j && next[i][j] != -1) {
-                    System.out.print("Shortest path from " + i + " to " + j + " is (" + i);
-                    printPath(i, j);
-                    System.out.println(" " + j + ")");
+                    File.print("Shortest path from " + i + " to " + j + " is (" + i);
+                    printPath(i, j, next, File);
+                    File.println(" " + j + ")");
                 }
             }
         }
     }
 
-    static void printPath(int u, int v) {
+    static void printPath(int u, int v,int[][] next , PrintWriter File) {
         if (next[u][v] == -1) {
             return;
         }
         while (u != v) {
             u = next[u][v];
-            System.out.print(" " + u);
+            File.print(" " + u);
         }
     }
 
@@ -81,6 +82,6 @@ public class FloydWarshallWithPath {
                 {INF, 1, 0, INF},
                 {INF, INF, 2, 0}
         };
-        fw.floydWarshallWithPath(graph, 4);
+        // fw.floydWarshallWithPath(graph, 4);
     }
 }

@@ -51,7 +51,7 @@ public class SimulationConfiguration {
      * The number of nodes participating in the blockchain network.
      */
     //TODO revert
-    public static final int NUM_OF_NODES = 1000;//00;//600;//800;//6000;
+    public static final int NUM_OF_NODES = 100;//00;//600;//800;//6000;
     // public static final int NUM_OF_NODES = 600;//600;//800;//6000;
 
     /**
@@ -69,7 +69,7 @@ public class SimulationConfiguration {
     /**
      * The kind of routing table.
      */
-    public static final String HOPTABLE = "simblock.node.routing.HopTable";
+    public static final String HOPTABLE = "simblock.node.routing.DNHopCoreTable";
 
     /**
      * Block size. (unit: byte).
@@ -87,8 +87,8 @@ public class SimulationConfiguration {
     // TODO not documented in markdown
     // TODO return to PoW
     // public static final String ALGO = "simblock.node.consensus.ProofOfWork";
-    public static final String ALGO = "simblock.node.consensus.ProofOfWorkEth";
-    // public static final String ALGO = "simblock.node.consensus.PBFT";
+    // public static final String ALGO = "simblock.node.consensus.ProofOfWorkEth";
+    public static final String ALGO = "simblock.node.consensus.PBFT";
 
     public static final String PROPAGATIONPROTOCAL = "Stream";
     // "Legacy"

@@ -118,38 +118,35 @@ public class Main {
     /**
      * The output writer.
      */
-    //TODO use logger
     public static PrintWriter OUT_JSON_FILE;
 
     /**
      * The constant STATIC_JSON_FILE.
      */
-    //TODO use logger
     public static PrintWriter STATIC_JSON_FILE;
 
     /**
      * The constant CUSTOM_TEXT_FILE.
      */
-    //TODO use logger
     public static PrintWriter CUSTOM_TEXT_FILE;
 
     /**
      * The constant PROPAGATION_TEXT_FILE.
      */
-    //TODO use logger
     public static PrintWriter PROPAGATION_TEXT_FILE;
 
     /**
     * The constant REWARD_TEXT_FILE.
     */
-    //TODO use logger
     public static PrintWriter REWARD_TEXT_FILE;
-
     /**
-     * The constant REWARD_TEXT_FILE.
+     * The constant BLOCK_TEXT_FILE.
      */
-    //TODO use logger
     public static PrintWriter BLOCK_TEXT_FILE;
+    /**
+     * The constant ROUTING_TEXT_FILE.路由邻接表
+     */
+    public static PrintWriter ROUTING_TEXT_FILE;
     // Initial block height, we stop at END_BLOCK_HEIGHT
     public static int currentBlockHeight = 1;
     public static boolean IsMaxChain = false;
@@ -169,6 +166,8 @@ public class Main {
           OUT FILE Initialization
          */
         try {
+            ROUTING_TEXT_FILE = new PrintWriter(
+                    new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./ROUTING%d.txt",SimulationEpoch))))));
              /*
               BitcoinMode
              */
@@ -225,8 +224,8 @@ public class Main {
             OutFileInitial(BitcoinMode);
 
             // Setup network
-            constructPoWNetworkWithAllNodes(NUM_OF_NODES);
-
+            // constructPoWNetworkWithAllNodes(NUM_OF_NODES);
+            constructPBFTNetworkWithAllNodes(NUM_OF_NODES);
 
             //************************************//
             //-       PropagationMain主函数       -//
@@ -614,7 +613,7 @@ public class Main {
      * Populate the list using the distribution.
      *
      * @param distribution the distribution
-     * @param facum        whether the distribution is cumulative distribution
+     * @param facum        whether the distribution is cumulative distribution 真是累积分布函数，非是概率密度函数
      * @return array list
      */
     public static ArrayList<Integer> makeRandomListFollowSizeDistribution(double[] distribution,int nodenum, boolean facum) {
@@ -622,7 +621,7 @@ public class Main {
         int index = 0;
         Random random = new Random();
         if (facum) {
-            while (list.size() <= NUM_OF_NODES * distribution[index]) {
+            while (nodenum>0) {
                 double rand = random.nextDouble(); // 生成0到1之间的随机数
                 int mappedValue = mapToCDF(rand, distribution); // 根据CDF映射随机值
                 if( nodenum-mappedValue > 0){
@@ -631,6 +630,7 @@ public class Main {
                 }
                 else {
                     list.add(nodenum);
+                    nodenum = 0;
                 }
             }
         }
@@ -749,7 +749,7 @@ public class Main {
 
         // Random distribution of nodes per region
         double[] regionSizeDistribution = getRegionSizeDistribution();
-        List<Integer> regionSizeList = makeRandomListFollowSizeDistribution(regionSizeDistribution, numNodes, false);
+        List<Integer> regionSizeList = makeRandomListFollowSizeDistribution(regionSizeDistribution, numNodes, true);
         //#随机连接
 
         // Random distribution of node degrees
@@ -757,29 +757,17 @@ public class Main {
         // List<Integer> degreeList = makeRandomListFollowDistribution(degreeDistribution, true);
 
         int regionID = 1;
-        Hop newHop = new DNHop(regionID, regionID , HOPTABLE, regionSizeList.get(0));
+        Hop newHop = new DNHop(numNodes + regionID, regionID , HOPTABLE, regionSizeList.get(0));
         addHop(newHop);
         for (int id = 1; id <= numNodes; id++) {
             // Each node gets assigned a region, its degree, mining power, routing table and
             // consensus algorithm
             ElectEnd end = new ElectEnd(id, numNodes-1 , regionID, TABLE, ALGO);
             regionSizeList.set(0, regionSizeList.get(0)-1);
-            if(regionSizeList.get(0)>1){
-                //Pass
-            }
-            else{
-                regionSizeList.remove(0);
-                regionID++;
-                newHop = new DNHop(numNodes + regionID, regionID , HOPTABLE, regionSizeList.get(0));
-                for (Hop hop : Simulator.getSimulatedHops()) {
-                    newHop.buildConnection(hop, generateLinkDelay(LINKDELAY_DISTRIBUTION));
-                    //# 相互
-                }
-                addHop(newHop);
-            }
+
             // Add the node to the list of simulated nodes
             addEnd(end);
-
+            newHop.buildConnection(end, generateLinkDelay(LINKDELAY_DISTRIBUTION));
             OUT_JSON_FILE.print("{");
             OUT_JSON_FILE.print("\"kind\":\"add-node\",");
             OUT_JSON_FILE.print("\"content\":{");
@@ -789,8 +777,23 @@ public class Main {
             OUT_JSON_FILE.print("}");
             OUT_JSON_FILE.print("},");
             OUT_JSON_FILE.flush();
-
-            newHop.buildConnection(end, generateLinkDelay(LINKDELAY_DISTRIBUTION));
+            if(regionSizeList.get(0)>0){
+                //Pass
+            }
+            else{
+                regionSizeList.remove(0);
+                if(!regionSizeList.isEmpty()){
+                    regionID++;
+                    newHop = new DNHop(numNodes + regionID, regionID , HOPTABLE, regionSizeList.get(0));
+                    for (Hop hop : Simulator.getSimulatedHops()) {
+                        newHop.buildConnection(hop, generateLinkDelay(LINKDELAY_DISTRIBUTION));
+                    }
+                    addHop(newHop);
+                }
+                else {
+                    System.out.println("NodeID:"+id+" RegionID:"+regionID+" RegionSize:"+getSimulatedHops().size()+" NodeNum:"+getSimulatedNodes().size());
+                }
+            }
 
         }
         initRoutingTable();

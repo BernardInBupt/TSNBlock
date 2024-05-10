@@ -39,11 +39,15 @@ public abstract class AbstractRoutingTable {
   private final Node selfEnd;
   private int numConnection = 8;
   /**
-   * NODE TO NODE LinkDelay
+   * This TO NODE LinkDelay
    * TODO private设计
    */
   private final ArrayList<Node> neighbors = new ArrayList<>();
   public final Map<Node, Integer> LinkDelayN2N = new HashMap<>();
+  /**
+   * STATIC NODE TO NODE LinkDelay
+   * 键是nodeId
+   */
   public static int[][] distanceGraph;
   public static int[][] next;
   /**
@@ -158,8 +162,15 @@ public abstract class AbstractRoutingTable {
    * Create distanceGraph,next.
    */
   public static void createRoutingTable(int size) {
+    // 初始化距离矩阵和路径矩阵
     distanceGraph = new int[size][size];
     next = new int[size][size];
+    for (int i = 0; i < size; i++) {
+      for (int j = 0; j < size; j++) {
+        distanceGraph[i][j] = INF;
+        next[i][j] = -1;
+      }
+    }
   }
   /**
    * build  distanceGraph,next.
@@ -169,29 +180,26 @@ public abstract class AbstractRoutingTable {
     createRoutingTable(size);
     for(Node node : Simulator.getSimulatedNodes()) {
       if(Objects.equals(node.identify(), "Hop")){
-        System.out.println("Hop");
+        // System.out.println("Hop");
         for(Node neighbor : node.getNeighbors()) {
           distanceGraph[node.getNodeID()-1][neighbor.getNodeID()-1] = node.getRoutingTable().LinkDelayN2N.get(neighbor);
         }
       }
       else if(Objects.equals(node.identify(), "End")){
-        System.out.println("End");
+        // System.out.println("End");
         for(Node neighbor : node.getNeighbors()) {
           distanceGraph[node.getNodeID()-1][neighbor.getNodeID()-1] = node.getRoutingTable().LinkDelayN2N.get(neighbor);
         }
       }
     }
-    // 初始化距离矩阵和路径矩阵
     for (int i = 0; i < size; i++) {
       for (int j = 0; j < size; j++) {
         if (distanceGraph[i][j] != INF && i != j) {
           next[i][j] = j;
-        } else {
-          next[i][j] = -1;
         }
       }
     }
-    FloydWarshallWithPath.printSolution(distanceGraph, size, next, ROUTING_TEXT_FILE);
+    FloydWarshallWithPath.floydWarshallWithPath(distanceGraph, size, next, ROUTING_TEXT_FILE);
   }
 
   public void joinRoutingTable() {

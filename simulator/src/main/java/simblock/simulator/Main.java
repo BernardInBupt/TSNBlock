@@ -172,10 +172,6 @@ public class Main {
               BitcoinMode
              */
             if(BitcoinMode){
-                OUT_JSON_FILE = new PrintWriter(
-                        new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./output%d.json",SimulationEpoch))))));
-                STATIC_JSON_FILE = new PrintWriter(
-                        new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./static%d.json",SimulationEpoch))))));
                 REWARD_TEXT_FILE = new PrintWriter(
                         new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./reward%d.txt",SimulationEpoch))))));
                 CUSTOM_TEXT_FILE = new PrintWriter(
@@ -189,10 +185,12 @@ public class Main {
               PBFTMode
              */
             else{
-                OUT_JSON_FILE = new PrintWriter(
-                        new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./output%d.json",SimulationEpoch))))));
-            }
 
+            }
+            OUT_JSON_FILE = new PrintWriter(
+                    new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./output%d.json",SimulationEpoch))))));
+            STATIC_JSON_FILE = new PrintWriter(
+                    new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./static%d.json",SimulationEpoch))))));
         } catch (IOException e) {
             e.printStackTrace();
         }
@@ -215,7 +213,7 @@ public class Main {
      * The entry point.
      */
     public static void main(String[] args) {
-        boolean BitcoinMode = true;
+        boolean BitcoinMode = false;
 
         while(SimulationEpoch <= TotalSimulationEpoch){
             long start = System.currentTimeMillis();

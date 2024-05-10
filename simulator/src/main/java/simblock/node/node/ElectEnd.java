@@ -113,21 +113,21 @@ public class ElectEnd extends End {
         switch (phase) {
             case 1:
                 // 寻找全部其他节点
-                for (Node electNode:getNeighbors()){
+                for (Node electNode:getPeers()){
                     // 向其他节点发送Prepare
                     putTask(new PBFTVoteTask(this, (ElectEnd) electNode, dataBlock, makeVoteProcessDuration, 1));
                 }
                 break;
             case 2:
                 // 寻找全部其他节点
-                for (Node electNode:getNeighbors()){
+                for (Node electNode:getPeers()){
                     // 向其他节点发送Prepare
                     putTask(new PBFTVoteTask(this, (ElectEnd) electNode, dataBlock, makeVoteProcessDuration, 2));
                 }
                 break;
             case 3:
                 // 寻找全部其他节点
-                for (Node electNode:getNeighbors()){
+                for (Node electNode:getPeers()){
                     // 向其他节点发送Prepare
                     putTask(new PBFTVoteTask(this, (ElectEnd) electNode, dataBlock, makeVoteProcessDuration, 3));
                 }

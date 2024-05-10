@@ -23,7 +23,7 @@ import simblock.node.structure.Block;
 /**
  * The type Mining task.
  */
-public class PBFTVoteTask extends AbstractMessageTask {
+public abstract class PBFTVoteTask extends AbstractMessageTask {
   public DataBlock getBlock() {
     return dataBlock;
   }

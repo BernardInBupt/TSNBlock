@@ -64,13 +64,29 @@ public class SimulationConfiguration {
     /**
      * The kind of routing table.
      */
-    public static final String TABLE = "simblock.node.routing.BitcoinCoreTable";
+    public static final String TABLE;
 
     /**
      * The kind of routing table.
      */
     public static final String HOPTABLE = "simblock.node.routing.DNHopCoreTable";
 
+    /**
+     * The consensus algorithm to be used.
+     */
+    // TODO not documented in markdown
+    // TODO return to PoW
+    // public static final String ALGO = "simblock.node.consensus.ProofOfWork";
+    // public static final String ALGO = "simblock.node.consensus.ProofOfWorkEth";
+    public static final String ALGO = "simblock.node.consensus.PBFT";
+    static {
+        if(ALGO.equals("simblock.node.consensus.PBFT")) {
+            TABLE = "simblock.node.routing.PBFTCoreTable";
+        }
+        else{
+            TABLE = "simblock.node.routing.BitcoinCoreTable";
+        }
+    }
     /**
      * Block size. (unit: byte).
      */
@@ -81,14 +97,7 @@ public class SimulationConfiguration {
      * adjusted by this value and the sum of mining power. (unit: millisecond)
      */
     public static final long INTERVAL = 1000 * 60;//1000*60;//1000*30*5;//1000*60*10;
-    /**
-     * The consensus algorithm to be used.
-     */
-    // TODO not documented in markdown
-    // TODO return to PoW
-    // public static final String ALGO = "simblock.node.consensus.ProofOfWork";
-    // public static final String ALGO = "simblock.node.consensus.ProofOfWorkEth";
-    public static final String ALGO = "simblock.node.consensus.PBFT";
+
 
     public static final String PROPAGATIONPROTOCAL = "Stream";
     // "Legacy"

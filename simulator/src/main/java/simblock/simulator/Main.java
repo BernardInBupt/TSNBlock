@@ -794,6 +794,11 @@ public class Main {
             }
 
         }
+        for (End AEnd : Simulator.getSimulatedEnds()) {
+            for (End BEnd : Simulator.getSimulatedEnds()) {
+                AEnd.buildContact(BEnd);
+            }
+        }
         initRoutingTable();
         // Designates a random node (nodes in list are randomized) to mint the genesis block
     }
@@ -820,8 +825,7 @@ public class Main {
 
                 for (int index = 1; index <= Simulator.getSimulatedEnds().size(); index++) {
                     End end = Simulator.getSimulatedEnds().get(index - 1);
-                    for (int i = 0; i < end.getPeers().size(); i++) {
-                        End neighbor = (End) end.getPeers().get(i);
+                    for (End neighbor : end.getPeers()) {
                         pw.println(end.getNodeID() + " " + neighbor.getNodeID());
                     }
                 }

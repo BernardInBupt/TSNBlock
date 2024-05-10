@@ -21,6 +21,7 @@ import simblock.node.node.Hop;
 import simblock.node.node.Node;
 
 import java.util.ArrayList;
+import java.util.Set;
 
 /**
  * The implementation of the {@link AbstractRoutingTable} representing the Bitcoin core routing
@@ -39,7 +40,7 @@ public class BEHopCoreTable extends HopCoreTable {
   }
 
   @Override
-  public ArrayList<End> getPeers() {
+  public Set<End> getPeers() {
     return null;
   }
 }

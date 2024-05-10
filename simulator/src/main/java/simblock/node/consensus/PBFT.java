@@ -45,14 +45,14 @@ public class PBFT extends AbstractConsensusAlgo {
         PBFTBlock recPoWBlock = (PBFTBlock) receivedBlock;
         PBFTBlock currPoWBlock = (PBFTBlock) currentBlock;
         int receivedBlockHeight = receivedBlock.getHeight();
-        PBFTBlock receivedBlockParent = receivedBlockHeight == 1 ? null :
+        PBFTBlock receivedBlockParent = receivedBlockHeight == 0 ? null :
                 (PBFTBlock) receivedBlock.getBlockWithHeight(receivedBlockHeight - 1);
 
         //TODO - dangerous to split due to short circuit operators being used, refactor?
         return (
-                receivedBlockHeight == 1 //新块难度需要合规
+                receivedBlockHeight == 0 || true //新块难度需要合规
         ) && (
-                currentBlock == null //创世块合法
+                currentBlock == null || true //创世块合法
         );
     }
 

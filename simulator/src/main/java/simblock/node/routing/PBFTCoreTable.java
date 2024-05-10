@@ -21,6 +21,7 @@ import simblock.node.node.End;
 import simblock.node.node.Node;
 
 import java.util.ArrayList;
+import java.util.Set;
 
 import static simblock.simulator.Simulator.getSimulatedEnds;
 
@@ -31,10 +32,7 @@ import static simblock.simulator.Simulator.getSimulatedEnds;
 @SuppressWarnings("unused")
 public class PBFTCoreTable extends EndRoutingTable {
 
-  /**
-   * The list of outbound connections.
-   */
-  private final ArrayList<End> peers = new ArrayList<>();
+
 
 
 
@@ -53,8 +51,8 @@ public class PBFTCoreTable extends EndRoutingTable {
    *
    * @return a list of known neighbors
    */
-  public ArrayList<End> getPeers() {
-    return peers;
+  public Set<End> getPeers() {
+    return super.peers;
   }
 
   /**
@@ -68,16 +66,6 @@ public class PBFTCoreTable extends EndRoutingTable {
     for (End end : getSimulatedEnds()) {
       peers.addAll(getSimulatedEnds());// 强制转换，并添加到新列表
     }
-  }
-
-  @Override
-  public ArrayList<Node> getNeighbors() {
-    return null;
-  }
-
-  @Override
-  public boolean addNeighbor(Node node) {
-    return false;
   }
 
   /**

@@ -20,6 +20,8 @@ import static simblock.simulator.Simulator.getSimulatedEnds;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
 
 import simblock.node.node.End;
 import simblock.node.node.Node;
@@ -56,8 +58,8 @@ public class BitcoinCoreTable extends EndRoutingTable {
    *
    * @return a list of known neighbors
    */
-  public ArrayList<End> getPeers() {
-    ArrayList<End> peers = new ArrayList<>();
+  public Set<End> getPeers() {
+    Set<End> peers = new HashSet<>();
     peers.addAll(outbound);
     peers.addAll(inbound);
     return peers;

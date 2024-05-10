@@ -16,10 +16,7 @@
 
 package simblock.node.routing;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 
 import simblock.node.node.End;
 import simblock.node.node.Node;
@@ -42,7 +39,7 @@ public abstract class AbstractRoutingTable {
    * This TO NODE LinkDelay
    * TODO private设计
    */
-  private final ArrayList<Node> neighbors = new ArrayList<>();
+  private final Set<Node> neighbors = new HashSet<>();
   public final Map<Node, Integer> LinkDelayN2N = new HashMap<>();
   /**
    * STATIC NODE TO NODE LinkDelay
@@ -93,7 +90,7 @@ public abstract class AbstractRoutingTable {
    *
    * @return the neighbors
    */
-  public ArrayList<Node> getNeighbors() {
+  public Set<Node> getNeighbors() {
     return neighbors;
   };
 
@@ -156,7 +153,7 @@ public abstract class AbstractRoutingTable {
     OUT_JSON_FILE.flush();
   }
 
-  public abstract ArrayList<End>  getPeers();
+  public abstract Set<End>  getPeers();
 
   /**
    * Create distanceGraph,next.

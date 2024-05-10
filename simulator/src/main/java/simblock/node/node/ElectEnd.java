@@ -115,21 +115,24 @@ public class ElectEnd extends End {
                 // 寻找全部其他节点
                 for (Node electNode:getPeers()){
                     // 向其他节点发送Prepare
-                    putTask(new PBFTVoteTask(this, (ElectEnd) electNode, dataBlock, makeVoteProcessDuration, 1));
+                    putTask(new PBFTVoteBlockTask(this, (ElectEnd) electNode, ((Block)dataBlock), makeVoteProcessDuration, 1));
+                    System.out.println(this.nodeID+":"+electNode.getNodeID()+":"+phase);
                 }
                 break;
             case 2:
                 // 寻找全部其他节点
                 for (Node electNode:getPeers()){
                     // 向其他节点发送Prepare
-                    putTask(new PBFTVoteTask(this, (ElectEnd) electNode, dataBlock, makeVoteProcessDuration, 2));
+                    putTask(new PBFTVoteBlockTask(this, (ElectEnd) electNode, ((Block)dataBlock), makeVoteProcessDuration, 2));
+                    System.out.println(this.nodeID+":"+electNode.getNodeID()+":"+phase);
                 }
                 break;
             case 3:
                 // 寻找全部其他节点
                 for (Node electNode:getPeers()){
                     // 向其他节点发送Prepare
-                    putTask(new PBFTVoteTask(this, (ElectEnd) electNode, dataBlock, makeVoteProcessDuration, 3));
+                    putTask(new PBFTVoteBlockTask(this, (ElectEnd) electNode, ((Block)dataBlock), makeVoteProcessDuration, 3));
+                    System.out.println(this.nodeID+":"+electNode.getNodeID()+":"+phase);
                 }
                 break;
         }
@@ -161,24 +164,31 @@ public class ElectEnd extends End {
         if (message instanceof PBFTVoteTask) {// 接收节点收到新选票
             DataBlock dataBlock = ((PBFTVoteTask) message).getBlock();
             if(message instanceof PBFTVoteBlockTask){
-                if(!(receivedBlock.contains(dataBlock))){// 首次收到区块
+                if(!(receivedBlock.contains(dataBlock))&&((PBFTVoteBlockTask) message).getPhase()==1){// 首次收到区块
                     receivedBlock.add((Block) dataBlock);
                     Map<Integer, Integer> tempPhase = new HashMap<>();
-                    tempPhase.put(1,0);
                     tempPhase.put(2,0);
                     tempPhase.put(3,0);
                     theVoteCount.put(dataBlock, tempPhase);
                     if (this.consensusAlgo.isReceivedBlockValid((Block) dataBlock, this.block)) {// 合法块
-                        countTheVote((PBFTVoteTask)message, ((PBFTVoteTask)message).getPhase());
+                        makeFastPath(((PBFTVoteBlockTask) message).getBlock(),2);
                     }else{// 应该没有合法块
                         theVoteCount.remove(dataBlock);
                         System.out.println("出现非法块" + dataBlock);
                     }
+                    return;
                 }
-                if (this.consensusAlgo.isReceivedBlockValid((Block) dataBlock, this.block)) {// 合法块
+                if ((receivedBlock.contains(dataBlock))) {// 合法块
+                    //为什么会有多个pre-prepare
                     countTheVote((PBFTVoteTask)message, ((PBFTVoteTask)message).getPhase());
                 }else{// 应该没有合法块
-                    System.out.println("出现非法块" + dataBlock);
+                    if(this.consensusAlgo.isReceivedBlockValid((Block) dataBlock, this.block)){
+                        System.out.println("出现未注册非法块" + dataBlock);
+                        // countTheVote((PBFTVoteTask)message, ((PBFTVoteTask)message).getPhase());
+                    }
+                    else{
+                        System.out.println("出现非法块" + dataBlock);
+                    }
                 }
             }else if(message instanceof PBFTVoteTxnTask){//TODO 交易接受过程
 

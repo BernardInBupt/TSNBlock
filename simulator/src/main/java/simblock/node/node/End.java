@@ -1,6 +1,7 @@
 package simblock.node.node;
 
 import simblock.node.routing.AbstractRoutingTable;
+import simblock.node.routing.EndRoutingTable;
 import simblock.node.structure.Block;
 import simblock.node.consensus.AbstractConsensusAlgo;
 import simblock.node.structure.Transaction;
@@ -100,12 +101,16 @@ public abstract class End extends Node {
     public AbstractConsensusAlgo getConsensusAlgo() {
         return this.consensusAlgo;
     }
+    public void buildContact(End node) {
+        ((EndRoutingTable)this.routingTable).addPeer((End)node);
+        ((EndRoutingTable)node.routingTable).addPeer((End) this);
+    }
     /**
      * Gets the nodes neighbors.
      *
      * @return the neighbors
      */
-    public ArrayList<End> getPeers() {
+    public Set<End> getPeers() {
         return this.routingTable.getPeers();
     }
     /**

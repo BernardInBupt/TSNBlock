@@ -19,9 +19,7 @@ package simblock.node.routing;
 import simblock.node.node.End;
 import simblock.node.node.Node;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.*;
 
 import static simblock.simulator.Main.OUT_JSON_FILE;
 import static simblock.simulator.Timer.getCurrentTime;
@@ -30,6 +28,11 @@ import static simblock.simulator.Timer.getCurrentTime;
  * An abstraction of the a routing table used by a {@link Node}.
  */
 public abstract class EndRoutingTable extends AbstractRoutingTable {
+  /**
+   * The list of outbound connections.
+   */
+  public final Set<End> peers = new HashSet<>();
+
   /**
    * Instantiates a new Abstract routing table.
    *
@@ -44,7 +47,7 @@ public abstract class EndRoutingTable extends AbstractRoutingTable {
    *
    * @return the neighbors
    */
-  public abstract ArrayList<End> getPeers();
+  public abstract Set<End> getPeers();
 
   /**
    * Add a neighbor to the list of neighbors.

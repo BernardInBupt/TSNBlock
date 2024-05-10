@@ -136,10 +136,11 @@ public class Block extends DataBlock implements Comparable<Block> {
    * @return the block with the provided height
    */
   public Block getBlockWithHeight(int height) {
+    if(height < 0){return null;}
     if (this.height < height) {// 错误查询
       return null;
     }
-      if (this.height == height) {
+    if (this.height == height) {
       return this;
     } else {// 递归寻找父区块
       return this.parent.getBlockWithHeight(height);

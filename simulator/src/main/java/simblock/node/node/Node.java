@@ -5,6 +5,7 @@ import simblock.node.routing.EndRoutingTable;
 import simblock.node.task.*;
 
 import java.util.ArrayList;
+import java.util.Set;
 
 public abstract class Node {
     /**
@@ -93,7 +94,7 @@ public abstract class Node {
      *
      * @return the neighbors
      */
-    public ArrayList<Node> getNeighbors() {
+    public Set<Node> getNeighbors() {
         return this.routingTable.getNeighbors();
     }
 
@@ -137,6 +138,8 @@ public abstract class Node {
         this.setLinkDelay(node, delay);
         node.setLinkDelay(this, delay);
     }
+
+
 
     /**
      * Removes the neighbor form the node.

@@ -31,21 +31,22 @@ public abstract class AbstractScheduledTask implements Task {
   /**
    * The sending entity.
    */
-  private final Node scheduledNode;
-
+  public final Node scheduledNode;
   /**
    * The sending entity.
    */
-  private final Integer scheduledDuration;
+  public final Integer scheduledDuration;
+  public final long scheduledTime;
 
   /**
    * Instantiates a new Abstract message task.
    *
    * @param scheduledNode ; 被安排的节点
    */
-  public AbstractScheduledTask(Node scheduledNode, Integer scheduledDuration) {
+  public AbstractScheduledTask(Node scheduledNode, Integer Duration, long scheduledTime) {
     this.scheduledNode = scheduledNode;
-    this.scheduledDuration = scheduledDuration;
+    this.scheduledDuration = Duration;
+    this.scheduledTime = scheduledTime;
   }
 
   /**

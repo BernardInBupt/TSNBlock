@@ -97,6 +97,7 @@ public class SimulationConfiguration {
      * adjusted by this value and the sum of mining power. (unit: millisecond)
      */
     public static final long INTERVAL = 1000 * 60;//1000*60;//1000*30*5;//1000*60*10;
+    public static final long  PBFTBLOCKINTERVAL = 1000 * 1;
 
 
     public static final String PROPAGATIONPROTOCAL = "Stream";

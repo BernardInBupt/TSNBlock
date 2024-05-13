@@ -16,6 +16,8 @@
 
 package simblock.node.task;
 
+import static simblock.node.routing.AbstractRoutingTable.distanceGraph;
+import static simblock.node.routing.AbstractRoutingTable.getDistance;
 import static simblock.simulator.Network.getLatency;
 
 import simblock.node.node.End;
@@ -59,9 +61,9 @@ public abstract class AbstractMessageTask implements Task {
    * @return the message sending interval
    */
   public long getDuration() {
-    long latency = getLatency(this.from.getRegionID(), this.to.getRegionID());
+    // long latency = getLatency(this.from.getRegionID(), this.to.getRegionID());
     // Add 10 milliseconds here, why?
-    return latency;
+    return getDistance(from,to);
   }
 
   /**

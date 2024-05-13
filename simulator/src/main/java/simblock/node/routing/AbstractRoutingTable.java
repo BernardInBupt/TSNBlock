@@ -154,7 +154,11 @@ public abstract class AbstractRoutingTable {
   }
 
   public abstract Set<End>  getPeers();
-
+  public static long getDistance(Node from, Node to) {
+    // long latency = getLatency(this.from.getRegionID(), this.to.getRegionID());
+    // Add 10 milliseconds here, why?
+    return distanceGraph[from.getNodeID()][to.getNodeID()];
+  }
   /**
    * Create distanceGraph,next.
    */

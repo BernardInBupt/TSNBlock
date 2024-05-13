@@ -19,6 +19,8 @@ package simblock.simulator;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.PriorityQueue;
+
+import simblock.node.node.Node;
 import simblock.node.task.Task;
 
 
@@ -26,6 +28,9 @@ import simblock.node.task.Task;
  * The type Timer schedules the execution of simulation tasks stored in a Future Event List (FEL)
  * . Each {@link Task}
  * can be scheduled for execution. Tasks that have been run get removed from the FEL.
+ * ScheduledTask
+ * Task
+ * Message
  */
 public class Timer {
 
@@ -131,6 +136,7 @@ public class Timer {
       ScheduledTask currentScheduledTask = taskQueue.poll();
       Task currentTask = currentScheduledTask.getTask();
       currentTime = currentScheduledTask.getScheduledTime();
+      // System.out.println("RunTask:" + currentScheduledTask + "\tscheduledTime:" + currentTime);
       // Remove the task from the mapping of all tasks
       taskMap.remove(currentTask, currentScheduledTask);
       // Execute
@@ -172,6 +178,7 @@ public class Timer {
    */
   public static void putTask(Task task) {
     ScheduledTask scheduledTask = new ScheduledTask(task, currentTime + task.getDuration());
+    // System.out.println("PutTask:" + task + "\tscheduledTime:" + scheduledTask.scheduledTime);
     taskMap.put(task, scheduledTask);
     taskQueue.add(scheduledTask);
 //    for(ScheduledTask Task:taskQueue)

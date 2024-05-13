@@ -16,19 +16,30 @@
 
 package simblock.node.task;
 
+import simblock.node.consensus.PBFT;
 import simblock.node.node.ElectEnd;
 import simblock.node.node.Node;
+import simblock.node.structure.Block;
+
+import static simblock.settings.SimulationConfiguration.PBFTBLOCKINTERVAL;
+import static simblock.simulator.Timer.*;
 
 /**
  * The type Abstract message task.
  */
-public abstract class LeaderRaisePBFTProposalTask extends AbstractScheduledTask {
+public class LeaderRaisePBFTProposalTask extends AbstractScheduledTask {
+  public static final long  PBFTBlockInterval = PBFTBLOCKINTERVAL;
   /**
    * Instantiates a new Abstract message task.
    *
    * @param scheduledNode ; 被安排的节点
    */
-  public LeaderRaisePBFTProposalTask(Node scheduledNode, Integer scheduledDuration) {
-    super(scheduledNode, scheduledDuration);
+  public LeaderRaisePBFTProposalTask(Node scheduledNode, Integer Duration, long scheduledTime) {
+    super(scheduledNode, Duration, scheduledTime);
+  }
+
+  public void run(){
+    super.run();
+    putTaskAbsoluteTime(new LeaderRaisePBFTProposalTask(this.getScheduledNode(), 0, getCurrentTime()),getCurrentTime()+PBFTBlockInterval);
   }
 }

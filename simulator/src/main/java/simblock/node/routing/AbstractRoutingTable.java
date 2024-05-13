@@ -157,7 +157,8 @@ public abstract class AbstractRoutingTable {
   public static long getDistance(Node from, Node to) {
     // long latency = getLatency(this.from.getRegionID(), this.to.getRegionID());
     // Add 10 milliseconds here, why?
-    return distanceGraph[from.getNodeID()][to.getNodeID()];
+    // NodeID 以1开始
+    return distanceGraph[from.getNodeID()-1][to.getNodeID()-1];
   }
   /**
    * Create distanceGraph,next.

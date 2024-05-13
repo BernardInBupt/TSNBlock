@@ -21,7 +21,7 @@ import static simblock.settings.SimulationConfiguration.*;
 import static simblock.simulator.Main.*;
 import static simblock.simulator.Network.getBandwidth;
 import static simblock.event.SimulateRandomEvent.processingTimeExtra;
-import static simblock.simulator.Simulator.arriveBlock;
+import static simblock.simulator.Simulator.arrivePoWBlock;
 import static simblock.simulator.Timer.getCurrentTime;
 import static simblock.simulator.Timer.putTask;
 import static simblock.simulator.Timer.removeTask;
@@ -610,7 +610,7 @@ public class MiningEnd extends End {
         this.removeMintingTask();
         this.addToChain(block);
         printAddBlock(block);
-        arriveBlock(block, this);
+        arrivePoWBlock(block, this);
         // Generates a new minting task
         this.minting();
         // Advertise received block
@@ -733,7 +733,7 @@ public class MiningEnd extends End {
             else{
                 this.addOrphans(block, this.block);
             }
-            arriveBlock(block, this);
+            arrivePoWBlock(block, this);
             return;
         }
     }

@@ -196,7 +196,61 @@ public class Simulator {
    * @param block the block
    * @param end  the node
    */
-  public static void arriveBlock(Block block, End end) {
+  public static void arrivePoWBlock(Block block, End end) {
+    // 记录区块抵达节点的传播时间
+
+    // If block is already seen by any node
+    if (observedBlocks.contains(block)) {
+      // Get the propagation information for the current block
+      LinkedHashMap<Integer, Long> propagation = observedPropagations.get(
+              observedBlocks.indexOf(block)
+      );
+
+      // Update information for the new block
+      propagation.put(end.getNodeID(), getCurrentTime() - block.getTime());
+      // if(propagation.get(node.getNodeID())>5000){
+      //   System.out.println(propagation.get(node.getNodeID()));
+      // }
+    } else {
+      // If the block has not been seen by any node and there is ||no memory|| allocated
+      // TODO move magic number to constant
+      if ((MEMORYSAVEMODE)&(observedBlocks.size() > 0)) {
+        // After the observed blocks limit is reached, log and remove old blocks by FIFO principle
+        // Now there is no limit
+        // 孤块或者广播完成的块才打印
+        if(observedPropagations.get(0).size()==NUM_OF_NODES ){
+          printPropagation(observedBlocks.get(0), observedPropagations.get(0));
+          observedBlocks.remove(0);
+          observedPropagations.remove(0);
+        }
+        else if(observedBlocks.get(0).getHeight() < (block.getHeight()-5)){
+          observedBlocks.remove(0);
+          observedPropagations.remove(0);
+        }
+
+      }
+      // If the block has not been seen by any node and there is additional memory
+      // 记录该节点收到该区块的时间
+      LinkedHashMap<Integer, Long> propagation = new LinkedHashMap<>();
+      // propagation   (节点ID，该节点收到该区块的时间：区别于接受区块)
+      // propagation.put(node.getNodeID(), getCurrentTime() - block.getTime());
+      propagation.put(end.getNodeID(), getCurrentTime() - block.getTime());
+      // Record the block as seen
+      observedBlocks.add(block);
+      // Record the propagation time
+      observedPropagations.add(propagation);//propagation 存在该结构中，索引为区块对象地址
+    }
+  }
+  /**
+   * 记录区块抵达节点的传播时间
+   * Handle the arrival of a new block. For every observed block, propagation information is
+   * updated, and for a new
+   * block propagation information is created.
+   *
+   * @param block the block
+   * @param end  the node
+   */
+  public static void arrivePBFTBlock(Block block, End end) {
     // 记录区块抵达节点的传播时间
 
     // If block is already seen by any node

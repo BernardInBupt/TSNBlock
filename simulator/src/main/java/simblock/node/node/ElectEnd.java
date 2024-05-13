@@ -6,19 +6,19 @@ import simblock.node.routing.AbstractRoutingTable;
 import simblock.node.task.*;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
-import java.util.Set;
 
 import static simblock.node.routing.AbstractRoutingTable.getDistance;
-import static simblock.simulator.Main.GENESIS_SIZE;
-import static simblock.simulator.Simulator.arriveBlock;
+import static simblock.simulator.Simulator.arrivePoWBlock;
 import static simblock.settings.SimulationConfiguration.*;
 import static simblock.simulator.Timer.*;
 
 public class ElectEnd extends End {
 
     public final Integer makeVoteProcessDuration = MAKEVOTEPROCESSDURATION;
-    public final  Map<DataBlock, Map<Integer,Integer>>theVoteCount = new HashMap<>();//
+    public final Map<DataBlock, Map<Integer,Integer>>theVoteCount = new HashMap<>();//
+    public final HashSet<PBFTVoteBlockTask> theVoteBlockTasksWAITingPrimary = new HashSet<>();
 
     /**
      * Instantiates a new Node.
@@ -48,8 +48,8 @@ public class ElectEnd extends End {
     public void genesisBlock() {
         Block genesis = this.consensusAlgo.genesisBlock();
         this.raiseProposal(genesis);
-        // putTaskAbsoluteTime(new LeaderRaisePBFTProposalTask(this, 0, getCurrentTime()),
-        //         getCurrentTime()+LeaderRaisePBFTProposalTask.PBFTBlockInterval);
+        putTaskAbsoluteTime(new LeaderRaisePBFTProposalTask(this, 0, getCurrentTime()),
+                getCurrentTime()+LeaderRaisePBFTProposalTask.PBFTBlockInterval);
     }
     /**
      * Receive block.
@@ -94,11 +94,13 @@ public class ElectEnd extends End {
         // Else add to canonical chain
         super.addToChain(block);//上链
         printAddBlock(block);//记录区块
-        arriveBlock(block, this);//记录区块抵达节点的传播时间
+        // arrivePBFTBlock(block, this);//记录区块抵达节点的传播时间
     }
 
     /**
      * raiseProposal.
+     * 含有
+     * receivedBlock.add(createdBlock);
      * @param dataBlock the DataBlock
      */
     private void raiseProposal(DataBlock dataBlock){
@@ -118,7 +120,7 @@ public class ElectEnd extends End {
                 for (Node electNode:getPeers()){
                     // 向其他节点发送Prepare
                     putTask(new PBFTVoteBlockTask(this, (ElectEnd) electNode, ((Block)dataBlock), makeVoteProcessDuration, 1));
-                    System.out.println("NodeFrom:"+this.nodeID+" NodeTo:"+electNode.getNodeID()+" Phase:"+phase+" Duration:"+getDistance(this,electNode));
+                    // System.out.println("NodeFrom:"+this.nodeID+" NodeTo:"+electNode.getNodeID()+" Phase:"+phase+" Duration:"+getDistance(this,electNode));
                 }
                 receivedBlock.add((Block) dataBlock);
                 Map<Integer, Integer> tempPhase = new HashMap<>();
@@ -173,6 +175,7 @@ public class ElectEnd extends End {
             if(message instanceof PBFTVoteBlockTask){
                 if(!(receivedBlock.contains(dataBlock))&&((PBFTVoteBlockTask) message).getPhase()==1){// 首次收到区块
                     receivedBlock.add((Block) dataBlock);
+                    // System.out.println("This.ID:"+this.nodeID+" dataBlock:"+dataBlock);
                     Map<Integer, Integer> tempPhase = new HashMap<>();
                     tempPhase.put(2,0);
                     tempPhase.put(3,0);
@@ -183,6 +186,13 @@ public class ElectEnd extends End {
                         theVoteCount.remove(dataBlock);
                         System.out.println("出现非法块" + dataBlock);
                     }
+                    // 释放提前收到的投票
+                    if(!theVoteBlockTasksWAITingPrimary.isEmpty()){
+                        for(PBFTVoteTask messageWAITing:theVoteBlockTasksWAITingPrimary){
+                            this.receiveMessage(messageWAITing);
+                            System.out.println("WARN释放提前收到的投票:" + messageWAITing);
+                        }
+                    }
                     return;
                 }
                 if ((receivedBlock.contains(dataBlock))) {// 合法块
@@ -190,10 +200,10 @@ public class ElectEnd extends End {
                     countTheVote((PBFTVoteTask)message, ((PBFTVoteTask)message).getPhase());
                 }else{// 应该没有合法块
                     if(this.consensusAlgo.isReceivedBlockValid((Block) dataBlock, this.block)){
-                        System.out.println("ERROR出现未注册非法块:NodeFrom:"+from.nodeID+" NodeTo:"+this.nodeID+" Phase:"+((PBFTVoteBlockTask) message).getPhase()+" Duration:"+((PBFTVoteBlockTask) message).getDuration()+"Recieved");
-                        System.out.println("ERROR出现未注册非法块:" + dataBlock);
-                        System.out.println("ERROR出现未注册非法块:" + receivedBlock);
-                        // countTheVote((PBFTVoteTask)message, ((PBFTVoteTask)message).getPhase());
+                        System.out.println("WARN出现未注册非法块:NodeFrom:"+from.nodeID+" NodeTo:"+this.nodeID+" Phase:"+((PBFTVoteBlockTask) message).getPhase()+" Duration:"+((PBFTVoteBlockTask) message).getDuration()+"Recieved");
+                        System.out.println("WARN出现未注册非法块:" + dataBlock);
+                        System.out.println("WARN出现未注册非法块:" + receivedBlock);
+                        theVoteBlockTasksWAITingPrimary.add((PBFTVoteBlockTask) message);
                     }
                     else{
                         System.out.println("ERROR出现非法块" + dataBlock);
@@ -212,7 +222,7 @@ public class ElectEnd extends End {
     public void doSchedule(AbstractScheduledTask task) {
         if(task instanceof LeaderRaisePBFTProposalTask){
             PBFTBlock createdBlock = new PBFTBlock((PBFTBlock) this.block, this, getCurrentTime(), 160L, this.TxnPool);
-            receivedBlock.add(createdBlock);
+            this.raiseProposal(createdBlock);
             this.TxnPool.clear();
         }
     }

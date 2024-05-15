@@ -35,6 +35,13 @@ public class FloydWarshallWithPath {
             }
             File.println();
         }
+        File.println("Next vertices:");
+        for (int i = 0; i < V; i++) {
+            for (int j = 0; j < V; j++) {
+                File.print(next[i][j] + "\t");
+            }
+            File.println();
+        }
 
         File.println("\nPaths:");
         for (int i = 0; i < V; i++) {
@@ -47,12 +54,6 @@ public class FloydWarshallWithPath {
             }
         }
 
-        for (int i = 0; i < V; i++) {
-            for (int j = 0; j < V; j++) {
-                    File.print(next[i][j] + "   ");
-            }
-            File.println();
-        }
     }
 
     static void printPath(int u, int v,int[][] next , PrintWriter File) {

@@ -16,11 +16,11 @@
 
 package simblock.node.task;
 
-import static simblock.node.routing.AbstractRoutingTable.distanceGraph;
-import static simblock.node.routing.AbstractRoutingTable.getDistance;
-import static simblock.simulator.Network.getLatency;
+import static simblock.node.routing.AbstractRoutingTable.*;
+import static simblock.simulator.Simulator.SIMULATED_NODES_MAP;
 
 import simblock.node.node.End;
+import simblock.node.node.Node;
 
 /**
  * The type Abstract message task.
@@ -34,6 +34,10 @@ public abstract class AbstractMessageTask implements Task {
    * The receiving entity.
    */
   private final End to;
+  /**
+   * 这条信息走道哪了
+   */
+  private Node positionNode;
 
   /**
    * Instantiates a new Abstract message task.
@@ -44,6 +48,7 @@ public abstract class AbstractMessageTask implements Task {
   public AbstractMessageTask(End from, End to) {
     this.from = from;
     this.to = to;
+    this.positionNode = from;
   }
 
   /**
@@ -57,14 +62,35 @@ public abstract class AbstractMessageTask implements Task {
 
   /**
    * Get the message delay with regards to respective regions.
+   * @param Flow True表示会移动，Flase表示下一段耗时但是不移动
+   * @return the message sending interval
+   */
+  public long experienceDuration(boolean Flow) {
+    // long latency = getLatency(this.from.getRegionID(), this.to.getRegionID());
+    Node oldPosition = this.positionNode;
+    Node NextPosition = SIMULATED_NODES_MAP.get((next[positionNode.getNodeID() - 1][to.getNodeID() - 1])+1);
+    // next存的是ID-1
+    if(Flow){
+      // 差别语句
+      this.positionNode = NextPosition;
+      // 差别语句
+      if(from.getNodeID()==2&&to.getNodeID()==1) {
+        System.out.println("oldPositionNode:" + oldPosition.getNodeID() + "positionNode:" + positionNode.getNodeID());
+        System.out.println("positionNode:" + positionNode.getNodeID() + "next ID:" + (next[oldPosition.getNodeID() - 1][to.getNodeID() - 1]+1));
+      }
+    }
+    return getDistance(oldPosition, NextPosition);
+  }
+
+  /**
+   * Get the message delay with regards to respective regions.
    *
    * @return the message sending interval
    */
   public long getDuration() {
-    // long latency = getLatency(this.from.getRegionID(), this.to.getRegionID());
-    // Add 10 milliseconds here, why?
-    return getDistance(from,to);
+    return experienceDuration(false);
   }
+
 
   /**
    * Get the receiving node.
@@ -79,7 +105,14 @@ public abstract class AbstractMessageTask implements Task {
    * Receive message at the <em>to</em> side.
    */
   public void run() {
-    this.to.receiveMessage(this);
+    if(positionNode == to){
+      this.to.receiveMessage(this);
+    }
+    else{
+      // 保护：中转必须是NetDev
+
+      this.positionNode.sendMessage(this);
+    }
   }
 
 }

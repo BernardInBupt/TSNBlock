@@ -17,7 +17,7 @@
 package simblock.simulator;
 
 import simblock.node.node.End;
-import simblock.node.node.Hop;
+import simblock.node.node.NetDev;
 import simblock.node.node.Node;
 import simblock.node.structure.Block;
 
@@ -41,7 +41,8 @@ public class Simulator {
    */
   private static final ArrayList<Node> SIMULATED_NODES = new ArrayList<>();//抽象类不能实例化，但是可以作为对象数组的元素
   private static final ArrayList<End> SIMULATED_ENDS = new ArrayList<>();
-  private static final ArrayList<Hop> SIMULATED_HOPS = new ArrayList<>();
+  private static final ArrayList<NetDev> SIMULATED_NET_DEVS = new ArrayList<>();
+  public static final Map<Integer,Node> SIMULATED_NODES_MAP = new HashMap<>();
 
   /**
    * The target block interval in milliseconds.
@@ -60,8 +61,8 @@ public class Simulator {
   public static ArrayList<Node> getSimulatedNodes() {
     return SIMULATED_NODES;
   }
-  public static ArrayList<Hop> getSimulatedHops() {
-    return SIMULATED_HOPS;
+  public static ArrayList<NetDev> getSimulatedHops() {
+    return SIMULATED_NET_DEVS;
   }
   /**
    * Get target block interval.
@@ -103,13 +104,22 @@ public class Simulator {
   /**
    * Add node to the list of simulated nodes.
    *
-   * @param hop the node
+   * @param netDev the node
    */
-  public static void addHop(Hop hop) {
-    SIMULATED_HOPS.add(hop);
-    addNode(hop);
+  public static void addHop(NetDev netDev) {
+    SIMULATED_NET_DEVS.add(netDev);
+    addNode(netDev);
   }
-
+  /**
+   * initNodeMap.
+   */
+  public static void initNodeMap() {
+    if (!SIMULATED_NODES.isEmpty()) {
+      for (Node node : SIMULATED_NODES) {
+        SIMULATED_NODES_MAP.put(node.getNodeID(), node);
+      }
+    }
+  }
 
 
   /**
@@ -121,8 +131,8 @@ public class Simulator {
     SIMULATED_ENDS.remove(node);
     if (Objects.equals(node.identify(), "End")){
       removeEnd((End) node);
-    }else if(Objects.equals(node.identify(), "Hop")){
-      removeHop((Hop) node);
+    }else if(Objects.equals(node.identify(), "NetDev")){
+      removeHop((NetDev) node);
     }else{
       System.out.println("Error:Wrong node type");
     }
@@ -131,30 +141,29 @@ public class Simulator {
   private static void removeEnd(End end) {
     SIMULATED_ENDS.remove(end);
   }
-  private static void removeHop(Hop hop) {
-    SIMULATED_HOPS.remove(hop);
+  private static void removeHop(NetDev netDev) {
+    SIMULATED_NET_DEVS.remove(netDev);
   }
 
   /**
    * Clear node from the list of simulated nodes.
    */
   public static void clearNode() {
-    while(!SIMULATED_NODES.isEmpty()){
-      SIMULATED_NODES.remove(0);
-    }
-    clearEnd();
-    clearHop();
+    SIMULATED_NODES.clear();
+    SIMULATED_NODES_MAP.clear();
+    SIMULATED_ENDS.clear();
+    SIMULATED_NET_DEVS.clear();
   }
-  public static void clearEnd() {
-    while(!SIMULATED_ENDS.isEmpty()){
-      SIMULATED_ENDS.remove(0);
-    }
-  }
-  public static void clearHop() {
-    while(!SIMULATED_HOPS.isEmpty()){
-      SIMULATED_HOPS.remove(0);
-    }
-  }
+  // public static void clearEnd() {
+  //   while(!SIMULATED_ENDS.isEmpty()){
+  //     SIMULATED_ENDS.remove(0);
+  //   }
+  // }
+  // public static void clearHop() {
+  //   while(!SIMULATED_NET_DEVS.isEmpty()){
+  //     SIMULATED_NET_DEVS.remove(0);
+  //   }
+  // }
 
   /**
    * Add node to the list of simulated nodes and immediately try to add the new node as a

@@ -16,24 +16,21 @@
 
 package simblock.node.routing;
 
-import simblock.node.node.End;
-import simblock.node.node.Hop;
-
-import java.util.ArrayList;
+import simblock.node.node.NetDev;
 
 /**
  * The implementation of the {@link AbstractRoutingTable} representing the Bitcoin core routing
  * table.
  */
 @SuppressWarnings("unused")
-public class DNHopCoreTable extends BEHopCoreTable {
+public class DNNetDevCoreTable extends BENetDevCoreTable {
 
   /**
    * Instantiates a new Bitcoin core table.
    *
    * @param selfNode the self node
    */
-  public DNHopCoreTable(Hop selfNode) {
+  public DNNetDevCoreTable(NetDev selfNode) {
     super(selfNode);
   }
 

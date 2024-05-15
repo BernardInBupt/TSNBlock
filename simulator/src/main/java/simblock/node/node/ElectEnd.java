@@ -10,7 +10,6 @@ import java.util.HashSet;
 import java.util.Map;
 
 import static simblock.node.routing.AbstractRoutingTable.getDistance;
-import static simblock.simulator.Simulator.arrivePoWBlock;
 import static simblock.settings.SimulationConfiguration.*;
 import static simblock.simulator.Timer.*;
 
@@ -120,7 +119,7 @@ public class ElectEnd extends End {
                 for (Node electNode:getPeers()){
                     // 向其他节点发送Prepare
                     putTask(new PBFTVoteBlockTask(this, (ElectEnd) electNode, ((Block)dataBlock), makeVoteProcessDuration, 1));
-                    // System.out.println("NodeFrom:"+this.nodeID+" NodeTo:"+electNode.getNodeID()+" Phase:"+phase+" Duration:"+getDistance(this,electNode));
+                    System.out.println("NodeFrom:"+this.nodeID+" NodeTo:"+electNode.getNodeID()+" Phase:"+phase+" Duration:"+getDistance(this,electNode));
                 }
                 receivedBlock.add((Block) dataBlock);
                 Map<Integer, Integer> tempPhase = new HashMap<>();
@@ -133,7 +132,7 @@ public class ElectEnd extends End {
                 for (Node electNode:getPeers()){
                     // 向其他节点发送Prepare
                     putTask(new PBFTVoteBlockTask(this, (ElectEnd) electNode, ((Block)dataBlock), makeVoteProcessDuration, 2));
-                    // System.out.println("NodeFrom:"+this.nodeID+" NodeTo:"+electNode.getNodeID()+" Phase:"+phase+" Duration:"+getDistance(this,electNode));
+                    System.out.println("NodeFrom:"+this.nodeID+" NodeTo:"+electNode.getNodeID()+" Phase:"+phase+" Duration:"+getDistance(this,electNode));
                 }
                 break;
             case 3:
@@ -141,7 +140,7 @@ public class ElectEnd extends End {
                 for (Node electNode:getPeers()){
                     // 向其他节点发送Prepare
                     putTask(new PBFTVoteBlockTask(this, (ElectEnd) electNode, ((Block)dataBlock), makeVoteProcessDuration, 3));
-                    // System.out.println("NodeFrom:"+this.nodeID+" NodeTo:"+electNode.getNodeID()+" Phase:"+phase+" Duration:"+getDistance(this,electNode));
+                    System.out.println("NodeFrom:"+this.nodeID+" NodeTo:"+electNode.getNodeID()+" Phase:"+phase+" Duration:"+getDistance(this,electNode));
                 }
                 break;
         }
@@ -153,12 +152,13 @@ public class ElectEnd extends End {
      */
     private void countTheVote(PBFTVoteTask Vote, Integer phase){
         theVoteCount.get(Vote.getBlock()).put(phase, theVoteCount.get(Vote.getBlock()).get(phase)+1);//记票加一
-        if(theVoteCount.get(Vote.getBlock()).get(phase)==30){//TODO 三阶段大于三分之二
+        if(theVoteCount.get(Vote.getBlock()).get(phase)==20){//TODO 三阶段大于三分之二
             if(phase!=3){
                 makeFastPath(Vote.getBlock(),phase+1);
             }
             else{
                 receiveBlock((Block)Vote.getBlock());
+                System.out.println("公式完成"+this.nodeID);
             }
         }
     }

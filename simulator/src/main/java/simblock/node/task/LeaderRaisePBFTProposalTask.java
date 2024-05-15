@@ -18,9 +18,11 @@ package simblock.node.task;
 
 import simblock.node.consensus.PBFT;
 import simblock.node.node.ElectEnd;
+import simblock.node.node.End;
 import simblock.node.node.Node;
 import simblock.node.structure.Block;
 
+import static simblock.settings.SimulationConfiguration.END_BLOCK_HEIGHT;
 import static simblock.settings.SimulationConfiguration.PBFTBLOCKINTERVAL;
 import static simblock.simulator.Timer.*;
 
@@ -39,7 +41,9 @@ public class LeaderRaisePBFTProposalTask extends AbstractScheduledTask {
   }
 
   public void run(){
-    super.run();
-    putTaskAbsoluteTime(new LeaderRaisePBFTProposalTask(this.getScheduledNode(), 0, getCurrentTime()),getCurrentTime()+PBFTBlockInterval);
+    if(((End)this.scheduledNode).getBlock().getHeight() < END_BLOCK_HEIGHT){
+      super.run();
+      putTaskAbsoluteTime(new LeaderRaisePBFTProposalTask(this.getScheduledNode(), 0, getCurrentTime()),getCurrentTime()+PBFTBlockInterval);
+    }
   }
 }

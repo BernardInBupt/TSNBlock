@@ -2,10 +2,13 @@ package simblock.node.node;
 
 import simblock.node.routing.AbstractRoutingTable;
 import simblock.node.routing.EndRoutingTable;
+import simblock.node.structure.Block;
 import simblock.node.task.*;
 
 import java.util.ArrayList;
 import java.util.Set;
+
+import static simblock.simulator.Timer.putTask;
 
 public abstract class Node {
     /**
@@ -168,5 +171,9 @@ public abstract class Node {
     }
 
 
+    public void sendMessage(AbstractMessageTask message) {
+        putTask(message);
+        message.experienceDuration(true);
+    }
 }
 

@@ -224,7 +224,7 @@ public class Main {
             // Setup network
             // constructPoWNetworkWithAllNodes(NUM_OF_NODES);
             constructPBFTNetworkWithAllNodes(NUM_OF_NODES);
-
+            initNodeMap();
             //************************************//
             //-       PropagationMain主函数       -//
             //************************************//
@@ -755,8 +755,8 @@ public class Main {
         // List<Integer> degreeList = makeRandomListFollowDistribution(degreeDistribution, true);
 
         int regionID = 1;
-        Hop newHop = new DNHop(numNodes + regionID, regionID , HOPTABLE, regionSizeList.get(0));
-        addHop(newHop);
+        NetDev newNetDev = new DNNetDev(numNodes + regionID, regionID , HOPTABLE, regionSizeList.get(0));
+        addHop(newNetDev);
         for (int id = 1; id <= numNodes; id++) {
             // Each node gets assigned a region, its degree, mining power, routing table and
             // consensus algorithm
@@ -765,7 +765,7 @@ public class Main {
 
             // Add the node to the list of simulated nodes
             addEnd(end);
-            newHop.buildConnection(end, generateLinkDelay(LINKDELAY_DISTRIBUTION));
+            newNetDev.buildConnection(end, generateLinkDelay(LINKDELAY_DISTRIBUTION));
             OUT_JSON_FILE.print("{");
             OUT_JSON_FILE.print("\"kind\":\"add-node\",");
             OUT_JSON_FILE.print("\"content\":{");
@@ -782,11 +782,11 @@ public class Main {
                 regionSizeList.remove(0);
                 if(!regionSizeList.isEmpty()){
                     regionID++;
-                    newHop = new DNHop(numNodes + regionID, regionID , HOPTABLE, regionSizeList.get(0));
-                    for (Hop hop : Simulator.getSimulatedHops()) {
-                        newHop.buildConnection(hop, generateLinkDelay(LINKDELAY_DISTRIBUTION));
+                    newNetDev = new DNNetDev(numNodes + regionID, regionID , HOPTABLE, regionSizeList.get(0));
+                    for (NetDev netDev : Simulator.getSimulatedHops()) {
+                        newNetDev.buildConnection(netDev, generateLinkDelay(LINKDELAY_DISTRIBUTION));
                     }
-                    addHop(newHop);
+                    addHop(newNetDev);
                 }
                 else {
                     System.out.println("NodeID:"+id+" RegionID:"+regionID+" RegionSize:"+getSimulatedHops().size()+" NodeNum:"+getSimulatedNodes().size());

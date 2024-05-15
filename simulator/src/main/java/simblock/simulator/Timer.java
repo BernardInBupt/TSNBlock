@@ -196,6 +196,7 @@ public class Timer {
   @SuppressWarnings("unused")
   public static void putTaskAbsoluteTime(Task task, long time) {
     ScheduledTask scheduledTask = new ScheduledTask(task, time);
+    System.out.println("PutTask:" + task + "\tscheduledTime:" + scheduledTask.scheduledTime);
     taskMap.put(task, scheduledTask);
     taskQueue.add(scheduledTask);
   }

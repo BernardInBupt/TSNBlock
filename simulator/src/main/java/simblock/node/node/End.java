@@ -16,11 +16,26 @@ import static simblock.simulator.Main.*;
 import static simblock.simulator.Timer.*;
 
 public abstract class End extends Node {
+
+
     /**
      * The current block.
      */
     protected Block block;
-
+    public Block getBlock() {
+        return block;
+    }
+    /**
+     * Adds a new block to the to chain. If node was minting that task instance is abandoned, and
+     * the new block arrival is handled.
+     *
+     * @param newBlock the new block
+     */
+    public void addToChain(Block newBlock) {
+        // TODO if accept block need chain relay
+        // Update the current block
+        this.block = newBlock;
+    }
     /**
      * received blocks known to node.
      * receivedBlock = orphans + OnChain
@@ -164,16 +179,6 @@ public abstract class End extends Node {
             }
         }
     }
-    /**
-     * Adds a new block to the to chain. If node was minting that task instance is abandoned, and
-     * the new block arrival is handled.
-     *
-     * @param newBlock the new block
-     */
-    public void addToChain(Block newBlock) {
-        // TODO if accept block need chain relay
-        // Update the current block
-        this.block = newBlock;
-    }
+
 
 }

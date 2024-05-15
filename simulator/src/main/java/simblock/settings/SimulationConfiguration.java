@@ -51,14 +51,13 @@ public class SimulationConfiguration {
      * The number of nodes participating in the blockchain network.
      */
     //TODO revert
-    public static final int NUM_OF_NODES = 100;//00;//600;//800;//6000;
+    public static final int NUM_OF_NODES = 30;//00;//600;//800;//6000;
     // public static final int NUM_OF_NODES = 600;//600;//800;//6000;
 
     /**
      * The block height when a simulation ends.
      */
     //TODO revert
-    //public static final int END_BLOCK_HEIGHT = 100;
     public static final int END_BLOCK_HEIGHT = 100;//00;
     //10k 10000
     /**
@@ -69,7 +68,7 @@ public class SimulationConfiguration {
     /**
      * The kind of routing table.
      */
-    public static final String HOPTABLE = "simblock.node.routing.DNHopCoreTable";
+    public static final String HOPTABLE = "simblock.node.routing.DNNetDevCoreTable";
 
     /**
      * The consensus algorithm to be used.

@@ -181,7 +181,7 @@ public abstract class AbstractRoutingTable {
     int size = Simulator.getSimulatedNodes().size();
     createRoutingTable(size);
     for(Node node : Simulator.getSimulatedNodes()) {
-      if(Objects.equals(node.identify(), "Hop")){
+      if(Objects.equals(node.identify(), "NetDev")){
         // System.out.println("Hop");
         for(Node neighbor : node.getNeighbors()) {
           distanceGraph[node.getNodeID()-1][neighbor.getNodeID()-1] = node.getRoutingTable().LinkDelayN2N.get(neighbor);

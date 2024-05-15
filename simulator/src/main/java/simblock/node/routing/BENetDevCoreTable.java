@@ -16,28 +16,29 @@
 
 package simblock.node.routing;
 
-import simblock.node.node.ElectEnd;
-import simblock.node.node.Hop;
-import simblock.node.node.Node;
+import simblock.node.node.End;
+import simblock.node.node.NetDev;
 
-import java.util.ArrayList;
-
-import static simblock.simulator.Simulator.getSimulatedEnds;
+import java.util.Set;
 
 /**
  * The implementation of the {@link AbstractRoutingTable} representing the Bitcoin core routing
  * table.
  */
 @SuppressWarnings("unused")
-public abstract class HopCoreTable extends AbstractRoutingTable {
+public class BENetDevCoreTable extends NetDevCoreTable {
 
   /**
    * Instantiates a new Bitcoin core table.
    *
    * @param selfNode the self node
    */
-  public HopCoreTable(Hop selfNode) {
+  public BENetDevCoreTable(NetDev selfNode) {
     super(selfNode);
   }
 
+  @Override
+  public Set<End> getPeers() {
+    return null;
+  }
 }

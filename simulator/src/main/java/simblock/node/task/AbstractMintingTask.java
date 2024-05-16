@@ -24,7 +24,7 @@ import static simblock.simulator.Main.BLOCK_TEXT_FILE;
 /**
  * The type Abstract minting task represents .
  */
-public abstract class AbstractMintingTask implements Task {
+public abstract class AbstractMintingTask extends Task {
   /**
    * The node to mint the block.
    */
@@ -46,6 +46,7 @@ public abstract class AbstractMintingTask implements Task {
    * @param duration the interval in milliseconds
    */
   public AbstractMintingTask(MiningEnd minter, long duration) {
+    super(minter);
     this.parent = minter.getBlock();
     this.minter = minter;
     this.duration = duration;

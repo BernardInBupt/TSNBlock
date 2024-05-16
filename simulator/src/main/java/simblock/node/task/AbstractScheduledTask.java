@@ -26,7 +26,7 @@ import static simblock.simulator.Network.getLatency;
 /**
  * The type Abstract message task.
  */
-public abstract class AbstractScheduledTask implements Task {
+public abstract class AbstractScheduledTask extends Task {
 
   /**
    * The sending entity.
@@ -44,6 +44,7 @@ public abstract class AbstractScheduledTask implements Task {
    * @param scheduledNode ; 被安排的节点
    */
   public AbstractScheduledTask(Node scheduledNode, Integer Duration, long scheduledTime) {
+    super(scheduledNode);
     this.scheduledNode = scheduledNode;
     this.scheduledDuration = Duration;
     this.scheduledTime = scheduledTime;
@@ -71,7 +72,7 @@ public abstract class AbstractScheduledTask implements Task {
    * Receive message at the <em>to</em> side.
    */
   public void run() {
-    this.scheduledNode.doSchedule(this);
+    this.selfNode.doSchedule(this);
   }
 
 }

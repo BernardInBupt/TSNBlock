@@ -16,9 +16,30 @@
 
 package simblock.node.task;
 
+import simblock.node.node.Node;
+
 /**
  * The interface Task. A task can be run and has its execution duration.
  */
-public interface Task extends Behavior {
+public abstract class Task implements Behavior {
+    /**
+     * The sending entity.
+     */
+    Node selfNode;// 多节点任务
 
+    protected Task(Node selfNode) {
+        this.selfNode = selfNode;
+    }
+    /**
+     * Gets the execution duration of the task in milliseconds of simulated time.
+     *
+     * @return the execution duration of the task
+     */
+    // TODO this is not an interval this is a duration
+    public abstract long getDuration();
+
+    /**
+     * Run the task.
+     */
+    public abstract void run();
 }

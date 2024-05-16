@@ -158,7 +158,7 @@ public class ElectEnd extends End {
             }
             else{
                 receiveBlock((Block)Vote.getBlock());
-                System.out.println("公式完成"+this.nodeID);
+                System.out.println("公识完成 节点"+this.nodeID);
             }
         }
     }
@@ -178,13 +178,13 @@ public class ElectEnd extends End {
                     // System.out.println("This.ID:"+this.nodeID+" dataBlock:"+dataBlock);
                     Map<Integer, Integer> tempPhase = new HashMap<>();
                     tempPhase.put(2,0);
-                    tempPhase.put(3,0);
+                    tempPhase.put(3,0);// TODO 第三阶段还未开始时如果收到第三阶段的票，该怎么办？
                     theVoteCount.put(dataBlock, tempPhase);
                     if (this.consensusAlgo.isReceivedBlockValid((Block) dataBlock, this.block)) {// 合法块
                         makeFastPath(((PBFTVoteBlockTask) message).getBlock(),2);
                     }else{// 应该没有合法块
                         theVoteCount.remove(dataBlock);
-                        System.out.println("出现非法块" + dataBlock);
+                        System.out.println("ERROR出现非法块" + dataBlock);
                     }
                     // 释放提前收到的投票
                     if(!theVoteBlockTasksWAITingPrimary.isEmpty()){
@@ -210,7 +210,8 @@ public class ElectEnd extends End {
                     }
                 }
             }else if(message instanceof PBFTVoteTxnTask){//TODO 交易接受过程
-
+                // PBFTVoteTxnTask.signNum ++;
+                // putTask(PBFTVoteTxnTask);
             }
         }
     }

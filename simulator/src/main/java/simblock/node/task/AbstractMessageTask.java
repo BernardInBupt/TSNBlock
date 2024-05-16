@@ -25,7 +25,7 @@ import simblock.node.node.Node;
 /**
  * The type Abstract message task.
  */
-public abstract class AbstractMessageTask implements Task {
+public abstract class AbstractMessageTask extends Task {
   /**
    * The sending entity.
    */
@@ -35,9 +35,16 @@ public abstract class AbstractMessageTask implements Task {
    */
   private final End to;
   /**
-   * 这条信息走道哪了
+   * 这条信息走到哪了
    */
-  private Node positionNode;
+  // private Node selfNode;
+  // /**
+  //  * bit 长度
+  //  */
+  // private final int length;
+  public int getLength(){
+    return 64;
+  }
 
   /**
    * Instantiates a new Abstract message task.
@@ -46,9 +53,9 @@ public abstract class AbstractMessageTask implements Task {
    * @param to   the receiving entity
    */
   public AbstractMessageTask(End from, End to) {
+    super(from);
     this.from = from;
     this.to = to;
-    this.positionNode = from;
   }
 
   /**
@@ -62,21 +69,21 @@ public abstract class AbstractMessageTask implements Task {
 
   /**
    * Get the message delay with regards to respective regions.
-   * @param Flow True表示会移动，Flase表示下一段耗时但是不移动
+   * @param Flow True表示下一段耗时会移动，Flase表示下一段耗时但是不移动
    * @return the message sending interval
    */
   public long experienceDuration(boolean Flow) {
     // long latency = getLatency(this.from.getRegionID(), this.to.getRegionID());
-    Node oldPosition = this.positionNode;
-    Node NextPosition = SIMULATED_NODES_MAP.get((next[positionNode.getNodeID() - 1][to.getNodeID() - 1])+1);
+    Node oldPosition = this.selfNode;
+    Node NextPosition = SIMULATED_NODES_MAP.get((next[selfNode.getNodeID() - 1][to.getNodeID() - 1])+1);
     // next存的是ID-1
     if(Flow){
       // 差别语句
-      this.positionNode = NextPosition;
+      this.selfNode = NextPosition;
       // 差别语句
       if(from.getNodeID()==2&&to.getNodeID()==1) {
-        System.out.println("oldPositionNode:" + oldPosition.getNodeID() + "positionNode:" + positionNode.getNodeID());
-        System.out.println("positionNode:" + positionNode.getNodeID() + "next ID:" + (next[oldPosition.getNodeID() - 1][to.getNodeID() - 1]+1));
+        System.out.println("oldPositionNode:" + oldPosition.getNodeID() + "selfNode:" + selfNode.getNodeID());
+        System.out.println("selfNode:" + selfNode.getNodeID() + "next ID:" + (next[oldPosition.getNodeID() - 1][to.getNodeID() - 1]+1));
       }
     }
     return getDistance(oldPosition, NextPosition);
@@ -105,13 +112,12 @@ public abstract class AbstractMessageTask implements Task {
    * Receive message at the <em>to</em> side.
    */
   public void run() {
-    if(positionNode == to){
+    if(selfNode == to){
       this.to.receiveMessage(this);
     }
     else{
       // 保护：中转必须是NetDev
-
-      this.positionNode.sendMessage(this);
+      this.selfNode.sendMessage(this);
     }
   }
 

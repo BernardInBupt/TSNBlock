@@ -20,6 +20,17 @@ package simblock.settings;
  * The type Simulation configuration allows for specific simulation instance configuration.
  */
 public class SimulationConfiguration {
+    public static final int TIMECONSTANT = 1000;// 1 means millisecond, 1000 means microsecond
+    public static final int MAKEVOTEPROCESSDURATION = 20;
+    public static final int NETDEVPROCESSDURATION = 10;
+    public final static int INF = 99999 * TIMECONSTANT;
+    /**
+     * The expected value of block generation interval. The difficulty of mining is automatically
+     * adjusted by this value and the sum of mining power. (unit: depend on TIMECONSTANT)
+     */
+    public static final long INTERVAL = 1000 * 60 * TIMECONSTANT;//1000*60;//1000*30*5;//1000*60*10;
+    public static final long  PBFTBLOCKINTERVAL = 1000 * TIMECONSTANT;
+
     /**
      * PRINTOUT       Maybe flow-block
      * PRINTADDBLOCK  add-block  node's add-block event.Not for Network
@@ -47,29 +58,11 @@ public class SimulationConfiguration {
 
 
 
-    /**
-     * The number of nodes participating in the blockchain network.
-     */
-    //TODO revert
-    public static final int NUM_OF_NODES = 30;//00;//600;//800;//6000;
-    // public static final int NUM_OF_NODES = 600;//600;//800;//6000;
 
-    /**
-     * The block height when a simulation ends.
-     */
-    //TODO revert
-    public static final int END_BLOCK_HEIGHT = 100;//00;
-    //10k 10000
     /**
      * The kind of routing table.
      */
     public static final String TABLE;
-
-    /**
-     * The kind of routing table.
-     */
-    public static final String HOPTABLE = "simblock.node.routing.DNNetDevCoreTable";
-
     /**
      * The consensus algorithm to be used.
      */
@@ -87,16 +80,31 @@ public class SimulationConfiguration {
         }
     }
     /**
+     * The kind of routing table.
+     */
+    public static final String HOPTABLE = "simblock.node.routing.DNNetDevCoreTable";
+    public static final int BANDWIDTH = 1000 * 1000000 / 8;//千兆带宽 最小帧长度64字节
+    public static final int INPUTPORTQUEUESIZE = 5;
+    /**
+     * The number of nodes participating in the blockchain network.
+     */
+    //TODO revert
+    public static final int NUM_OF_NODES = 30;//00;//600;//800;//6000;
+    // public static final int NUM_OF_NODES = 600;//600;//800;//6000;
+
+    /**
+     * The block height when a simulation ends.
+     */
+    //TODO revert
+    public static final int END_BLOCK_HEIGHT = 100;//00;
+    //10k 10000
+
+    /**
      * Block size. (unit: byte).
      */
     public static final long BLOCK_SIZE = 1048576;//535000;//6110;//8000;
     // 535000;//0.5MB  //10485760 10MB //1048576 1MB // 314573;//0.5MB
-    /**
-     * The expected value of block generation interval. The difficulty of mining is automatically
-     * adjusted by this value and the sum of mining power. (unit: millisecond)
-     */
-    public static final long INTERVAL = 1000 * 60;//1000*60;//1000*30*5;//1000*60*10;
-    public static final long  PBFTBLOCKINTERVAL = 1000 * 1;
+
 
 
     public static final String PROPAGATIONPROTOCAL = "Stream";
@@ -255,5 +263,4 @@ public class SimulationConfiguration {
             0.72f,0.73f,0.74f,0.75f,0.76f,0.77f,0.78f,0.79f,0.8f,0.81f,0.82f,0.83f,0.84f,0.85f,0.86f,
             0.87f,0.88f,0.89f,0.9f,0.91f,0.92f,0.93f,0.94f,0.95f,0.96f
     };
-    public static final Integer MAKEVOTEPROCESSDURATION = 2;
 }

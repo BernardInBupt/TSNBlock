@@ -34,12 +34,16 @@ public abstract class AbstractMessageTask extends Task {
    * The receiving entity.
    */
   private final End to;
+
+
+
   /**
    * 这条信息走到哪了
    */
-  // private Node selfNode;
+  // private Node selfNode; 在Task里
+
   // /**
-  //  * bit 长度
+  //  * byte 长度
   //  */
   // private final int length;
   public int getLength(){
@@ -76,6 +80,8 @@ public abstract class AbstractMessageTask extends Task {
     // long latency = getLatency(this.from.getRegionID(), this.to.getRegionID());
     Node oldPosition = this.selfNode;
     Node NextPosition = SIMULATED_NODES_MAP.get((next[selfNode.getNodeID() - 1][to.getNodeID() - 1])+1);
+    System.out.println("selfNode:" + selfNode.getNodeID() + "next ID:" + (next[oldPosition.getNodeID() - 1][to.getNodeID() - 1]+1));
+
     // next存的是ID-1
     if(Flow){
       // 差别语句

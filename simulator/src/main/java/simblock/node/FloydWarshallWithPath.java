@@ -3,9 +3,9 @@ package simblock.node;
 import java.io.PrintWriter;
 import java.util.Arrays;
 import java.util.Stack;
+import static simblock.settings.SimulationConfiguration.INF;
 
 public class FloydWarshallWithPath {
-    public final static int INF = 99999;
     static int[][] next;
 
     public static void floydWarshallWithPath(int[][] dist, int V, int[][] next, PrintWriter File) {

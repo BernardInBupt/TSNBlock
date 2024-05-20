@@ -23,9 +23,12 @@ import simblock.node.node.Node;
  */
 public abstract class Task implements Behavior {
     /**
-     * The sending entity.
+     * 执行任务的节点
      */
     Node selfNode;// 多节点任务
+    public Node getSelfNode() {
+        return selfNode;
+    }
 
     protected Task(Node selfNode) {
         this.selfNode = selfNode;

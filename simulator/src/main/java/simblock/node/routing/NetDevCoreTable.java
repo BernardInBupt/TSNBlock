@@ -17,6 +17,13 @@
 package simblock.node.routing;
 
 import simblock.node.node.NetDev;
+import simblock.node.node.Node;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Objects;
+
+import static simblock.settings.SimulationConfiguration.INPUTPORTQUEUESIZE;
 
 /**
  * The implementation of the {@link AbstractRoutingTable} representing the Bitcoin core routing
@@ -24,7 +31,25 @@ import simblock.node.node.NetDev;
  */
 @SuppressWarnings("unused")
 public abstract class NetDevCoreTable extends AbstractRoutingTable {
-
+  public Map<Integer, Integer> nodeMacPortMap = new HashMap<Integer, Integer>();// ID to Port
+  public void initNodeMacPortMap() {
+    int index = 1;
+    for(Node node:getNeighbors()){
+      if(Objects.equals(node.identify(), "End")){
+        if(index < INPUTPORTQUEUESIZE){
+          nodeMacPortMap.put(node.getNodeID(), index);
+          index ++;
+        }
+        else{
+          System.out.println("ERROR Out of INPUTPORTQUEUESIZE");
+        }
+      }else if(Objects.equals(node.identify(), "NetDev")){
+        nodeMacPortMap.put(node.getNodeID(), 0);
+      }else if(Objects.equals(node.identify(), "Node")){
+        System.out.println("ERROR:Node " + node.getNodeID() + " is a Node");
+      }
+    }
+  }
   /**
    * Instantiates a new Bitcoin core table.
    *

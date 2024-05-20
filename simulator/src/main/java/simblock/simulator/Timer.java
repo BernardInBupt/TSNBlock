@@ -135,7 +135,7 @@ public class Timer {
       // Get the next ScheduledTask
       ScheduledTask currentScheduledTask = taskQueue.poll();
       Task currentTask = currentScheduledTask.getTask();
-      currentTime = currentScheduledTask.getScheduledTime();
+      currentTime = currentScheduledTask.getScheduledTime();// 先走时间再执行任务
       // System.out.println("RunTask:" + currentScheduledTask + "\tscheduledTime:" + currentTime);
       // Remove the task from the mapping of all tasks
       taskMap.remove(currentTask, currentScheduledTask);
@@ -181,9 +181,9 @@ public class Timer {
     // System.out.println("PutTask:" + task + "\tscheduledTime:" + scheduledTask.scheduledTime);
     taskMap.put(task, scheduledTask);
     taskQueue.add(scheduledTask);
-//    for(ScheduledTask Task:taskQueue)
-//      System.out.println(Task.task + "\t" + Task.scheduledTime + "\t");
-//    System.out.println("QUEUE");
+   // for(ScheduledTask Task:taskQueue)
+   //   System.out.println(Task.task + "\t" + Task.scheduledTime + "\t");
+   // System.out.println("QUEUE");
 
   }
 

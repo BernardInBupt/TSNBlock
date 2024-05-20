@@ -750,22 +750,17 @@ public class Main {
         List<Integer> regionSizeList = makeRandomListFollowSizeDistribution(regionSizeDistribution, numNodes, true);
         //#随机连接
 
-        // Random distribution of node degrees
-        // double[] degreeDistribution = getLinkDelayDistribution();
-        // List<Integer> degreeList = makeRandomListFollowDistribution(degreeDistribution, true);
-
         int regionID = 1;
         NetDev newNetDev = new DNNetDev(numNodes + regionID, regionID , HOPTABLE, regionSizeList.get(0));
         addHop(newNetDev);
         for (int id = 1; id <= numNodes; id++) {
-            // Each node gets assigned a region, its degree, mining power, routing table and
-            // consensus algorithm
+            // Each node
             ElectEnd end = new ElectEnd(id, numNodes-1 , regionID, TABLE, ALGO);
             regionSizeList.set(0, regionSizeList.get(0)-1);
 
             // Add the node to the list of simulated nodes
             addEnd(end);
-            newNetDev.buildConnection(end, generateLinkDelay(LINKDELAY_DISTRIBUTION));
+            newNetDev.buildConnection(end, generateLinkDelay(LINKDELAY_DISTRIBUTION) * TIMECONSTANT);
             OUT_JSON_FILE.print("{");
             OUT_JSON_FILE.print("\"kind\":\"add-node\",");
             OUT_JSON_FILE.print("\"content\":{");
@@ -784,7 +779,7 @@ public class Main {
                     regionID++;
                     newNetDev = new DNNetDev(numNodes + regionID, regionID , HOPTABLE, regionSizeList.get(0));
                     for (NetDev netDev : Simulator.getSimulatedHops()) {
-                        newNetDev.buildConnection(netDev, generateLinkDelay(LINKDELAY_DISTRIBUTION));
+                        newNetDev.buildConnection(netDev, generateLinkDelay(LINKDELAY_DISTRIBUTION) * TIMECONSTANT);
                     }
                     addHop(newNetDev);
                 }

@@ -24,7 +24,7 @@ import simblock.simulator.Simulator;
 import simblock.node.FloydWarshallWithPath;
 
 
-import static simblock.node.FloydWarshallWithPath.INF;
+import static simblock.settings.SimulationConfiguration.INF;
 import static simblock.simulator.Main.OUT_JSON_FILE;
 import static simblock.simulator.Main.ROUTING_TEXT_FILE;
 import static simblock.simulator.Timer.getCurrentTime;
@@ -182,7 +182,7 @@ public abstract class AbstractRoutingTable {
     createRoutingTable(size);
     for(Node node : Simulator.getSimulatedNodes()) {
       if(Objects.equals(node.identify(), "NetDev")){
-        // System.out.println("Hop");
+        // System.out.println("NetDev");
         for(Node neighbor : node.getNeighbors()) {
           distanceGraph[node.getNodeID()-1][neighbor.getNodeID()-1] = node.getRoutingTable().LinkDelayN2N.get(neighbor);
         }

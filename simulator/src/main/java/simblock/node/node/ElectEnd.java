@@ -132,7 +132,7 @@ public class ElectEnd extends End {
                 for (Node electNode:getPeers()){
                     // 向其他节点发送Prepare
                     putTask(new PBFTVoteBlockTask(this, (ElectEnd) electNode, ((Block)dataBlock), makeVoteProcessDuration, 2));
-                    System.out.println("NodeFrom:"+this.nodeID+" NodeTo:"+electNode.getNodeID()+" Phase:"+phase+" Duration:"+getDistance(this,electNode));
+                    // System.out.println("NodeFrom:"+this.nodeID+" NodeTo:"+electNode.getNodeID()+" Phase:"+phase+" Duration:"+getDistance(this,electNode));
                 }
                 break;
             case 3:
@@ -140,7 +140,7 @@ public class ElectEnd extends End {
                 for (Node electNode:getPeers()){
                     // 向其他节点发送Prepare
                     putTask(new PBFTVoteBlockTask(this, (ElectEnd) electNode, ((Block)dataBlock), makeVoteProcessDuration, 3));
-                    System.out.println("NodeFrom:"+this.nodeID+" NodeTo:"+electNode.getNodeID()+" Phase:"+phase+" Duration:"+getDistance(this,electNode));
+                    // System.out.println("NodeFrom:"+this.nodeID+" NodeTo:"+electNode.getNodeID()+" Phase:"+phase+" Duration:"+getDistance(this,electNode));
                 }
                 break;
         }
@@ -152,11 +152,13 @@ public class ElectEnd extends End {
      */
     private void countTheVote(PBFTVoteTask Vote, Integer phase){
         theVoteCount.get(Vote.getBlock()).put(phase, theVoteCount.get(Vote.getBlock()).get(phase)+1);//记票加一
-        if(theVoteCount.get(Vote.getBlock()).get(phase)==20){//TODO 三阶段大于三分之二
-            if(phase!=3){
+        if(theVoteCount.get(Vote.getBlock()).get(phase)==((int)Math.ceil((NUM_OF_NODES/3.0)*2))){
+            if(nodeID == 1)
+                System.out.println("NodeID:"+nodeID+"phase:"+phase+"VoteCount:"+theVoteCount.get(Vote.getBlock()).get(phase));
+            if(phase!=3){//2
                 makeFastPath(Vote.getBlock(),phase+1);
             }
-            else{
+            else{//3
                 receiveBlock((Block)Vote.getBlock());
                 System.out.println("公识完成 节点"+this.nodeID);
             }

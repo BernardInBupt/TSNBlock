@@ -29,11 +29,11 @@ public abstract class AbstractMessageTask extends Task {
   /**
    * The sending entity.
    */
-  private final End from;
+  public final End from;
   /**
    * The receiving entity.
    */
-  private final End to;
+  public final End to;
 
 
 
@@ -80,13 +80,13 @@ public abstract class AbstractMessageTask extends Task {
     // long latency = getLatency(this.from.getRegionID(), this.to.getRegionID());
     Node oldPosition = this.selfNode;
     Node NextPosition = SIMULATED_NODES_MAP.get((next[selfNode.getNodeID() - 1][to.getNodeID() - 1])+1);
-    System.out.println("selfNode:" + selfNode.getNodeID() + "next ID:" + (next[oldPosition.getNodeID() - 1][to.getNodeID() - 1]+1));
+    // System.out.println("selfNode:" + selfNode.getNodeID() + "next ID:" + (next[oldPosition.getNodeID() - 1][to.getNodeID() - 1]+1));
 
     // next存的是ID-1
     if(Flow){
       // 差别语句
       this.selfNode = NextPosition;
-      // 差别语句
+
       if(from.getNodeID()==2&&to.getNodeID()==1) {
         System.out.println("oldPositionNode:" + oldPosition.getNodeID() + "selfNode:" + selfNode.getNodeID());
         System.out.println("selfNode:" + selfNode.getNodeID() + "next ID:" + (next[oldPosition.getNodeID() - 1][to.getNodeID() - 1]+1));
@@ -118,13 +118,16 @@ public abstract class AbstractMessageTask extends Task {
    * Receive message at the <em>to</em> side.
    */
   public void run() {
-    if(selfNode == to){
-      this.to.receiveMessage(this);
+    if(from.getNodeID()==2&&to.getNodeID()==1) {
+      System.out.println("selfNode:" + selfNode.getNodeID() + "next ID:" + (next[selfNode.getNodeID() - 1][to.getNodeID() - 1]+1));
     }
-    else{
-      // 保护：中转必须是NetDev
-      this.selfNode.sendMessage(this);
-    }
+    // if(selfNode == to){
+    SIMULATED_NODES_MAP.get((next[this.selfNode.getNodeID() - 1][this.to.getNodeID() - 1])+1).receiveMessage(this);
+    // }
+    // else{
+    //   // 保护：中转必须是NetDev
+    //   this.selfNode.sendMessage(this, 0);
+    // }
   }
 
 }

@@ -184,7 +184,19 @@ public class Timer {
    // for(ScheduledTask Task:taskQueue)
    //   System.out.println(Task.task + "\t" + Task.scheduledTime + "\t");
    // System.out.println("QUEUE");
+  }
 
+  /**
+   * Schedule task to be executed at the current time incremented by the task duration.
+   *
+   * @param task the task
+   * @param duration the duration
+   */
+  public static void putTask(Task task, int duration) {
+    ScheduledTask scheduledTask = new ScheduledTask(task, currentTime + task.getDuration() + duration);
+    // System.out.println("PutTask:" + task + "\tscheduledTime:" + scheduledTask.scheduledTime);
+    taskMap.put(task, scheduledTask);
+    taskQueue.add(scheduledTask);
   }
 
   /**

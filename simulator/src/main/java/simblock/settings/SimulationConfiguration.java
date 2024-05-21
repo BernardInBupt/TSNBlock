@@ -84,7 +84,8 @@ public class SimulationConfiguration {
      */
     public static final String HOPTABLE = "simblock.node.routing.DNNetDevCoreTable";
     public static final int BANDWIDTH = 1000 * 1000000 / 8;//千兆带宽 最小帧长度64字节
-    public static final int INPUTPORTQUEUESIZE = 5;
+    public static final int INPUTPORTQUEUESIZE = 8;// 参考H3C H3C IE4320-10S L2工业以太网交换机主机
+    public final int MTU = 1500 ;//1500字节 https://info.support.huawei.com/info-finder/encyclopedia/zh/MTU.html
     /**
      * The number of nodes participating in the blockchain network.
      */

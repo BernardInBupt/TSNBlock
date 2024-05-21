@@ -38,11 +38,12 @@ public abstract class NetDevCoreTable extends AbstractRoutingTable {
       if(Objects.equals(node.identify(), "End")){
         if(index < INPUTPORTQUEUESIZE){
           nodeMacPortMap.put(node.getNodeID(), index);
-          index ++;
         }
         else{
+          nodeMacPortMap.put(node.getNodeID(), 1+(index%(INPUTPORTQUEUESIZE-1)));
           System.out.println("ERROR Out of INPUTPORTQUEUESIZE");
         }
+        index ++;
       }else if(Objects.equals(node.identify(), "NetDev")){
         nodeMacPortMap.put(node.getNodeID(), 0);
       }else if(Objects.equals(node.identify(), "Node")){

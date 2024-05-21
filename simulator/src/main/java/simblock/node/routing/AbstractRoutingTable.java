@@ -186,6 +186,7 @@ public abstract class AbstractRoutingTable {
         for(Node neighbor : node.getNeighbors()) {
           distanceGraph[node.getNodeID()-1][neighbor.getNodeID()-1] = node.getRoutingTable().LinkDelayN2N.get(neighbor);
         }
+        ((NetDevCoreTable)node.getRoutingTable()).initNodeMacPortMap();
       }
       else if(Objects.equals(node.identify(), "End")){
         // System.out.println("End");

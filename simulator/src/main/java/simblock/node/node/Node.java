@@ -171,9 +171,8 @@ public abstract class Node {
     }
 
 
-    public void sendMessage(AbstractMessageTask message) {
-        putTask(message);
-        message.experienceDuration(true);
+    public void sendMessage(AbstractMessageTask message, int duration) {
+        putTask(message, (int) (message.experienceDuration(true) + duration));
     }
 }
 

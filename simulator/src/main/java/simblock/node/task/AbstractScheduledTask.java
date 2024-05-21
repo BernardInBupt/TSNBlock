@@ -16,12 +16,7 @@
 
 package simblock.node.task;
 
-import simblock.node.node.End;
 import simblock.node.node.Node;
-
-import java.time.Duration;
-
-import static simblock.simulator.Network.getLatency;
 
 /**
  * The type Abstract message task.
@@ -35,7 +30,7 @@ public abstract class AbstractScheduledTask extends Task {
   /**
    * The sending entity.
    */
-  public final Integer scheduledDuration;
+  public final Integer Duration;
   public final long scheduledTime;
 
   /**
@@ -46,7 +41,7 @@ public abstract class AbstractScheduledTask extends Task {
   public AbstractScheduledTask(Node scheduledNode, Integer Duration, long scheduledTime) {
     super(scheduledNode);
     this.scheduledNode = scheduledNode;
-    this.scheduledDuration = Duration;
+    this.Duration = Duration;
     this.scheduledTime = scheduledTime;
   }
 
@@ -65,7 +60,7 @@ public abstract class AbstractScheduledTask extends Task {
    * @return the message sending interval
    */
   public long getDuration() {
-    return this.scheduledDuration;
+    return this.Duration;
   }
 
   /**

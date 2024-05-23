@@ -21,6 +21,8 @@ import java.util.Map;
 import java.util.PriorityQueue;
 
 import simblock.node.node.Node;
+import simblock.node.task.LeaderRaisePBFTProposalTask;
+import simblock.node.task.ScheduledNetDevdeOutputQueueTask;
 import simblock.node.task.Task;
 
 
@@ -136,7 +138,7 @@ public class Timer {
       ScheduledTask currentScheduledTask = taskQueue.poll();
       Task currentTask = currentScheduledTask.getTask();
       currentTime = currentScheduledTask.getScheduledTime();// 先走时间再执行任务
-      // System.out.println("RunTask:" + currentScheduledTask + "\tscheduledTime:" + currentTime);
+      // System.out.println("RunTask:" + currentTask + "\tscheduledTime:" + currentTime);
       // Remove the task from the mapping of all tasks
       taskMap.remove(currentTask, currentScheduledTask);
       // Execute
@@ -175,28 +177,13 @@ public class Timer {
    * Schedule task to be executed at the current time incremented by the task duration.
    *
    * @param task the task
-   */
-  public static void putTask(Task task) {
-    ScheduledTask scheduledTask = new ScheduledTask(task, currentTime + task.getDuration());
-    // System.out.println("PutTask:" + task + "\tscheduledTime:" + scheduledTask.scheduledTime);
-    taskMap.put(task, scheduledTask);
-    taskQueue.add(scheduledTask);
-   // for(ScheduledTask Task:taskQueue)
-   //   System.out.println(Task.task + "\t" + Task.scheduledTime + "\t");
-   // System.out.println("QUEUE");
-  }
-
-  /**
-   * Schedule task to be executed at the current time incremented by the task duration.
-   *
-   * @param task the task
    * @param duration the duration
    */
   public static void putTask(Task task, int duration) {
-    ScheduledTask scheduledTask = new ScheduledTask(task, currentTime + task.getDuration() + duration);
-    // System.out.println("PutTask:" + task + "\tscheduledTime:" + scheduledTask.scheduledTime);
-    taskMap.put(task, scheduledTask);
-    taskQueue.add(scheduledTask);
+    putTaskAbsoluteTime(task, currentTime + task.getDuration() + duration);
+  }
+  public static void putTask(Task task) {
+    putTaskAbsoluteTime(task, currentTime + task.getDuration());
   }
 
   /**
@@ -208,7 +195,10 @@ public class Timer {
   @SuppressWarnings("unused")
   public static void putTaskAbsoluteTime(Task task, long time) {
     ScheduledTask scheduledTask = new ScheduledTask(task, time);
-    System.out.println("PutTask:" + task + "\tscheduledTime:" + scheduledTask.scheduledTime);
+    // System.out.println("PutTask:" + task + "\tscheduledTime:" + scheduledTask.scheduledTime);
+    if(task instanceof LeaderRaisePBFTProposalTask) {
+      System.out.println("PutTask:" + task + "\tscheduledTime:" + scheduledTask.scheduledTime);
+    }
     taskMap.put(task, scheduledTask);
     taskQueue.add(scheduledTask);
   }

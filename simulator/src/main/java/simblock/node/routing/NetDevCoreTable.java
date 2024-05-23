@@ -23,7 +23,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 
-import static simblock.settings.SimulationConfiguration.INPUTPORTQUEUESIZE;
+import static simblock.settings.SimulationConfiguration.PORTQUEUESIZE;
 
 /**
  * The implementation of the {@link AbstractRoutingTable} representing the Bitcoin core routing
@@ -36,11 +36,11 @@ public abstract class NetDevCoreTable extends AbstractRoutingTable {
     int index = 1;
     for(Node node:getNeighbors()){
       if(Objects.equals(node.identify(), "End")){
-        if(index < INPUTPORTQUEUESIZE){
+        if(index < PORTQUEUESIZE){
           nodeMacPortMap.put(node.getNodeID(), index);
         }
         else{
-          nodeMacPortMap.put(node.getNodeID(), 1+(index%(INPUTPORTQUEUESIZE-1)));
+          nodeMacPortMap.put(node.getNodeID(), 1+(index%(PORTQUEUESIZE -1)));
           System.out.println("ERROR Out of INPUTPORTQUEUESIZE");
         }
         index ++;

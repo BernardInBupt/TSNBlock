@@ -21,14 +21,14 @@ import simblock.node.node.Node;
 /**
  * The type Abstract message task.
  */
-public class ScheduledNetDevEnqueueTask extends AbstractScheduledTask {
+public class ScheduledNetDevdeOutputQueueTask extends AbstractScheduledTask {
   public final AbstractMessageTask messageTask;
   /**
    * Instantiates a new Abstract message task.
    *
    * @param scheduledNode ; 被安排的节点
    */
-  public ScheduledNetDevEnqueueTask(Node scheduledNode, Integer Duration, long scheduledTime, AbstractMessageTask messageTask) {
+  public ScheduledNetDevdeOutputQueueTask(Node scheduledNode, Integer Duration, long scheduledTime, AbstractMessageTask messageTask) {
     super(scheduledNode, Duration, scheduledTime);
     this.messageTask = messageTask;
   }

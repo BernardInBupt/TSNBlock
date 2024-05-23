@@ -40,6 +40,7 @@ import java.net.URISyntaxException;
 import java.util.*;
 
 import static simblock.node.routing.AbstractRoutingTable.initRoutingTable;
+import static simblock.settings.NetworkConfiguration.DELAYCOEFFICIENT;
 import static simblock.settings.NetworkConfiguration.LINKDELAY_DISTRIBUTION;
 import static simblock.settings.SimulationConfiguration.*;
 import static simblock.settings.BlockConfiguration.genesisSizeConf;
@@ -779,7 +780,7 @@ public class Main {
                     regionID++;
                     newNetDev = new DNNetDev(numNodes + regionID, regionID , HOPTABLE, regionSizeList.get(0));
                     for (NetDev netDev : Simulator.getSimulatedHops()) {
-                        newNetDev.buildConnection(netDev, generateLinkDelay(LINKDELAY_DISTRIBUTION) * TIMECONSTANT);
+                        newNetDev.buildConnection(netDev, (int) (generateLinkDelay(LINKDELAY_DISTRIBUTION) * TIMECONSTANT * DELAYCOEFFICIENT));
                     }
                     addHop(newNetDev);
                 }

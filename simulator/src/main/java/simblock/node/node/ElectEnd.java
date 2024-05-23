@@ -160,7 +160,7 @@ public class ElectEnd extends End {
             }
             else{//3
                 receiveBlock((Block)Vote.getBlock());
-                System.out.println("公识完成 节点"+this.nodeID);
+                System.out.println("共识完成 节点"+this.nodeID+"完成时间："+getCurrentTime());
             }
         }
     }

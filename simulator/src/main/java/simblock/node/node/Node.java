@@ -136,6 +136,9 @@ public abstract class Node {
      */
     @SuppressWarnings("UnusedReturnValue")
     public void buildConnection(Node node, int delay) {
+        if(delay > 100000) {
+            delay = 100000;
+        }
         this.routingTable.addNeighbor(node);
         node.routingTable.addNeighbor(this);
         this.setLinkDelay(node, delay);

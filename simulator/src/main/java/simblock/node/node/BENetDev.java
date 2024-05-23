@@ -1,7 +1,6 @@
 package simblock.node.node;
 
 import simblock.node.routing.NetDevCoreTable;
-import simblock.node.structure.PBFTBlock;
 import simblock.node.task.*;
 
 import java.util.LinkedList;
@@ -13,32 +12,45 @@ import static simblock.simulator.Timer.getCurrentTime;
 import static simblock.simulator.Timer.putTask;
 
 public class BENetDev extends NetDev {
-    private final int BandWidth = BANDWIDTH;
+    final int BandWidth = BANDWIDTH;
     private boolean processStatus = false;
     public void setProcessStatus(boolean processStatus) {
         this.processStatus = processStatus;
     }
-    // private final Queue<AbstractMessageTask> [] IntputPortQueue = new LinkedList[]{new LinkedList<AbstractMessageTask>()};
-    // private final Queue<AbstractMessageTask> [] OutputPortQueue = new LinkedList[]{new LinkedList<AbstractMessageTask>()};
-    // private final LinkedList OUTPUTPORTQUEUE = new LinkedList();
-    private int inputPortSelIndex = 0;//轮询指针
+
+    protected int inputPortSelIndex = 0;//轮询指针
     public void setInputPortSelIndex() {
-        if(inputPortSelIndex < INPUTPORTQUEUESIZE-1){
+        if(inputPortSelIndex < PORTQUEUESIZE -1){
             inputPortSelIndex ++;
         }
         else{
             inputPortSelIndex = 0;
         }
     }
-    private final Queue<AbstractMessageTask>[] inputPortQueue;
+    protected int outputPortSelIndex = 0;//轮询指针
+    public void setOutputPortSelIndex() {
+        if(outputPortSelIndex < PORTQUEUESIZE -1){
+            outputPortSelIndex ++;
+        }
+        else{
+            outputPortSelIndex = 0;
+        }
+    }
+    protected final Queue<AbstractMessageTask>[] inputPortQueue;
+    protected final Queue<AbstractMessageTask>[] outputPortQueue;
     public BENetDev(int nodeID, int regionID, String routingTableName, int numConnection) {
         super(nodeID, regionID, routingTableName, numConnection);
 
-        Queue<AbstractMessageTask>[] tempQueue = (Queue<AbstractMessageTask>[]) new LinkedList<?>[INPUTPORTQUEUESIZE];
-        for (int i = 0; i < INPUTPORTQUEUESIZE; i++) {
-            tempQueue[i] = new LinkedList<AbstractMessageTask>();
+        Queue<AbstractMessageTask>[] tempInputPortQueue = (Queue<AbstractMessageTask>[]) new LinkedList<?>[PORTQUEUESIZE];
+        for (int i = 0; i < PORTQUEUESIZE; i++) {
+            tempInputPortQueue[i] = new LinkedList<AbstractMessageTask>();
         }
-        inputPortQueue = tempQueue;
+        inputPortQueue = tempInputPortQueue;
+        Queue<AbstractMessageTask>[] tempOutputPortQueue = (Queue<AbstractMessageTask>[]) new LinkedList<?>[PORTQUEUESIZE];
+        for (int i = 0; i < PORTQUEUESIZE; i++) {
+            tempOutputPortQueue[i] = new LinkedList<AbstractMessageTask>();
+        }
+        outputPortQueue = tempOutputPortQueue;
     }
     /**
      * 接收的时间
@@ -51,27 +63,54 @@ public class BENetDev extends NetDev {
         // 1接收延迟
         int length = message.getLength();
         int ReceptionDelay = (int) Math.round((double) length / BandWidth);// 不存在撞车collision
-        putTask(new ScheduledNetDevEnqueueTask(this, ReceptionDelay, getCurrentTime()+ReceptionDelay, message), ReceptionDelay);
+        putTask(new ScheduledNetDevenInputQueueTask(this, ReceptionDelay, getCurrentTime()+ReceptionDelay, message), ReceptionDelay);
 
+    }
+    public void doScheduledNetDevenInputQueueTask(AbstractScheduledTask task){
+        AbstractMessageTask message = ((ScheduledNetDevenInputQueueTask) task).messageTask;
+        if(message.from.getNodeID()==2&&message.to.getNodeID()==1) {
+            System.out.println("selfNode:" + message.getSelfNode().getNodeID() + "next ID:" + (next[message.getSelfNode().getNodeID() - 1][message.to.getNodeID() - 1]+1));
+        }
+        enInputQueueMessage(((ScheduledNetDevenInputQueueTask) task).messageTask);
     }
     /**
      * 排队时间
      *
      * @param message the message
      */
-    public void scheduledMessage(AbstractMessageTask message) {
+    public void enInputQueueMessage(AbstractMessageTask message) {
         // 输入队列延迟
         // Process
         // System.out.println("Map:" + ((NetDevCoreTable)this.routingTable).nodeMacPortMap.toString());
         // System.out.println("NodeID:" + message.getSelfNode().getNodeID());
         if(processStatus==false && inputPortQueue[((NetDevCoreTable)this.routingTable).nodeMacPortMap.get(message.getSelfNode().getNodeID())].isEmpty()){
             setProcessStatus(true);
-            processMessage(message);
+            AbstractMessageTask scheduleMessage = scheduleMessage(message);
+            processMessage(scheduleMessage);
         }
         // Queue
         else{
             inputPortQueue[((NetDevCoreTable)this.routingTable).nodeMacPortMap.get(message.getSelfNode().getNodeID())].add(message);
         }
+    }
+
+    /**
+     * 调度抢占 Preempting
+     *
+     * @param message the message
+     */
+    public AbstractMessageTask scheduleMessage(AbstractMessageTask message) {
+        AbstractMessageTask scheduleMessage = message;
+        int index;
+        for (index = 0; index < PORTQUEUESIZE; index++) {
+            if(!inputPortQueue[inputPortSelIndex].isEmpty()){
+                scheduleMessage = inputPortQueue[inputPortSelIndex].remove();// 队列为空会异常
+                // System.out.println("inputPortQueue:" + inputPortQueue[inputPortSelIndex].toString());
+                break;
+            }
+            setInputPortSelIndex();
+        }
+        return scheduleMessage;
     }
 
     /**
@@ -82,7 +121,34 @@ public class BENetDev extends NetDev {
     public void processMessage(AbstractMessageTask message) {
         putTask(new ScheduledNetDevProcessTask(this, NETDEVPROCESSDURATION, getCurrentTime()+NETDEVPROCESSDURATION, message));
     }
-
+    public void doScheduledNetDevProcessTask(AbstractScheduledTask task){
+        enOutputQueueMessage(((ScheduledNetDevProcessTask) task).messageTask);
+        AbstractMessageTask scheduleMessage = scheduleMessage(null);
+        if(scheduleMessage==null){
+            setProcessStatus(false);
+        }
+        else{
+            processMessage(scheduleMessage);
+        }
+    }
+    /**
+     * 排队时间
+     *
+     * @param message the message
+     */
+    public void enOutputQueueMessage(AbstractMessageTask message) {
+        // 进入输出队列
+        putTask(new ScheduledNetDevdeOutputQueueTask(this, 0, getCurrentTime(), message));
+    }
+    public void doScheduledNetDevdeOutputQueueTask(AbstractScheduledTask task){
+        AbstractMessageTask message = ((ScheduledNetDevdeOutputQueueTask) task).messageTask;
+        if(message.from.getNodeID()==2&&message.to.getNodeID()==1) {
+            System.out.println("selfNode:" + message.getSelfNode().getNodeID() + "next ID:" + (next[message.getSelfNode().getNodeID() - 1][message.to.getNodeID() - 1]+1));
+        }
+        int length = message.getLength();
+        int ReceptionDelay = (int) Math.round((double) length / BandWidth);
+        super.sendMessage(message, ReceptionDelay);
+    }
 
     /**
      * Do Schedule.
@@ -90,41 +156,45 @@ public class BENetDev extends NetDev {
      * @param task the message
      */
     public void doSchedule(AbstractScheduledTask task) {
-
-
-        if(task instanceof ScheduledNetDevEnqueueTask){
-            AbstractMessageTask message = ((ScheduledNetDevEnqueueTask) task).messageTask;
-            if(message.from.getNodeID()==2&&message.to.getNodeID()==1) {
-                System.out.println("selfNode:" + message.getSelfNode().getNodeID() + "next ID:" + (next[message.getSelfNode().getNodeID() - 1][message.to.getNodeID() - 1]+1));
-            }
-            scheduledMessage(((ScheduledNetDevEnqueueTask) task).messageTask);
+        // 输入队列入队
+        if(task instanceof ScheduledNetDevenInputQueueTask){
+            doScheduledNetDevenInputQueueTask(task);
+            // AbstractMessageTask message = ((ScheduledNetDevenInputQueueTask) task).messageTask;
+            // if(message.from.getNodeID()==2&&message.to.getNodeID()==1) {
+            //     System.out.println("selfNode:" + message.getSelfNode().getNodeID() + "next ID:" + (next[message.getSelfNode().getNodeID() - 1][message.to.getNodeID() - 1]+1));
+            // }
+            // enInputQueueMessage(((ScheduledNetDevenInputQueueTask) task).messageTask);
             return;
         }
 
+        // 输入队列出队，输出队列入队。之间隔着处理时延
         if(task instanceof ScheduledNetDevProcessTask){
-            AbstractMessageTask message = ((ScheduledNetDevProcessTask) task).messageTask;
-            if(message.from.getNodeID()==2&&message.to.getNodeID()==1) {
-                System.out.println("selfNode:" + message.getSelfNode().getNodeID() + "next ID:" + (next[message.getSelfNode().getNodeID() - 1][message.to.getNodeID() - 1]+1));
-            }
-            int length = ((ScheduledNetDevProcessTask) task).messageTask.getLength();
-            int ReceptionDelay = (int) Math.round((double) length / BandWidth);
-            // 没有输出排队
-            super.sendMessage(((ScheduledNetDevProcessTask) task).messageTask, ReceptionDelay);
-            int index = 0;
-            for (index = 0; index < INPUTPORTQUEUESIZE; index++) {
-                if(!inputPortQueue[inputPortSelIndex].isEmpty()){
-                    processMessage(inputPortQueue[inputPortSelIndex].remove());// 队列为空会异常
-                    break;
-                }
-                setInputPortSelIndex();
-            }
-            if(index == INPUTPORTQUEUESIZE){
-                setProcessStatus(false);
-            }
+            doScheduledNetDevProcessTask(task);
+            // enOutputQueueMessage(((ScheduledNetDevProcessTask) task).messageTask);
+            // AbstractMessageTask scheduleMessage = scheduleMessage(null);
+            // if(scheduleMessage==null){
+            //     setProcessStatus(false);
+            // }
+            // else{
+            //     processMessage(scheduleMessage);
+            // }
             return;
         }
 
+        // 输出队列出队
+        if(task instanceof ScheduledNetDevdeOutputQueueTask){
+            doScheduledNetDevdeOutputQueueTask(task);
+            // AbstractMessageTask message = ((ScheduledNetDevdeOutputQueueTask) task).messageTask;
+            // if(message.from.getNodeID()==2&&message.to.getNodeID()==1) {
+            //     System.out.println("selfNode:" + message.getSelfNode().getNodeID() + "next ID:" + (next[message.getSelfNode().getNodeID() - 1][message.to.getNodeID() - 1]+1));
+            // }
+            // int length = message.getLength();
+            // int ReceptionDelay = (int) Math.round((double) length / BandWidth);
+            // super.sendMessage(message, ReceptionDelay);
+            return;
+        }
     }
+
 }
 
 

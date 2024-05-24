@@ -138,7 +138,7 @@ public class Timer {
       ScheduledTask currentScheduledTask = taskQueue.poll();
       Task currentTask = currentScheduledTask.getTask();
       currentTime = currentScheduledTask.getScheduledTime();// 先走时间再执行任务
-      // System.out.println("RunTask:" + currentTask + "\tscheduledTime:" + currentTime);
+      System.out.println("RunTask:" + currentTask + "\tscheduledTime:" + currentTime);
       // Remove the task from the mapping of all tasks
       taskMap.remove(currentTask, currentScheduledTask);
       // Execute
@@ -179,7 +179,7 @@ public class Timer {
    * @param task the task
    * @param duration the duration
    */
-  public static void putTask(Task task, long duration) {
+  public static void putTask(Task task, long duration) {// TODO 可以改成int，如果內存不够时
     putTaskAbsoluteTime(task, currentTime + task.getDuration() + duration);
   }
   public static void putTask(Task task) {
@@ -195,7 +195,7 @@ public class Timer {
   @SuppressWarnings("unused")
   public static void putTaskAbsoluteTime(Task task, long time) {
     ScheduledTask scheduledTask = new ScheduledTask(task, time);
-    // System.out.println("PutTask:" + task + "\tscheduledTime:" + scheduledTask.scheduledTime);
+    System.out.println("PutTask:" + task + "\tscheduledTime:" + scheduledTask.scheduledTime);
     if(task instanceof LeaderRaisePBFTProposalTask) {
       System.out.println("PutTask:" + task + "\tscheduledTime:" + scheduledTask.scheduledTime);
     }

@@ -25,7 +25,8 @@ public class SimulationConfiguration {
     public static final int NETDEVPROCESSDURATION = 10;
     public static final int INF = 99999 * TIMECONSTANT;
     public static final int CYCLE = 10 * TIMECONSTANT;
-    public static final int RTT = CYCLE * 2;// 拥塞重传时间
+    public static final int RTT = 20 * TIMECONSTANT;// 拥塞重传时间
+    // public static final int RTT = CYCLE * 2;// 拥塞重传时间
 
     /**
      * The expected value of block generation interval. The difficulty of mining is automatically
@@ -85,10 +86,21 @@ public class SimulationConfiguration {
     /**
      * The kind of routing table.
      */
-    public static final String HOPTABLE = "simblock.node.routing.DNNetDevCoreTable";// BENetDevCoreTable
+    // public static final String HOPTABLE;//为什么TABLE变量可以这么使用？
+    public static String HOPTABLE;// 千万别二次修改
+    public static final String HOP = "simblock.node.node.DNNetDev";// DNNetDev
+    static {
+        if(HOP.equals("simblock.node.node.BENetDev")) {
+            HOPTABLE = "simblock.node.routing.BENetDevCoreTable";
+        }
+        else if (HOP.equals("simblock.node.node.DNNetDev")){
+            HOPTABLE = "simblock.node.routing.DNNetDevCoreTable";
+        }
+    }
     public static final int BANDWIDTH = 1000 * 1000000 / 8;//千兆带宽 最小帧长度64字节
     public static final int PORTQUEUESIZE = 8;// 参考H3C H3C IE4320-10S L2工业以太网交换机主机
     public static final int PORTQUEUELENGTHLIMIT = 20;// 没有参考
+    public static final boolean ENABLE_OUTPUTPORT_CONGESTION = false;
     public final int MTU = 1500 ;//1500字节 https://info.support.huawei.com/info-finder/encyclopedia/zh/MTU.html
     /**
      * The number of nodes participating in the blockchain network.

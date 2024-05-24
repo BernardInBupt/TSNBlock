@@ -62,7 +62,7 @@ public class BENetDev extends NetDev {
         // int SliceNum = (int)Math.ceil((double) length / MTU);
         // 1接收延迟
         int length = message.getLength();
-        int ReceptionDelay = (int) Math.round((double) length / BandWidth);// 不存在撞车collision
+        int ReceptionDelay = (int) Math.round((double) length / BandWidth * TIMECONSTANT + 1);// 不存在撞车collision
         putTask(new ScheduledNetDevenInputQueueTask(this, ReceptionDelay, getCurrentTime()+ReceptionDelay, message), ReceptionDelay);
 
     }
@@ -93,7 +93,7 @@ public class BENetDev extends NetDev {
         else{
             //congestion
             if(inputPortQueue[QueueIndex].size() > PORTQUEUELENGTHLIMIT){
-                System.out.println("CONGESTION inputPortQueue:" );//+ inputPortQueue[QueueIndex].toString()
+                // System.out.println("WARNING CONGESTION inputPortQueue:"+ inputPortQueue[QueueIndex].size());
                 putTask(message, (RTT - getCurrentTime() + message.StartTime));
                 message.StartTime = message.StartTime + RTT;
             }
@@ -147,6 +147,9 @@ public class BENetDev extends NetDev {
      */
     public void enOutputQueueMessage(AbstractMessageTask message) {
         // 进入输出队列
+        // ***<没有排队过程>
+        // ***因为处理时间大于最大传输时间，所以每次进入输出队列的包必然直接进入输出接口不需要排队。
+        // 离开输出队列
         putTask(new ScheduledNetDevdeOutputQueueTask(this, 0, getCurrentTime(), message));
     }
     public void doScheduledNetDevdeOutputQueueTask(AbstractScheduledTask task){
@@ -155,7 +158,7 @@ public class BENetDev extends NetDev {
             System.out.println("selfNode:" + message.getSelfNode().getNodeID() + "next ID:" + (next[message.getSelfNode().getNodeID() - 1][message.to.getNodeID() - 1]+1));
         }
         int length = message.getLength();
-        int ReceptionDelay = (int) Math.round((double) length / BandWidth);
+        int ReceptionDelay = (int) Math.round((double) length / BandWidth * TIMECONSTANT + 1);
         super.sendMessage(message, ReceptionDelay);
     }
 
@@ -198,7 +201,7 @@ public class BENetDev extends NetDev {
             //     System.out.println("selfNode:" + message.getSelfNode().getNodeID() + "next ID:" + (next[message.getSelfNode().getNodeID() - 1][message.to.getNodeID() - 1]+1));
             // }
             // int length = message.getLength();
-            // int ReceptionDelay = (int) Math.round((double) length / BandWidth);
+            // int ReceptionDelay = (int) Math.round((double) length / BandWidth * TIMECONSTANT);
             // super.sendMessage(message, ReceptionDelay);
             return;
         }

@@ -28,7 +28,9 @@ package simblock.simulator;
 //import net.sf.json.JSONObject;
 //import org.json.JSONObject;
 
+import simblock.node.consensus.AbstractConsensusAlgo;
 import simblock.node.node.*;
+import simblock.node.routing.AbstractRoutingTable;
 import simblock.node.structure.Block;
 import simblock.node.structure.PoW_GHOSTBlock;
 import simblock.node.task.AbstractMintingTask;
@@ -243,10 +245,20 @@ public class Main {
             //-       PBFT统计值        汇总       -//
             //************************************//
             else{
-                for (Map.Entry<Block, Set<ElectEnd>> entry : NodeConsensus.entrySet()) {
-                    System.out.println("Block: " + entry.getKey() + "\t, Consensus Node Num: " + entry.getValue().size());
+                try {
+                    PrintWriter CONSENSUS_TEXT_FILE = new PrintWriter(
+                            new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./Consensus%d.json",SimulationEpoch))))));
+                    for (Map.Entry<Block, Map<ElectEnd, Long>> BlockEntry : NodeConsensus.entrySet()) {
+                        for (Map.Entry<ElectEnd, Long> NodeEntry : BlockEntry.getValue().entrySet()) {
+                            // System.out.println("Block: " + BlockEntry.getKey() + "\t, Consensus Node Num: " + BlockEntry.getValue().size());
+                            CONSENSUS_TEXT_FILE.println("Consensus Time: " + NodeEntry.getValue()%PBFTBLOCKINTERVAL );
+                        }
+                    }
+                    CONSENSUS_TEXT_FILE.close();
+                }catch (IOException e) {
+                    e.printStackTrace();
                 }
-                // System.out.println(NodeConsensus.toString());
+
             }
             resetTask();
             clearNode();//For multiEpoch
@@ -272,13 +284,13 @@ public class Main {
         int RealZhaoAnRealNum = -1;
         int AllOrphanCount = -1;
 
-        Block selBlock = ((MiningEnd) Simulator.getSimulatedEnds().get(0)).getBlock();
+        Block selBlock = ((MiningEnd) getSimulatedEnds().get(0)).getBlock();
         OnChainBlock.add(selBlock);
 
         // 非GHOST没有叔叔
         if(!GHOST_USE_MODE){
 
-            for (End miningEnd : Simulator.getSimulatedEnds()) {
+            for (End miningEnd : getSimulatedEnds()) {
                 orphans.addAll(((MiningEnd)miningEnd).getOrphans());
             }
             totalOrphansSize = orphans.size();// 总孤块
@@ -291,7 +303,7 @@ public class Main {
         }
         // GHOST统计叔叔
         else{
-            for (End miningEnd : Simulator.getSimulatedEnds()) {
+            for (End miningEnd : getSimulatedEnds()) {
                 orphans.addAll(((MiningEnd)miningEnd).getOrphans());
                 // TODO Collections.fill();addAll(node.getUncleCandidate().toArray());
                 PriorityQueue<Block> UncleCandidate = ((MiningEnd)miningEnd).getUncleCandidate();
@@ -368,9 +380,9 @@ public class Main {
         }
 
 
-        averageOrphansSize = (float)totalOrphansSize / Simulator.getSimulatedEnds().size();
+        averageOrphansSize = (float)totalOrphansSize / getSimulatedEnds().size();
 
-        for (End miningEnd : Simulator.getSimulatedEnds()) {
+        for (End miningEnd : getSimulatedEnds()) {
             orphans.addAll(((MiningEnd)miningEnd).getOrphans());
         }
 
@@ -399,7 +411,7 @@ public class Main {
                 e.printStackTrace();
             }
         }
-        for (End miningEnd : Simulator.getSimulatedEnds()) {//node
+        for (End miningEnd : getSimulatedEnds()) {//node
             if(((MiningEnd)miningEnd).getBlock().getHeight()<(END_BLOCK_HEIGHT-1))
                 System.out.println("\"getHeight\":" + ((MiningEnd)miningEnd).getBlock().getHeight());
 
@@ -519,9 +531,9 @@ public class Main {
 
     public static void PropagationMain() {
             switch (ALGO){
-                case "simblock.node.consensus.ProofOfWork":((MiningEnd) Simulator.getSimulatedEnds().get(0)).genesisBlock();break;
-                case "simblock.node.consensus.ProofOfWorkEth":((MiningEnd) Simulator.getSimulatedEnds().get(0)).genesisBlock();break;
-                case "simblock.node.consensus.PBFT":((ElectEnd) Simulator.getSimulatedEnds().get(0)).genesisBlock();break;
+                case "simblock.node.consensus.ProofOfWork":((MiningEnd) getSimulatedEnds().get(0)).genesisBlock();break;
+                case "simblock.node.consensus.ProofOfWorkEth":((MiningEnd) getSimulatedEnds().get(0)).genesisBlock();break;
+                case "simblock.node.consensus.PBFT":((ElectEnd) getSimulatedEnds().get(0)).genesisBlock();break;
             }
             // Iterate over tasks and handler
             try {
@@ -555,7 +567,7 @@ public class Main {
                     // Execute task
                     runTask();
                 }
-            } catch (java.lang.OutOfMemoryError e) {// 内存不足
+            } catch (OutOfMemoryError e) {// 内存不足
                 System.out.println("OutOfMemoryError...");
                 e.printStackTrace();
             }
@@ -734,7 +746,7 @@ public class Main {
         }
 
         // Link newly generated nodes
-        for (End end : Simulator.getSimulatedEnds()) {
+        for (End end : getSimulatedEnds()) {
             end.joinConsensus();
         }
 
@@ -753,7 +765,14 @@ public class Main {
         //#随机连接
 
         int regionID = 1;
-        NetDev newNetDev = new DNNetDev(numNodes + regionID, regionID , HOPTABLE, regionSizeList.get(0));
+        NetDev newNetDev = null;
+        try {
+            newNetDev = (NetDev) Class.forName(HOP).getConstructor(
+                    int.class, int.class, String.class, int.class).newInstance(
+                            numNodes + regionID, regionID , HOPTABLE, regionSizeList.get(0));
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
         addHop(newNetDev);
         for (int id = 1; id <= numNodes; id++) {
             // Each node
@@ -779,8 +798,14 @@ public class Main {
                 regionSizeList.remove(0);
                 if(!regionSizeList.isEmpty()){
                     regionID++;
-                    newNetDev = new DNNetDev(numNodes + regionID, regionID , HOPTABLE, regionSizeList.get(0));
-                    for (NetDev netDev : Simulator.getSimulatedHops()) {
+                    try {
+                        newNetDev = (NetDev) Class.forName(HOP).getConstructor(
+                                int.class, int.class, String.class, int.class).newInstance(
+                                numNodes + regionID, regionID , HOPTABLE, regionSizeList.get(0));
+                    } catch (Exception e) {
+                        e.printStackTrace();
+                    }
+                    for (NetDev netDev : getSimulatedHops()) {
                         newNetDev.buildConnection(netDev, (int) (generateLinkDelay(LINKDELAY_DISTRIBUTION) * TIMECONSTANT * DELAYCOEFFICIENT));
                     }
                     addHop(newNetDev);
@@ -791,8 +816,8 @@ public class Main {
             }
 
         }
-        for (End AEnd : Simulator.getSimulatedEnds()) {
-            for (End BEnd : Simulator.getSimulatedEnds()) {
+        for (End AEnd : getSimulatedEnds()) {
+            for (End BEnd : getSimulatedEnds()) {
                 AEnd.buildContact(BEnd);
             }
         }
@@ -820,8 +845,8 @@ public class Main {
                         new File(OUT_FILE_URI.resolve("./output/graph/" + blockHeight + ".txt")), false);
                 PrintWriter pw = new PrintWriter(new BufferedWriter(fw));
 
-                for (int index = 1; index <= Simulator.getSimulatedEnds().size(); index++) {
-                    End end = Simulator.getSimulatedEnds().get(index - 1);
+                for (int index = 1; index <= getSimulatedEnds().size(); index++) {
+                    End end = getSimulatedEnds().get(index - 1);
                     for (End neighbor : end.getPeers()) {
                         pw.println(end.getNodeID() + " " + neighbor.getNodeID());
                     }

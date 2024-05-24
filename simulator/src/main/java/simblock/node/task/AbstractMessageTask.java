@@ -54,6 +54,7 @@ public abstract class AbstractMessageTask extends Task {
   // private final int length;
   public int getLength(){
     return 64;
+    // return 1024 * 1024; //1MB
   }
 
   /**

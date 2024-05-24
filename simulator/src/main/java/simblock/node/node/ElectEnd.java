@@ -15,7 +15,7 @@ import static simblock.settings.SimulationConfiguration.*;
 import static simblock.simulator.Timer.*;
 
 public class ElectEnd extends End {
-    public static final Map<Block, Set<ElectEnd>>NodeConsensus = new HashMap<>();//
+    public static final Map<Block, Map<ElectEnd, Long>>NodeConsensus = new HashMap<>();//
     public final Integer makeVoteProcessDuration = MAKEVOTEPROCESSDURATION;
     public final Map<DataBlock, Map<Integer,Integer>>theVoteCount = new HashMap<>();//
     public final HashSet<PBFTVoteBlockTask> theVoteBlockTasksWAITingPrimary = new HashSet<>();
@@ -105,7 +105,7 @@ public class ElectEnd extends End {
      */
     private void raiseProposal(DataBlock dataBlock){
         if(dataBlock instanceof Block){
-            NodeConsensus.put((Block)dataBlock, new HashSet<ElectEnd>());
+            NodeConsensus.put((Block)dataBlock, new HashMap<>());
         }
         makeFastPath(dataBlock, 1);
     }
@@ -165,7 +165,7 @@ public class ElectEnd extends End {
             else{//3
                 receiveBlock((Block)Vote.getBlock());
                 System.out.println("共识完成 节点"+this.nodeID+"完成时间："+getCurrentTime());
-                NodeConsensus.get((Block)Vote.getBlock()).add(this);
+                NodeConsensus.get((Block)Vote.getBlock()).put(this, getCurrentTime());
             }
         }
     }

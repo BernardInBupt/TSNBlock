@@ -25,6 +25,8 @@ public class SimulationConfiguration {
     public static final int NETDEVPROCESSDURATION = 10;
     public static final int INF = 99999 * TIMECONSTANT;
     public static final int CYCLE = 10 * TIMECONSTANT;
+    public static final int RTT = CYCLE * 2;// 拥塞重传时间
+
     /**
      * The expected value of block generation interval. The difficulty of mining is automatically
      * adjusted by this value and the sum of mining power. (unit: depend on TIMECONSTANT)
@@ -86,12 +88,13 @@ public class SimulationConfiguration {
     public static final String HOPTABLE = "simblock.node.routing.DNNetDevCoreTable";// BENetDevCoreTable
     public static final int BANDWIDTH = 1000 * 1000000 / 8;//千兆带宽 最小帧长度64字节
     public static final int PORTQUEUESIZE = 8;// 参考H3C H3C IE4320-10S L2工业以太网交换机主机
+    public static final int PORTQUEUELENGTHLIMIT = 20;// 没有参考
     public final int MTU = 1500 ;//1500字节 https://info.support.huawei.com/info-finder/encyclopedia/zh/MTU.html
     /**
      * The number of nodes participating in the blockchain network.
      */
     //TODO revert
-    public static final int NUM_OF_NODES = 30;//00;//600;//800;//6000;
+    public static final int NUM_OF_NODES = 100;//00;//600;//800;//6000;
     // public static final int NUM_OF_NODES = 600;//600;//800;//6000;
 
     /**

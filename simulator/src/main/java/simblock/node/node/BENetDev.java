@@ -83,14 +83,23 @@ public class BENetDev extends NetDev {
         // Process
         // System.out.println("Map:" + ((NetDevCoreTable)this.routingTable).nodeMacPortMap.toString());
         // System.out.println("NodeID:" + message.getSelfNode().getNodeID());
-        if(processStatus==false && inputPortQueue[((NetDevCoreTable)this.routingTable).nodeMacPortMap.get(message.getSelfNode().getNodeID())].isEmpty()){
+        int QueueIndex = ((NetDevCoreTable)this.routingTable).nodeMacPortMap.get(message.getSelfNode().getNodeID());
+        if(processStatus==false && inputPortQueue[QueueIndex].isEmpty()){
             setProcessStatus(true);
             AbstractMessageTask scheduleMessage = scheduleMessage(message);
             processMessage(scheduleMessage);
         }
         // Queue
         else{
-            inputPortQueue[((NetDevCoreTable)this.routingTable).nodeMacPortMap.get(message.getSelfNode().getNodeID())].add(message);
+            //congestion
+            if(inputPortQueue[QueueIndex].size() > PORTQUEUELENGTHLIMIT){
+                System.out.println("CONGESTION inputPortQueue:" );//+ inputPortQueue[QueueIndex].toString()
+                putTask(message, (RTT - getCurrentTime() + message.StartTime));
+                message.StartTime = message.StartTime + RTT;
+            }
+            else{
+                inputPortQueue[QueueIndex].add(message);
+            }
         }
     }
 

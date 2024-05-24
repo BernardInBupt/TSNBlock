@@ -179,7 +179,7 @@ public class Timer {
    * @param task the task
    * @param duration the duration
    */
-  public static void putTask(Task task, int duration) {
+  public static void putTask(Task task, long duration) {
     putTaskAbsoluteTime(task, currentTime + task.getDuration() + duration);
   }
   public static void putTask(Task task) {

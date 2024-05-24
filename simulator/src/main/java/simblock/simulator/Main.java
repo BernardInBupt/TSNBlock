@@ -39,6 +39,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.*;
 
+import static simblock.node.node.ElectEnd.NodeConsensus;
 import static simblock.node.routing.AbstractRoutingTable.initRoutingTable;
 import static simblock.settings.NetworkConfiguration.DELAYCOEFFICIENT;
 import static simblock.settings.NetworkConfiguration.LINKDELAY_DISTRIBUTION;
@@ -242,14 +243,14 @@ public class Main {
             //-       PBFT统计值        汇总       -//
             //************************************//
             else{
-                System.out.println(simulationTime);
+                for (Map.Entry<Block, Set<ElectEnd>> entry : NodeConsensus.entrySet()) {
+                    System.out.println("Block: " + entry.getKey() + "\t, Consensus Node Num: " + entry.getValue().size());
+                }
+                // System.out.println(NodeConsensus.toString());
             }
             resetTask();
             clearNode();//For multiEpoch
             SimulationEpoch ++;
-
-
-
           }
     }
 

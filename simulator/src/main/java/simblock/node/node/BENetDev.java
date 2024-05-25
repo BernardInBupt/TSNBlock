@@ -62,6 +62,7 @@ public class BENetDev extends NetDev {
         // TODO slice
         // int SliceNum = (int)Math.ceil((double) length / MTU);
         // 1接收延迟
+        DEBUGGER_TEXT_FILE.println("NODEID:" + this.getNodeID()+"selfNode:" + message.getSelfNode().getNodeID() + "next ID:" + (next[message.getSelfNode().getNodeID() - 1][message.to.getNodeID() - 1]+1));
         int length = message.getLength();
         int ReceptionDelay = (int) Math.round((double) length / BandWidth * TIMECONSTANT + 1);// 不存在撞车collision
         putTask(new ScheduledNetDevenInputQueueTask(this, ReceptionDelay, getCurrentTime()+ReceptionDelay, message), ReceptionDelay);
@@ -93,10 +94,10 @@ public class BENetDev extends NetDev {
         // Queue
         else{
             //congestion
-            if(ENABLE_INPUTPORT_CONGESTION && inputPortQueue[QueueIndex].size() > PORTQUEUELENGTHLIMIT){
-                DEBUGGER_TEXT_FILE.println("WARNING CONGESTION inputPortQueue:"+ inputPortQueue[QueueIndex].size());
-                DEBUGGER_TEXT_FILE.println("WARNING CONGESTION message:"+ message);
-                retransmission(message);
+            if(ENABLE_INPUTPORT_CONGESTION && inputPortQueue[QueueIndex].size() >= PORTQUEUELENGTHLIMIT){
+                // DEBUGGER_TEXT_FILE.println("WARNING CONGESTION inputPortQueue:"+ inputPortQueue[QueueIndex].size());
+                if(ENABLE_CONGESTION_WARNING)DEBUGGER_TEXT_FILE.println("WARNING CONGESTION message:"+ message);
+                reTransmission(message);
             }
             else{
                 inputPortQueue[QueueIndex].add(message);
@@ -211,7 +212,7 @@ public class BENetDev extends NetDev {
     }
 
     // * 超时重传
-    public void retransmission(AbstractMessageTask message){
+    public void reTransmission(AbstractMessageTask message){
         message.ReSetSelfNode();
         putTask(message, (RTT - getCurrentTime() + message.StartTime));
         message.StartTime = message.StartTime + RTT;

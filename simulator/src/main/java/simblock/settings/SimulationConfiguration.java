@@ -60,7 +60,9 @@ public class SimulationConfiguration {
     //TODO adopt AllUncle
     public static final boolean GHOSTRELAYINV = false;//false as default,RELAY cost more resource
 
-
+    public static final boolean ENABLE_CONGESTION_WARNING = false;// 拥塞警告
+    public static final boolean ENABLE_RUNTASK_DEBUGGERLOG = true;// 执行任务
+    public static final boolean ENABLE_PUTTASK_DEBUGGERLOG = true;// 提起任务
 
 
     /**
@@ -99,7 +101,7 @@ public class SimulationConfiguration {
     }
     public static final int BANDWIDTH = 1000 * 1000000 / 8;//千兆带宽 最小帧长度64字节
     public static final int PORTQUEUESIZE = 8;// 参考H3C H3C IE4320-10S L2工业以太网交换机主机
-    public static final int PORTQUEUELENGTHLIMIT = 20;// 没有参考
+    public static final int PORTQUEUELENGTHLIMIT = 15;// 没有参考
     public static final boolean ENABLE_OUTPUTPORT_CONGESTION = false;// 是否考虑输出队列拥塞
     public static final boolean ENABLE_INPUTPORT_CONGESTION = true;// 是否考虑输入队列拥塞
     public final int MTU = 1500 ;//1500字节 https://info.support.huawei.com/info-finder/encyclopedia/zh/MTU.html
@@ -107,14 +109,14 @@ public class SimulationConfiguration {
      * The number of nodes participating in the blockchain network.
      */
     //TODO revert
-    public static final int NUM_OF_NODES = 100;//00;//600;//800;//6000;
+    public static final int NUM_OF_NODES = 30;//00;//600;//800;//6000;
     // public static final int NUM_OF_NODES = 600;//600;//800;//6000;
 
     /**
      * The block height when a simulation ends.
      */
     //TODO revert
-    public static final int END_BLOCK_HEIGHT = 100;//00;
+    public static final int END_BLOCK_HEIGHT = 5;//00;
     //10k 10000
 
     /**

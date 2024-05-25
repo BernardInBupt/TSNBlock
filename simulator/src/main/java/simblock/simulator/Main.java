@@ -268,6 +268,7 @@ public class Main {
             clearNode();//For multiEpoch
             SimulationEpoch ++;
           }
+        DEBUGGER_TEXT_FILE.close();
     }
 
     public static void BitcoinLog(long start,long startStamp) {

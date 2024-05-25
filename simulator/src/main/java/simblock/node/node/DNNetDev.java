@@ -58,9 +58,11 @@ public class DNNetDev extends BENetDev {
                 System.out.println("ENoutputPortQueue:"+ message);
 
             }
+            // dequeue
             if(CQFOutputStatus.get(QueueIndex)==false) {
                 putTask(new ScheduledNetDevdeOutputQueueTask(this, (int) (CYCLE - getCurrentTime()%CYCLE), (CYCLE - getCurrentTime()%CYCLE) + getCurrentTime(), message));
                 setCQFOutputStatus(QueueIndex, true);
+                System.out.println("dequeueMessage:"+message);
             }
         }
         else {
@@ -75,8 +77,10 @@ public class DNNetDev extends BENetDev {
                 outputPortQueueTwin[QueueIndex].add(message);
                 System.out.println("ENoutputPortQueueTwin:"+ message);
             }
+            // dequeue
             if(CQFOutputStatusTwin.get(QueueIndex)==false) {
                 putTask(new ScheduledNetDevdeOutputQueueTask(this, (int) (CYCLE - getCurrentTime()%CYCLE), (CYCLE - getCurrentTime()%CYCLE) + getCurrentTime(), message));
+                System.out.println("dequeueMessage:"+message);
                 setCQFOutputStatusTwin(QueueIndex, true);
             }
         }
@@ -96,7 +100,8 @@ public class DNNetDev extends BENetDev {
         if(CQFOutputStatus.get(QueueIndex)==true){
             // System.out.println("outputPortQueue:" + outputPortQueue[QueueIndex].toString());
             if(this.getNodeID() == 101)
-                System.out.println("DEoutputPortQueue:" + outputPortQueue[QueueIndex].peek());
+                System.out.println("DEoutputPortQueue:" + outputPortQueue[QueueIndex]);
+                // System.out.println("DEoutputPortQueue:" + outputPortQueue[QueueIndex].peek());
             if(outputPortQueue[QueueIndex].remove() != message){
                 if(this.getNodeID() == 101)
                     System.out.println("Error：dequeueMessage disorder:"+message);
@@ -105,8 +110,11 @@ public class DNNetDev extends BENetDev {
             if(outputPortQueue[QueueIndex].isEmpty()==false) {
                 AbstractMessageTask NextDequeueMessage = outputPortQueue[QueueIndex].peek();
                 if(this.getNodeID() == 101)
-                    System.out.println("intend to remove outputPortQueue:" + outputPortQueue[QueueIndex].peek());
+                    System.out.println("intend to remove outputPortQueue:" + outputPortQueue[QueueIndex]);
+                    // System.out.println("intend to remove outputPortQueue:" + outputPortQueue[QueueIndex].peek());
                 putTask(new ScheduledNetDevdeOutputQueueTask(this, ReceptionDelay, ReceptionDelay + getCurrentTime(), NextDequeueMessage));
+                System.out.println("dequeueMessage:"+NextDequeueMessage);
+
             }
             else{
                 setCQFOutputStatus(QueueIndex, false);
@@ -114,7 +122,8 @@ public class DNNetDev extends BENetDev {
         }else if(CQFOutputStatusTwin.get(QueueIndex)==true){
             // System.out.println("outputPortQueueTwin:" + outputPortQueueTwin[QueueIndex].toString());
             if(this.getNodeID() == 101)
-                System.out.println("DEoutputPortQueueTwin:" + outputPortQueueTwin[QueueIndex].peek());
+                System.out.println("DEoutputPortQueueTwin:" + outputPortQueueTwin[QueueIndex]);
+                // System.out.println("DEoutputPortQueueTwin:" + outputPortQueueTwin[QueueIndex].peek());
             if(outputPortQueueTwin[QueueIndex].remove() != message){
                 if(this.getNodeID() == 101)
                     System.out.println("Error：dequeueMessageTwin disorder:"+message);
@@ -122,8 +131,10 @@ public class DNNetDev extends BENetDev {
             if(outputPortQueueTwin[QueueIndex].isEmpty()==false) {
                 AbstractMessageTask NextDequeueMessage = outputPortQueueTwin[QueueIndex].peek();
                 if(this.getNodeID() == 101)
-                    System.out.println("intend to remove outputPortQueueTwin:" + outputPortQueueTwin[QueueIndex].peek());
+                    System.out.println("intend to remove outputPortQueueTwin:" + outputPortQueueTwin[QueueIndex]);
+                    // System.out.println("intend to remove outputPortQueueTwin:" + outputPortQueueTwin[QueueIndex].peek());
                 putTask(new ScheduledNetDevdeOutputQueueTask(this, ReceptionDelay, ReceptionDelay + getCurrentTime(), NextDequeueMessage));
+                System.out.println("dequeueMessage:"+NextDequeueMessage);
             }
             else{
                 setCQFOutputStatusTwin(QueueIndex, false);

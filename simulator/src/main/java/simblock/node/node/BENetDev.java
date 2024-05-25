@@ -92,7 +92,7 @@ public class BENetDev extends NetDev {
         // Queue
         else{
             //congestion
-            if(inputPortQueue[QueueIndex].size() > PORTQUEUELENGTHLIMIT){
+            if(ENABLE_INPUTPORT_CONGESTION && inputPortQueue[QueueIndex].size() > PORTQUEUELENGTHLIMIT){
                 // System.out.println("WARNING CONGESTION inputPortQueue:"+ inputPortQueue[QueueIndex].size());
                 putTask(message, (RTT - getCurrentTime() + message.StartTime));
                 message.StartTime = message.StartTime + RTT;

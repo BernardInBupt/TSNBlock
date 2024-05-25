@@ -19,6 +19,7 @@ package simblock.node.task;
 import static simblock.node.routing.AbstractRoutingTable.*;
 import static simblock.simulator.Simulator.SIMULATED_NODES_MAP;
 import static simblock.simulator.Timer.getCurrentTime;
+import static simblock.simulator.Main.DEBUGGER_TEXT_FILE;
 
 import simblock.node.node.End;
 import simblock.node.node.Node;
@@ -41,7 +42,9 @@ public abstract class AbstractMessageTask extends Task {
    */
   public long StartTime;
 
-
+  public void ReSetSelfNode(){
+    this.selfNode = this.from;
+  }
 
   /**
    * 这条信息走到哪了
@@ -86,9 +89,9 @@ public abstract class AbstractMessageTask extends Task {
    */
   public long experienceDuration(boolean Flow) {
     // long latency = getLatency(this.from.getRegionID(), this.to.getRegionID());
-    Node oldPosition = this.selfNode;
+    Node oldPosition = this.selfNode;// selfNode是发送节点
     Node NextPosition = SIMULATED_NODES_MAP.get((next[selfNode.getNodeID() - 1][to.getNodeID() - 1])+1);
-    // System.out.println("selfNode:" + selfNode.getNodeID() + "next ID:" + (next[oldPosition.getNodeID() - 1][to.getNodeID() - 1]+1));
+    // DEBUGGER_TEXT_FILE.println("selfNode:" + selfNode.getNodeID() + "next ID:" + (next[oldPosition.getNodeID() - 1][to.getNodeID() - 1]+1));
 
     // next存的是ID-1
     if(Flow){
@@ -96,8 +99,8 @@ public abstract class AbstractMessageTask extends Task {
       this.selfNode = NextPosition;
 
       if(from.getNodeID()==2&&to.getNodeID()==1) {
-        System.out.println("oldPositionNode:" + oldPosition.getNodeID() + "selfNode:" + selfNode.getNodeID());
-        System.out.println("selfNode:" + selfNode.getNodeID() + "next ID:" + (next[oldPosition.getNodeID() - 1][to.getNodeID() - 1]+1));
+        DEBUGGER_TEXT_FILE.println("oldPositionNode:" + oldPosition.getNodeID() + "selfNode:" + selfNode.getNodeID());
+        DEBUGGER_TEXT_FILE.println("selfNode:" + selfNode.getNodeID() + "next ID:" + (next[oldPosition.getNodeID() - 1][to.getNodeID() - 1]+1));
       }
     }
     return getDistance(oldPosition, NextPosition);
@@ -127,7 +130,7 @@ public abstract class AbstractMessageTask extends Task {
    */
   public void run() {
     if(from.getNodeID()==2&&to.getNodeID()==1) {
-      System.out.println("selfNode:" + selfNode.getNodeID() + "next ID:" + (next[selfNode.getNodeID() - 1][to.getNodeID() - 1]+1));
+      DEBUGGER_TEXT_FILE.println("selfNode:" + selfNode.getNodeID() + "next ID:" + (next[selfNode.getNodeID() - 1][to.getNodeID() - 1]+1));
     }
     // if(selfNode == to){
     SIMULATED_NODES_MAP.get((next[this.selfNode.getNodeID() - 1][this.to.getNodeID() - 1])+1).receiveMessage(this);

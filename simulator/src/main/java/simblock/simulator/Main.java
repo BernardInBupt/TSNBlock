@@ -111,7 +111,7 @@ public class Main {
 //            OUT_FILE_URI = CONF_FILE_URI.resolve(new URI("../output/"));
 
             OUT_FILE_URI = new URI("file:"+Thread.currentThread().getContextClassLoader().getResource("").getPath()+"/output");// 只需要改好这个路径，就能得到设定的输出
-//            System.out.println("file:"+Thread.currentThread().getContextClassLoader().getResource("").getPath());
+//            DEBUGGER_TEXT_FILE.println("file:"+Thread.currentThread().getContextClassLoader().getResource("").getPath());
 //            OUT_FILE_URI = new URI("./");// 只需要改好这个路径，就能得到设定的输出
 
         } catch (URISyntaxException e) {
@@ -123,6 +123,7 @@ public class Main {
      * The output writer.
      */
     public static PrintWriter OUT_JSON_FILE;
+    public static PrintWriter DEBUGGER_TEXT_FILE;
 
     /**
      * The constant STATIC_JSON_FILE.
@@ -172,6 +173,8 @@ public class Main {
         try {
             ROUTING_TEXT_FILE = new PrintWriter(
                     new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./ROUTING%d.txt",SimulationEpoch))))));
+            DEBUGGER_TEXT_FILE = new PrintWriter(
+                    new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./DEBUGGER%d.txt",SimulationEpoch))))));
              /*
               BitcoinMode
              */
@@ -224,6 +227,7 @@ public class Main {
             long startStamp = getCurrentTime();
             System.out.println("The " + SimulationEpoch + " Epoch finished,start timestamp:"+startStamp);
             OutFileInitial(BitcoinMode);
+            DEBUGGER_TEXT_FILE.println("The " + SimulationEpoch + " Epoch finished,start timestamp:"+startStamp);
 
             // Setup network
             // constructPoWNetworkWithAllNodes(NUM_OF_NODES);
@@ -234,7 +238,7 @@ public class Main {
             //************************************//
             PropagationMain();
             //TODO logger
-            System.out.println("SimulationFinished");
+            DEBUGGER_TEXT_FILE.println("SimulationFinished");
             //************************************//
             //-       PoW统计值        汇总        -//
             //************************************//
@@ -250,7 +254,7 @@ public class Main {
                             new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./Consensus%d.json",SimulationEpoch))))));
                     for (Map.Entry<Block, Map<ElectEnd, Long>> BlockEntry : NodeConsensus.entrySet()) {
                         for (Map.Entry<ElectEnd, Long> NodeEntry : BlockEntry.getValue().entrySet()) {
-                            // System.out.println("Block: " + BlockEntry.getKey() + "\t, Consensus Node Num: " + BlockEntry.getValue().size());
+                            // DEBUGGER_TEXT_FILE.println("Block: " + BlockEntry.getKey() + "\t, Consensus Node Num: " + BlockEntry.getValue().size());
                             CONSENSUS_TEXT_FILE.println("Consensus Time: " + NodeEntry.getValue()%PBFTBLOCKINTERVAL );
                         }
                     }
@@ -299,7 +303,7 @@ public class Main {
 
             RealOrphans = orphans.size();// 真孤块数目
 
-            System.out.println("\"RealOrphans\":" + RealOrphans);// 真孤块数目 valid
+            DEBUGGER_TEXT_FILE.println("\"RealOrphans\":" + RealOrphans);// 真孤块数目 valid
         }
         // GHOST统计叔叔
         else{
@@ -349,13 +353,13 @@ public class Main {
 
 
 
-            System.out.println("\"AllOrphanCount\":" + AllOrphanCount);//  全孤块 valid
-            System.out.println("\"RealNotZhaoAnNum\":" + RealNotZhaoAnNum);// 因为招安而减少的孤块数目 = 全孤块 - 真孤块 valid
-            System.out.println("\"RealUncleCandidates\":" + RealUncleCandidates);// 真候选叔叔 valid
-            System.out.println("\"OnZhaoAnCount\":" + OnZhaoAnCount);// 链上的叔叔区块 Invalid 存在分叉时会导致+-1偏差
-            System.out.println("\"OutDateOrphan\":" + OutDateOrphan);// 过期的孤块 不在候选内 valid  因为没有校验就该为0
-            // System.out.println("\"RealZhaoAnRealNum\":" + RealZhaoAnRealNum);// 待招安数目 valid
-            // System.out.println("\"NotZhaoAnNum\":" + NotZhaoAnNum);// 未招安的孤块 = 真孤块数目 - 真候选叔叔
+            DEBUGGER_TEXT_FILE.println("\"AllOrphanCount\":" + AllOrphanCount);//  全孤块 valid
+            DEBUGGER_TEXT_FILE.println("\"RealNotZhaoAnNum\":" + RealNotZhaoAnNum);// 因为招安而减少的孤块数目 = 全孤块 - 真孤块 valid
+            DEBUGGER_TEXT_FILE.println("\"RealUncleCandidates\":" + RealUncleCandidates);// 真候选叔叔 valid
+            DEBUGGER_TEXT_FILE.println("\"OnZhaoAnCount\":" + OnZhaoAnCount);// 链上的叔叔区块 Invalid 存在分叉时会导致+-1偏差
+            DEBUGGER_TEXT_FILE.println("\"OutDateOrphan\":" + OutDateOrphan);// 过期的孤块 不在候选内 valid  因为没有校验就该为0
+            // DEBUGGER_TEXT_FILE.println("\"RealZhaoAnRealNum\":" + RealZhaoAnRealNum);// 待招安数目 valid
+            // DEBUGGER_TEXT_FILE.println("\"NotZhaoAnNum\":" + NotZhaoAnNum);// 未招安的孤块 = 真孤块数目 - 真候选叔叔
         }
 
         /**
@@ -413,7 +417,7 @@ public class Main {
         }
         for (End miningEnd : getSimulatedEnds()) {//node
             if(((MiningEnd)miningEnd).getBlock().getHeight()<(END_BLOCK_HEIGHT-1))
-                System.out.println("\"getHeight\":" + ((MiningEnd)miningEnd).getBlock().getHeight());
+                DEBUGGER_TEXT_FILE.println("\"getHeight\":" + ((MiningEnd)miningEnd).getBlock().getHeight());
 
             try {
                 int IsInsist = 0;
@@ -508,25 +512,26 @@ public class Main {
         BLOCK_TEXT_FILE.close();
         // end json format
         // Log simulation time in milliseconds
-        System.out.println(simulationTime);
-        System.out.println("\"averageOrphansSize\":" + averageOrphansSize);
-        System.out.println("\"totalOrphansSize\":" + totalOrphansSize);
-        System.out.println("\"totalUncleCandidatesSize\":" + totalUncleCandidatesSize);
-        System.out.println("\"RealOrphans\":" + RealOrphans);// 真孤块数目 valid
-        System.out.println("\"AllOrphanCount\":" + AllOrphanCount);//  全孤块 valid
-        System.out.println("\"RealNotZhaoAnNum\":" + RealNotZhaoAnNum);// 因为招安而减少的孤块数目 = 全孤块 - 真孤块 valid
-        System.out.println("\"RealUncleCandidates\":" + RealUncleCandidates);// 真候选叔叔 valid
-        System.out.println("\"OnZhaoAnCount\":" + OnZhaoAnCount);// 链上的叔叔区块 Invalid 存在分叉时会导致+-1偏差
-        System.out.println("\"OutDateOrphan\":" + OutDateOrphan);// 过期的孤块 不在候选内 valid  因为没有校验就该为0
-        System.out.println("\"timestamp\":" + getCurrentTime());
-        System.out.println("\"simulationStamp\":" + simulationStamp);
-        System.out.println("The " + SimulationEpoch + " Epoch finished,simulation Time:" + (simulationTime/1000)
+        DEBUGGER_TEXT_FILE.println(simulationTime);
+        DEBUGGER_TEXT_FILE.println("\"averageOrphansSize\":" + averageOrphansSize);
+        DEBUGGER_TEXT_FILE.println("\"totalOrphansSize\":" + totalOrphansSize);
+        DEBUGGER_TEXT_FILE.println("\"totalUncleCandidatesSize\":" + totalUncleCandidatesSize);
+        DEBUGGER_TEXT_FILE.println("\"RealOrphans\":" + RealOrphans);// 真孤块数目 valid
+        DEBUGGER_TEXT_FILE.println("\"AllOrphanCount\":" + AllOrphanCount);//  全孤块 valid
+        DEBUGGER_TEXT_FILE.println("\"RealNotZhaoAnNum\":" + RealNotZhaoAnNum);// 因为招安而减少的孤块数目 = 全孤块 - 真孤块 valid
+        DEBUGGER_TEXT_FILE.println("\"RealUncleCandidates\":" + RealUncleCandidates);// 真候选叔叔 valid
+        DEBUGGER_TEXT_FILE.println("\"OnZhaoAnCount\":" + OnZhaoAnCount);// 链上的叔叔区块 Invalid 存在分叉时会导致+-1偏差
+        DEBUGGER_TEXT_FILE.println("\"OutDateOrphan\":" + OutDateOrphan);// 过期的孤块 不在候选内 valid  因为没有校验就该为0
+        DEBUGGER_TEXT_FILE.println("\"timestamp\":" + getCurrentTime());
+        DEBUGGER_TEXT_FILE.println("\"simulationStamp\":" + simulationStamp);
+        DEBUGGER_TEXT_FILE.println("The " + SimulationEpoch + " Epoch finished,simulation Time:" + (simulationTime/1000)
                 + " simulation Stamp:" + simulationStamp
                 + " simulation Stamp Minutes:" + simulationStamp/(1000*60));
-        System.out.println("RSTTime:"+RSTTimes);
-        System.out.println("BusyTimes:"+BusyTimes);
-        System.out.println("SpareLinkTimes:"+SpareLinkTimes);
-        System.out.println("DelaySuccessRelayDenyTimes:"+DelaySuccessRelayDenyTimes);
+        DEBUGGER_TEXT_FILE.println("RSTTime:"+RSTTimes);
+        DEBUGGER_TEXT_FILE.println("BusyTimes:"+BusyTimes);
+        DEBUGGER_TEXT_FILE.println("SpareLinkTimes:"+SpareLinkTimes);
+        DEBUGGER_TEXT_FILE.println("DelaySuccessRelayDenyTimes:"+DelaySuccessRelayDenyTimes);
+        DEBUGGER_TEXT_FILE.close();
     }
 
     public static void PropagationMain() {
@@ -544,7 +549,7 @@ public class Main {
                             currentBlockHeight++;
                         }
                         if (currentBlockHeight % 3000 == 0) {
-                            System.out.println("currentBlockHeight:" + currentBlockHeight);
+                            DEBUGGER_TEXT_FILE.println("currentBlockHeight:" + currentBlockHeight);
                         }
                         if (currentBlockHeight > END_BLOCK_HEIGHT) {
                             break;
@@ -555,11 +560,11 @@ public class Main {
                         IsMaxChain = ((task.getParent().getHeight() + 1) == currentBlockHeight);
                         if (!QUIET) {
                             if (VERBOSE) {
-                                System.out.println(IsMaxChain + "\tNowHeight:" + (task.getParent().getHeight() + 1) + "\tcurrentBlockHeight:" + currentBlockHeight + "\tParentBlock:" + task.getParent().getId());
+                                DEBUGGER_TEXT_FILE.println(IsMaxChain + "\tNowHeight:" + (task.getParent().getHeight() + 1) + "\tcurrentBlockHeight:" + currentBlockHeight + "\tParentBlock:" + task.getParent().getId());
                             } else {
                                 if (currentBlockHeight % 100 == 0 || currentBlockHeight == 2) {
                                     writeGraph(currentBlockHeight);
-                                    System.out.println(IsMaxChain + "\tNowHeight:" + (task.getParent().getHeight() + 1) + "\tcurrentBlockHeight:" + currentBlockHeight + "\tParentBlock:" + task.getParent().getId());
+                                    DEBUGGER_TEXT_FILE.println(IsMaxChain + "\tNowHeight:" + (task.getParent().getHeight() + 1) + "\tcurrentBlockHeight:" + currentBlockHeight + "\tParentBlock:" + task.getParent().getId());
                                 }
                             }
                         }
@@ -568,7 +573,7 @@ public class Main {
                     runTask();
                 }
             } catch (OutOfMemoryError e) {// 内存不足
-                System.out.println("OutOfMemoryError...");
+                DEBUGGER_TEXT_FILE.println("OutOfMemoryError...");
                 e.printStackTrace();
             }
         };
@@ -811,7 +816,7 @@ public class Main {
                     addHop(newNetDev);
                 }
                 else {
-                    System.out.println("NodeID:"+id+" RegionID:"+regionID+" RegionSize:"+getSimulatedHops().size()+" NodeNum:"+getSimulatedNodes().size());
+                    DEBUGGER_TEXT_FILE.println("NodeID:"+id+" RegionID:"+regionID+" RegionSize:"+getSimulatedHops().size()+" NodeNum:"+getSimulatedNodes().size());
                 }
             }
 

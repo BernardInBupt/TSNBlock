@@ -10,6 +10,8 @@ import java.math.BigInteger;
 
 import static simblock.settings.SimulationConfiguration.INTERVAL;
 import static simblock.simulator.Main.random;
+import static simblock.simulator.Main.DEBUGGER_TEXT_FILE;
+
 /**
  * The type Proof of work In Eth.
  */
@@ -32,7 +34,7 @@ public class ProofOfWorkEth extends AbstractConsensusAlgo {
         long interval = (long) (Math.log(u) / Math.log(
                 1.0 - p) / selfMiningEnd.getMiningPower());
         if(interval< INTERVAL){
-            System.out.println(interval);
+            DEBUGGER_TEXT_FILE.println(interval);
         }
         return p <= Math.pow(2, -53) ? null : new EthMiningTask(selfMiningEnd, interval, difficulty, selfMiningEnd.generateUncleA(), selfMiningEnd.generateUncleB());
     }

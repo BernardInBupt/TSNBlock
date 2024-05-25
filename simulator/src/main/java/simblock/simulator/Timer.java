@@ -25,6 +25,7 @@ import simblock.node.task.LeaderRaisePBFTProposalTask;
 import simblock.node.task.PBFTVoteBlockTask;
 import simblock.node.task.ScheduledNetDevdeOutputQueueTask;
 import simblock.node.task.Task;
+import static simblock.simulator.Main.DEBUGGER_TEXT_FILE;
 
 
 /**
@@ -140,7 +141,7 @@ public class Timer {
       Task currentTask = currentScheduledTask.getTask();
       currentTime = currentScheduledTask.getScheduledTime();// 先走时间再执行任务
       if(!(currentTask instanceof PBFTVoteBlockTask))
-        System.out.println("RunTask:" + currentTask + "\tscheduledTime:" + currentTime);
+        DEBUGGER_TEXT_FILE.println("RunTask:" + currentTask + "\tscheduledTime:" + currentTime);
       // Remove the task from the mapping of all tasks
       taskMap.remove(currentTask, currentScheduledTask);
       // Execute
@@ -198,9 +199,9 @@ public class Timer {
   public static void putTaskAbsoluteTime(Task task, long time) {
     ScheduledTask scheduledTask = new ScheduledTask(task, time);
     if(!(task instanceof PBFTVoteBlockTask))
-      System.out.println("PutTask:" + task + "\tscheduledTime:" + scheduledTask.scheduledTime);
+      DEBUGGER_TEXT_FILE.println("PutTask:" + task + "\tscheduledTime:" + scheduledTask.scheduledTime);
     if(task instanceof LeaderRaisePBFTProposalTask) {
-      System.out.println("PutTask:" + task + "\tscheduledTime:" + scheduledTask.scheduledTime);
+      DEBUGGER_TEXT_FILE.println("PutTask:" + task + "\tscheduledTime:" + scheduledTask.scheduledTime);
     }
     taskMap.put(task, scheduledTask);
     taskQueue.add(scheduledTask);

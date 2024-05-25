@@ -134,7 +134,7 @@ public class Simulator {
     }else if(Objects.equals(node.identify(), "NetDev")){
       removeHop((NetDev) node);
     }else{
-      System.out.println("Error:Wrong node type");
+      DEBUGGER_TEXT_FILE.println("Error:Wrong node type");
     }
   }
 
@@ -218,7 +218,7 @@ public class Simulator {
       // Update information for the new block
       propagation.put(end.getNodeID(), getCurrentTime() - block.getTime());
       // if(propagation.get(node.getNodeID())>5000){
-      //   System.out.println(propagation.get(node.getNodeID()));
+      //   DEBUGGER_TEXT_FILE.println(propagation.get(node.getNodeID()));
       // }
     } else {
       // If the block has not been seen by any node and there is ||no memory|| allocated
@@ -272,7 +272,7 @@ public class Simulator {
       // Update information for the new block
       propagation.put(end.getNodeID(), getCurrentTime() - block.getTime());
       // if(propagation.get(node.getNodeID())>5000){
-      //   System.out.println(propagation.get(node.getNodeID()));
+      //   DEBUGGER_TEXT_FILE.println(propagation.get(node.getNodeID()));
       // }
     } else {
       // If the block has not been seen by any node and there is ||no memory|| allocated

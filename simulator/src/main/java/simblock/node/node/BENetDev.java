@@ -10,6 +10,7 @@ import static simblock.node.routing.AbstractRoutingTable.next;
 import static simblock.settings.SimulationConfiguration.*;
 import static simblock.simulator.Timer.getCurrentTime;
 import static simblock.simulator.Timer.putTask;
+import static simblock.simulator.Main.DEBUGGER_TEXT_FILE;
 
 public class BENetDev extends NetDev {
     final int BandWidth = BANDWIDTH;
@@ -69,7 +70,7 @@ public class BENetDev extends NetDev {
     public void doScheduledNetDevenInputQueueTask(AbstractScheduledTask task){
         AbstractMessageTask message = ((ScheduledNetDevenInputQueueTask) task).messageTask;
         if(message.from.getNodeID()==2&&message.to.getNodeID()==1) {
-            System.out.println("selfNode:" + message.getSelfNode().getNodeID() + "next ID:" + (next[message.getSelfNode().getNodeID() - 1][message.to.getNodeID() - 1]+1));
+            DEBUGGER_TEXT_FILE.println("selfNode:" + message.getSelfNode().getNodeID() + "next ID:" + (next[message.getSelfNode().getNodeID() - 1][message.to.getNodeID() - 1]+1));
         }
         enInputQueueMessage(((ScheduledNetDevenInputQueueTask) task).messageTask);
     }
@@ -81,8 +82,8 @@ public class BENetDev extends NetDev {
     public void enInputQueueMessage(AbstractMessageTask message) {
         // 输入队列延迟
         // Process
-        // System.out.println("Map:" + ((NetDevCoreTable)this.routingTable).nodeMacPortMap.toString());
-        // System.out.println("NodeID:" + message.getSelfNode().getNodeID());
+        // DEBUGGER_TEXT_FILE.println("Map:" + ((NetDevCoreTable)this.routingTable).nodeMacPortMap.toString());
+        // DEBUGGER_TEXT_FILE.println("NodeID:" + message.getSelfNode().getNodeID());
         int QueueIndex = ((NetDevCoreTable)this.routingTable).nodeMacPortMap.get(message.getSelfNode().getNodeID());
         if(processStatus==false && inputPortQueue[QueueIndex].isEmpty()){
             setProcessStatus(true);
@@ -93,9 +94,9 @@ public class BENetDev extends NetDev {
         else{
             //congestion
             if(ENABLE_INPUTPORT_CONGESTION && inputPortQueue[QueueIndex].size() > PORTQUEUELENGTHLIMIT){
-                // System.out.println("WARNING CONGESTION inputPortQueue:"+ inputPortQueue[QueueIndex].size());
-                putTask(message, (RTT - getCurrentTime() + message.StartTime));
-                message.StartTime = message.StartTime + RTT;
+                DEBUGGER_TEXT_FILE.println("WARNING CONGESTION inputPortQueue:"+ inputPortQueue[QueueIndex].size());
+                DEBUGGER_TEXT_FILE.println("WARNING CONGESTION message:"+ message);
+                retransmission(message);
             }
             else{
                 inputPortQueue[QueueIndex].add(message);
@@ -114,7 +115,7 @@ public class BENetDev extends NetDev {
         for (index = 0; index < PORTQUEUESIZE; index++) {
             if(!inputPortQueue[inputPortSelIndex].isEmpty()){
                 scheduleMessage = inputPortQueue[inputPortSelIndex].remove();// 队列为空会异常
-                // System.out.println("inputPortQueue:" + inputPortQueue[inputPortSelIndex].toString());
+                // DEBUGGER_TEXT_FILE.println("inputPortQueue:" + inputPortQueue[inputPortSelIndex].toString());
                 break;
             }
             setInputPortSelIndex();
@@ -133,6 +134,7 @@ public class BENetDev extends NetDev {
     public void doScheduledNetDevProcessTask(AbstractScheduledTask task){
         enOutputQueueMessage(((ScheduledNetDevProcessTask) task).messageTask);
         AbstractMessageTask scheduleMessage = scheduleMessage(null);
+
         if(scheduleMessage==null){
             setProcessStatus(false);
         }
@@ -150,12 +152,13 @@ public class BENetDev extends NetDev {
         // ***<没有排队过程>
         // ***因为处理时间大于最大传输时间，所以每次进入输出队列的包必然直接进入输出接口不需要排队。
         // 离开输出队列
+
         putTask(new ScheduledNetDevdeOutputQueueTask(this, 0, getCurrentTime(), message));
     }
     public void doScheduledNetDevdeOutputQueueTask(AbstractScheduledTask task){
         AbstractMessageTask message = ((ScheduledNetDevdeOutputQueueTask) task).messageTask;
         if(message.from.getNodeID()==2&&message.to.getNodeID()==1) {
-            System.out.println("selfNode:" + message.getSelfNode().getNodeID() + "next ID:" + (next[message.getSelfNode().getNodeID() - 1][message.to.getNodeID() - 1]+1));
+            DEBUGGER_TEXT_FILE.println("selfNode:" + message.getSelfNode().getNodeID() + "next ID:" + (next[message.getSelfNode().getNodeID() - 1][message.to.getNodeID() - 1]+1));
         }
         int length = message.getLength();
         int ReceptionDelay = (int) Math.round((double) length / BandWidth * TIMECONSTANT + 1);
@@ -173,7 +176,7 @@ public class BENetDev extends NetDev {
             doScheduledNetDevenInputQueueTask(task);
             // AbstractMessageTask message = ((ScheduledNetDevenInputQueueTask) task).messageTask;
             // if(message.from.getNodeID()==2&&message.to.getNodeID()==1) {
-            //     System.out.println("selfNode:" + message.getSelfNode().getNodeID() + "next ID:" + (next[message.getSelfNode().getNodeID() - 1][message.to.getNodeID() - 1]+1));
+            //     DEBUGGER_TEXT_FILE.println("selfNode:" + message.getSelfNode().getNodeID() + "next ID:" + (next[message.getSelfNode().getNodeID() - 1][message.to.getNodeID() - 1]+1));
             // }
             // enInputQueueMessage(((ScheduledNetDevenInputQueueTask) task).messageTask);
             return;
@@ -198,13 +201,20 @@ public class BENetDev extends NetDev {
             doScheduledNetDevdeOutputQueueTask(task);
             // AbstractMessageTask message = ((ScheduledNetDevdeOutputQueueTask) task).messageTask;
             // if(message.from.getNodeID()==2&&message.to.getNodeID()==1) {
-            //     System.out.println("selfNode:" + message.getSelfNode().getNodeID() + "next ID:" + (next[message.getSelfNode().getNodeID() - 1][message.to.getNodeID() - 1]+1));
+            //     DEBUGGER_TEXT_FILE.println("selfNode:" + message.getSelfNode().getNodeID() + "next ID:" + (next[message.getSelfNode().getNodeID() - 1][message.to.getNodeID() - 1]+1));
             // }
             // int length = message.getLength();
             // int ReceptionDelay = (int) Math.round((double) length / BandWidth * TIMECONSTANT);
             // super.sendMessage(message, ReceptionDelay);
             return;
         }
+    }
+
+    // * 超时重传
+    public void retransmission(AbstractMessageTask message){
+        message.ReSetSelfNode();
+        putTask(message, (RTT - getCurrentTime() + message.StartTime));
+        message.StartTime = message.StartTime + RTT;
     }
 
 }

@@ -9,6 +9,7 @@ package simblock.node.structure;
 import simblock.node.node.MiningEnd;
 
 import java.util.*;
+import static simblock.simulator.Main.DEBUGGER_TEXT_FILE;
 
 /**
  * @author: Bernard
@@ -29,7 +30,7 @@ public class transactionPool {
             transactions.put(A.hashCode(),A);
         }
         catch (RuntimeException e){
-            System.out.println("可能是哈希碰撞了：" + e);
+            DEBUGGER_TEXT_FILE.println("可能是哈希碰撞了：" + e);
         }
     };
     // 去除交易

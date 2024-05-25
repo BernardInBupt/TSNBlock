@@ -24,6 +24,7 @@ import simblock.node.structure.Block;
 import simblock.node.structure.ProofOfWorkBlock;
 import simblock.node.node.MiningEnd;
 import simblock.node.task.PoWMiningTask;
+import static simblock.simulator.Main.DEBUGGER_TEXT_FILE;
 
 /**
  * The type Proof of work.
@@ -52,7 +53,7 @@ public class ProofOfWork extends AbstractConsensusAlgo {
     long interval = (long) (Math.log(u) / Math.log(
             1.0 - p) / selfMiningEnd.getMiningPower());
     if(interval < INTERVAL){
-      System.out.println(interval);
+      DEBUGGER_TEXT_FILE.println(interval);
     }
     return p <= Math.pow(2, -53) ? null : new PoWMiningTask(selfMiningEnd, interval, difficulty);
   }

@@ -254,7 +254,7 @@ public class MiningEnd extends End {
     public void receiveMessage(AbstractMessageTask message) {
         MiningEnd from = (MiningEnd) message.getFrom();
         if(this.downloadingBlocks.size()>3){
-            System.out.println(from + "Should Not Be More Link" + this);
+            DEBUGGER_TEXT_FILE.println(from + "Should Not Be More Link" + this);
         }
         if (message instanceof InvMessageTask) {// 接收节点收到新区块通知
             Block block = ((InvMessageTask) message).getBlock();
@@ -295,12 +295,12 @@ public class MiningEnd extends End {
                     };// 排队重传
                 }
                 if(this.block == block){
-                    System.out.println("Should Not Be More Link");
+                    DEBUGGER_TEXT_FILE.println("Should Not Be More Link");
                 }
             }
 //            else{
 //                if ((block != this.block)&&(false==this.orphans.contains(block)))
-//                    System.out.println("Should Not Be ?");
+//                    DEBUGGER_TEXT_FILE.println("Should Not Be ?");
 //            }
         }
 
@@ -323,7 +323,7 @@ public class MiningEnd extends End {
             Block block = busyMessage.getBlock();
             if (true == downloadingBlocks.contains(block)){// 排队重连
                 if(false == putReConMap(block, busyMessage, from)){
-                    System.out.println("There should not be can't");
+                    DEBUGGER_TEXT_FILE.println("There should not be can't");
                 };
             }
             else{// 不需要下载RST连接
@@ -349,7 +349,7 @@ public class MiningEnd extends End {
             if(success){
                 if(this.acceptedBlock.contains(block)){
                     if(this.ReConMap.containsKey(block)){
-                        System.out.println("Should Not Be");// TODO Should BE
+                        DEBUGGER_TEXT_FILE.println("Should Not Be");// TODO Should BE
                     }
                     DelaySuccessRelayDenyTimes ++ ;
                 }
@@ -369,7 +369,7 @@ public class MiningEnd extends End {
             Block block = ((BlockMessageTask) message).getBlock();
             if(this.acceptedBlock.contains(block)){
                 if(this.ReConMap.containsKey(block)){
-                    System.out.println("Should Not Be");// TODO Should BE
+                    DEBUGGER_TEXT_FILE.println("Should Not Be");// TODO Should BE
                 }
                 DelaySuccessRelayDenyTimes ++ ;
             }
@@ -465,7 +465,7 @@ public class MiningEnd extends End {
         uncleCandidate.add(orphanBlock);
         checkUncleCandidate();
         if(uncleCandidate.peek().getHeight() - orphanBlock.getHeight()>5){
-            System.out.println(uncleCandidate.peek().getHeight() + "\"HEIGHT\":" + orphanBlock.getHeight());// 加在最末尾
+            DEBUGGER_TEXT_FILE.println(uncleCandidate.peek().getHeight() + "\"HEIGHT\":" + orphanBlock.getHeight());// 加在最末尾
         }
     }
     public void denyUncle(PoW_GHOSTBlock orphanBlock){
@@ -527,10 +527,10 @@ public class MiningEnd extends End {
     private void surrender(PoW_GHOSTBlock block){
         // 招安成功
         if (block.getUncleA() == this.block && block.getUncleB() == this.block) {
-            System.out.println("Thanks,I give in" + "\tcurrentBlockHeight:" + block.getHeight() + "\tMineBlockHeight:" + this.block.getHeight());
+            DEBUGGER_TEXT_FILE.println("Thanks,I give in" + "\tcurrentBlockHeight:" + block.getHeight() + "\tMineBlockHeight:" + this.block.getHeight());
         }
         else{
-            System.out.println("Yes,I surrender" + "\tcurrentBlockHeight:" + block.getHeight() + "\tMineBlockHeight:" + this.block.getHeight());
+            DEBUGGER_TEXT_FILE.println("Yes,I surrender" + "\tcurrentBlockHeight:" + block.getHeight() + "\tMineBlockHeight:" + this.block.getHeight());
         }
 
         this.addOrphans((PoW_GHOSTBlock)this.block, (PoW_GHOSTBlock)block);
@@ -542,7 +542,7 @@ public class MiningEnd extends End {
      * @param block the block
      */
     private void surrender(Block block){
-        System.out.println("Yes,I surrender" + "\tcurrentBlockHeight:" + block.getHeight() + "\tMineBlockHeight:" + this.block.getHeight());
+        DEBUGGER_TEXT_FILE.println("Yes,I surrender" + "\tcurrentBlockHeight:" + block.getHeight() + "\tMineBlockHeight:" + this.block.getHeight());
 
         this.addOrphans(this.block, block);
         acceptBlock(block);
@@ -558,14 +558,14 @@ public class MiningEnd extends End {
                 == false)
         {
             // 招安失败
-            if(!INSISTNOTPROUD) {System.out.println("NOT!!!I wanna not give up" + "\tcurrentBlockHeight:" + block.getHeight() + "\tMineBlockHeight:" + this.block.getHeight()); }
+            if(!INSISTNOTPROUD) {DEBUGGER_TEXT_FILE.println("NOT!!!I wanna not give up" + "\tcurrentBlockHeight:" + block.getHeight() + "\tMineBlockHeight:" + this.block.getHeight()); }
 
             this.addOrphans((PoW_GHOSTBlock)block, (PoW_GHOSTBlock)this.block);
             return false;
         }
         else{
             // 招安成功
-            if(!GIVEINNOTCOMPLAIN) {System.out.println("All right,I give in" + "\tcurrentBlockHeight:" + block.getHeight() + "\tMineBlockHeight:" + this.block.getHeight()); }
+            if(!GIVEINNOTCOMPLAIN) {DEBUGGER_TEXT_FILE.println("All right,I give in" + "\tcurrentBlockHeight:" + block.getHeight() + "\tMineBlockHeight:" + this.block.getHeight()); }
 
             Block forkBlock = findForkBlock(block);
             int Height = forkBlock.getHeight() + 1;
@@ -662,7 +662,7 @@ public class MiningEnd extends End {
      */
     public void receiveBlock(Block block) {
         if(true == acceptedBlock.contains(block)){
-            System.out.println("Why Tell Me TWICE");
+            DEBUGGER_TEXT_FILE.println("Why Tell Me TWICE");
             return;
         }
         acceptedBlock.add(block);
@@ -756,7 +756,7 @@ public class MiningEnd extends End {
     public void DeBusyConMap(Block block, MiningEnd oppositeMiningEnd){
     // 再次发送时去除BusyConMap
         if(false == this.BusyConMap.containsKey(block)){//
-            // System.out.println("Where is my Map?");
+            // DEBUGGER_TEXT_FILE.println("Where is my Map?");
             return;
         }else if(true == this.BusyConMap.containsKey(block)) {
             if(this.BusyConMap.containsKey(block)){
@@ -784,7 +784,7 @@ public class MiningEnd extends End {
         if(ReConMap.containsKey(block)){
             this.ReConMap.get(block).remove(offerMiningEnd);// 正常传输不需要终止
 //            if(this.ReConMap.get(block).size()>50){
-//                System.out.println("Size:" + this.ReConMap.get(block).size());
+//                DEBUGGER_TEXT_FILE.println("Size:" + this.ReConMap.get(block).size());
 //            }
             // 传输完毕，放弃备胎
             for (MiningEnd rstMiningEnd :this.ReConMap.get(block).keySet()){
@@ -894,7 +894,7 @@ public class MiningEnd extends End {
         int acceptHeight = this.block.getHeight();
         while(validBlock.getBlockWithHeight(acceptHeight) != this.block.getBlockWithHeight(acceptHeight)){
             if(acceptHeight != 0){ acceptHeight --;}
-            else{ System.out.println("acceptHeight should Not Be negative"); return null;}
+            else{ DEBUGGER_TEXT_FILE.println("acceptHeight should Not Be negative"); return null;}
         }
         return validBlock.getBlockWithHeight(acceptHeight);
     }

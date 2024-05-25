@@ -2,6 +2,7 @@ package simblock.node.structure;
 
 import java.util.ArrayList;
 import java.util.List;
+import static simblock.simulator.Main.DEBUGGER_TEXT_FILE;
 
 
 /**
@@ -40,8 +41,8 @@ public class BlockChain {
     public void DenyChain(Block validBlock) {
         this.supportNodes -= 1;
         if(supportNodes == 0){
-            System.out.println("The Chain Has Been ABANDON:" + this.parent +"Conflict In" + this.forkBlock);
-            System.out.println("forkHeight:" + this.forkHeight + "Stop At:" + this.Height +"ABANDON At:" + validBlock.getHeight());
+            DEBUGGER_TEXT_FILE.println("The Chain Has Been ABANDON:" + this.parent +"Conflict In" + this.forkBlock);
+            DEBUGGER_TEXT_FILE.println("forkHeight:" + this.forkHeight + "Stop At:" + this.Height +"ABANDON At:" + validBlock.getHeight());
             blockChain.clear();
         }
     }

@@ -182,14 +182,14 @@ public abstract class AbstractRoutingTable {
     createRoutingTable(size);
     for(Node node : Simulator.getSimulatedNodes()) {
       if(Objects.equals(node.identify(), "NetDev")){
-        // System.out.println("NetDev");
+        // DEBUGGER_TEXT_FILE.println("NetDev");
         for(Node neighbor : node.getNeighbors()) {
           distanceGraph[node.getNodeID()-1][neighbor.getNodeID()-1] = node.getRoutingTable().LinkDelayN2N.get(neighbor);
         }
         ((NetDevCoreTable)node.getRoutingTable()).initNodeMacPortMap();
       }
       else if(Objects.equals(node.identify(), "End")){
-        // System.out.println("End");
+        // DEBUGGER_TEXT_FILE.println("End");
         for(Node neighbor : node.getNeighbors()) {
           distanceGraph[node.getNodeID()-1][neighbor.getNodeID()-1] = node.getRoutingTable().LinkDelayN2N.get(neighbor);
         }

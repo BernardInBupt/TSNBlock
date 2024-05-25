@@ -185,7 +185,7 @@ public class JSONObjectTest {
             }
         }
         final long elapsedNano1 = System.nanoTime() - startTime;
-        System.out.println("new BigDecimal(testData[]) : " + elapsedNano1 / 1000000 + " ms");
+        DEBUGGER_TEXT_FILE.println("new BigDecimal(testData[]) : " + elapsedNano1 / 1000000 + " ms");
 
         startTime = System.nanoTime();
         for(int i = 0; i < iterations; i++) {
@@ -199,7 +199,7 @@ public class JSONObjectTest {
             }
         }
         final long elapsedNano2 = System.nanoTime() - startTime;
-        System.out.println("NUMBER_PATTERN.matcher(testData[]).matches() : " + elapsedNano2 / 1000000 + " ms");
+        DEBUGGER_TEXT_FILE.println("NUMBER_PATTERN.matcher(testData[]).matches() : " + elapsedNano2 / 1000000 + " ms");
         // don't assert normally as the testing is machine dependent.
         // assertTrue("Expected Pattern matching to be faster than BigDecimal constructor",elapsedNano2<elapsedNano1);
    }
@@ -1630,11 +1630,11 @@ public class JSONObjectTest {
 
         /**
          * float f = 3.1f; double df = (double) f; double d = 3.1d;
-         * System.out.println
+         * DEBUGGER_TEXT_FILE.println
          * (Integer.toBinaryString(Float.floatToRawIntBits(f)));
-         * System.out.println
+         * DEBUGGER_TEXT_FILE.println
          * (Long.toBinaryString(Double.doubleToRawLongBits(df)));
-         * System.out.println
+         * DEBUGGER_TEXT_FILE.println
          * (Long.toBinaryString(Double.doubleToRawLongBits(d)));
          * 
          * - Float:

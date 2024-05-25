@@ -62,7 +62,7 @@ public class BENetDev extends NetDev {
         // TODO slice
         // int SliceNum = (int)Math.ceil((double) length / MTU);
         // 1接收延迟
-        DEBUGGER_TEXT_FILE.println("NODEID:" + this.getNodeID()+"selfNode:" + message.getSelfNode().getNodeID() + "next ID:" + (next[message.getSelfNode().getNodeID() - 1][message.to.getNodeID() - 1]+1));
+        // DEBUGGER_TEXT_FILE.println("NODEID:" + this.getNodeID()+"selfNode:" + message.getSelfNode().getNodeID() + "next ID:" + (next[message.getSelfNode().getNodeID() - 1][message.to.getNodeID() - 1]+1));
         int length = message.getLength();
         int ReceptionDelay = (int) Math.round((double) length / BandWidth * TIMECONSTANT + 1);// 不存在撞车collision
         putTask(new ScheduledNetDevenInputQueueTask(this, ReceptionDelay, getCurrentTime()+ReceptionDelay, message), ReceptionDelay);

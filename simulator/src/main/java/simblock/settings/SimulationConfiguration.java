@@ -61,8 +61,10 @@ public class SimulationConfiguration {
     public static final boolean GHOSTRELAYINV = false;//false as default,RELAY cost more resource
 
     public static final boolean ENABLE_CONGESTION_WARNING = false;// 拥塞警告
-    public static final boolean ENABLE_RUNTASK_DEBUGGERLOG = true;// 执行任务
-    public static final boolean ENABLE_PUTTASK_DEBUGGERLOG = true;// 提起任务
+    public static final boolean ENABLE_RUNTASK_DEBUGGERLOG = false;// 执行任务
+    public static final boolean ENABLE_PUTTASK_DEBUGGERLOG = false;// 提起任务
+    public static final boolean ENABLE_CQF_DEBUGGERLOG = false;// 提起任务
+    public static final boolean ENABLE_CQF_WARNING = true;// 提起任务
 
 
     /**
@@ -109,14 +111,14 @@ public class SimulationConfiguration {
      * The number of nodes participating in the blockchain network.
      */
     //TODO revert
-    public static final int NUM_OF_NODES = 30;//00;//600;//800;//6000;
+    public static final int NUM_OF_NODES = 100;//00;//600;//800;//6000;
     // public static final int NUM_OF_NODES = 600;//600;//800;//6000;
 
     /**
      * The block height when a simulation ends.
      */
     //TODO revert
-    public static final int END_BLOCK_HEIGHT = 5;//00;
+    public static final int END_BLOCK_HEIGHT = 100;//00;
     //10k 10000
 
     /**

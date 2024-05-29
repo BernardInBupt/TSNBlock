@@ -6,7 +6,6 @@ import java.util.Stack;
 import static simblock.settings.SimulationConfiguration.INF;
 
 public class FloydWarshallWithPath {
-    static int[][] next;
 
     public static void floydWarshallWithPath(int[][] dist, int V, int[][] next, PrintWriter File) {
         // 核心算法

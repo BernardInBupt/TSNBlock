@@ -92,7 +92,7 @@ public class SimulationConfiguration {
      */
     // public static final String HOPTABLE;//为什么TABLE变量可以这么使用？
     public static String HOPTABLE;// 千万别二次修改
-    public static final String HOP = "simblock.node.node.DNNetDev";// DNNetDev
+    public static final String HOP = "simblock.node.node.BENetDev";// DNNetDev
     static {
         if(HOP.equals("simblock.node.node.BENetDev")) {
             HOPTABLE = "simblock.node.routing.BENetDevCoreTable";
@@ -103,7 +103,7 @@ public class SimulationConfiguration {
     }
     public static final int BANDWIDTH = 1000 * 1000000 / 8;//千兆带宽 最小帧长度64字节
     public static final int PORTQUEUESIZE = 8;// 参考H3C H3C IE4320-10S L2工业以太网交换机主机
-    public static final int PORTQUEUELENGTHLIMIT = 15;// 没有参考
+    public static final int PORTQUEUELENGTHLIMIT = 30;// 没有参考
     public static final boolean ENABLE_OUTPUTPORT_CONGESTION = false;// 是否考虑输出队列拥塞
     public static final boolean ENABLE_INPUTPORT_CONGESTION = true;// 是否考虑输入队列拥塞
     public final int MTU = 1500 ;//1500字节 https://info.support.huawei.com/info-finder/encyclopedia/zh/MTU.html
@@ -118,7 +118,7 @@ public class SimulationConfiguration {
      * The block height when a simulation ends.
      */
     //TODO revert
-    public static final int END_BLOCK_HEIGHT = 100;//00;
+    public static final int END_BLOCK_HEIGHT = 10000;//00;
     //10k 10000
 
     /**

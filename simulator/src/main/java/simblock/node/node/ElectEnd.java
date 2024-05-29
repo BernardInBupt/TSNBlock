@@ -231,6 +231,9 @@ public class ElectEnd extends End {
     public void doSchedule(AbstractScheduledTask task) {
         if(task instanceof LeaderRaisePBFTProposalTask){
             PBFTBlock createdBlock = new PBFTBlock((PBFTBlock) this.block, this, getCurrentTime(), 160L, this.TxnPool);
+            if(createdBlock.getHeight()%100 == 0){
+                System.out.println("Simulation Height:" + createdBlock.getHeight());
+            }
             this.raiseProposal(createdBlock);
             this.TxnPool.clear();
         }

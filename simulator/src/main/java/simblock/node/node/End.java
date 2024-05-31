@@ -16,8 +16,6 @@ import static simblock.simulator.Main.*;
 import static simblock.simulator.Timer.*;
 
 public abstract class End extends Node {
-
-
     /**
      * The current block.
      */

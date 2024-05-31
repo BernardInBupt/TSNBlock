@@ -6,11 +6,17 @@ import simblock.node.structure.Block;
 import simblock.node.task.*;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
 
 import static simblock.simulator.Timer.putTask;
 
 public abstract class Node {
+    /**
+     * Unique node ID. Final Variable.
+     */
+    public final static Map<Integer,Node> NODE_MAP = new HashMap<>();
     /**
      * Unique node ID. Final Variable.
      */
@@ -28,6 +34,7 @@ public abstract class Node {
     public Node(int nodeID, int regionID, String routingTableName, int numConnection) {
         this.nodeID = nodeID;
         this.regionID = regionID;
+        NODE_MAP.put(nodeID, this);
     }
     public String identify() {
         return "Node";

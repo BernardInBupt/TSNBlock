@@ -23,9 +23,10 @@ public class SimulationConfiguration {
     public static final int TIMECONSTANT = 1000;// 1 means millisecond, 1000 means microsecond
     public static final int MAKEVOTEPROCESSDURATION = 20;
     public static final int NETDEVPROCESSDURATION = 10;
+    public static final int NETDEVOUTPUTDELAY = 10;//为了防止下跳处理溢出，加入该值。
     public static final int INF = 99999 * TIMECONSTANT;
     public static final int CYCLE = 10 * TIMECONSTANT;
-    public static final int RTT = 20 * TIMECONSTANT;// 拥塞重传时间
+    public static final int RTT = 60 * TIMECONSTANT;// 拥塞重传时间
     // public static final int RTT = CYCLE * 2;// 拥塞重传时间
 
     /**
@@ -92,7 +93,7 @@ public class SimulationConfiguration {
      */
     // public static final String HOPTABLE;//为什么TABLE变量可以这么使用？
     public static String HOPTABLE;// 千万别二次修改
-    public static final String HOP = "simblock.node.node.BENetDev";// DNNetDev
+    public static final String HOP = "simblock.node.node.DNNetDev";// DNNetDev
     static {
         if(HOP.equals("simblock.node.node.BENetDev")) {
             HOPTABLE = "simblock.node.routing.BENetDevCoreTable";
@@ -103,7 +104,7 @@ public class SimulationConfiguration {
     }
     public static final int BANDWIDTH = 1000 * 1000000 / 8;//千兆带宽 最小帧长度64字节
     public static final int PORTQUEUESIZE = 8;// 参考H3C H3C IE4320-10S L2工业以太网交换机主机
-    public static final int PORTQUEUELENGTHLIMIT = 30;// 没有参考
+    public static final int PORTQUEUELENGTHLIMIT = 100;// 没有参考
     public static final boolean ENABLE_OUTPUTPORT_CONGESTION = false;// 是否考虑输出队列拥塞
     public static final boolean ENABLE_INPUTPORT_CONGESTION = true;// 是否考虑输入队列拥塞
     public final int MTU = 1500 ;//1500字节 https://info.support.huawei.com/info-finder/encyclopedia/zh/MTU.html
@@ -118,7 +119,7 @@ public class SimulationConfiguration {
      * The block height when a simulation ends.
      */
     //TODO revert
-    public static final int END_BLOCK_HEIGHT = 10000;//00;
+    public static final int END_BLOCK_HEIGHT = 100;//00;
     //10k 10000
 
     /**
@@ -126,6 +127,9 @@ public class SimulationConfiguration {
      */
     public static final long BLOCK_SIZE = 1048576;//535000;//6110;//8000;
     // 535000;//0.5MB  //10485760 10MB //1048576 1MB // 314573;//0.5MB
+    public static final int dataSizePP = 1024*1024;//1MB
+    public static final int dataSizeP = 1*1024;//1KB
+    public static final int dataSizeC = 1*1024;//1KB
 
 
 

@@ -46,6 +46,9 @@ public abstract class AbstractRoutingTable {
    * 键是nodeId
    */
   public static int[][] distanceGraph;
+  public static int distanceGraph_Node(Node from, Node to) {
+    return distanceGraph[from.getNodeID()-1][to.getNodeID()-1];
+  };
   public static int[][] next;
   /**
    * Instantiates a new Abstract routing table.

@@ -84,6 +84,9 @@ public class DNNetDev extends BENetDev {
         int QueueIndex;
         int length = message.getLength();
         int ReceptionDelay = (int) Math.round((double) length / BandWidth * TIMECONSTANT + 1);
+        if(ReceptionDelay < NETDEVOUTPUTDELAY){
+            ReceptionDelay = NETDEVOUTPUTDELAY;
+        }
         QueueIndex = ((NetDevCoreTable)this.routingTable).nodeMacPortMap.get(message.getSelfNode().getNodeID());
         super.sendMessage(message, ReceptionDelay);
         AbstractMessageTask removeMessage = message;

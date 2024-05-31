@@ -39,9 +39,9 @@ public class Simulator {
   /**
    * A list of nodes that will be used in a simulation.static关键字用于创建独立于类对象的静态变量，即它属于类本身而不是类的某个特定实例
    */
-  private static final ArrayList<Node> SIMULATED_NODES = new ArrayList<>();//抽象类不能实例化，但是可以作为对象数组的元素
-  private static final ArrayList<End> SIMULATED_ENDS = new ArrayList<>();
-  private static final ArrayList<NetDev> SIMULATED_NET_DEVS = new ArrayList<>();
+  public static final ArrayList<Node> SIMULATED_NODES = new ArrayList<>();//抽象类不能实例化，但是可以作为对象数组的元素
+  public static final ArrayList<End> SIMULATED_ENDS = new ArrayList<>();
+  public static final ArrayList<NetDev> SIMULATED_NET_DEVS = new ArrayList<>();
   public static final Map<Integer,Node> SIMULATED_NODES_MAP = new HashMap<>();
 
   /**

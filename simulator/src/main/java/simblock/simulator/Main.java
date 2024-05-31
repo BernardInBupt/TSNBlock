@@ -28,6 +28,7 @@ package simblock.simulator;
 //import net.sf.json.JSONObject;
 //import org.json.JSONObject;
 
+import simblock.node.SMR3Scheduling;
 import simblock.node.consensus.AbstractConsensusAlgo;
 import simblock.node.node.*;
 import simblock.node.routing.AbstractRoutingTable;
@@ -828,6 +829,7 @@ public class Main {
             }
         }
         initRoutingTable();
+        SMR3Scheduling.main((int) PBFTBLOCKINTERVAL);
         // Designates a random node (nodes in list are randomized) to mint the genesis block
     }
     public static int generateLinkDelay(double[] distribution){

@@ -27,7 +27,7 @@ public class SimulationConfiguration {
     public static final int INF = 99999 * TIMECONSTANT;
     public static final int CYCLE = 10 * TIMECONSTANT;
     public static final int RTT = 60 * TIMECONSTANT;// 拥塞重传时间
-    // public static final int RTT = CYCLE * 2;// 拥塞重传时间
+    // public static final int RTT = CYCLE * 6;// 拥塞重传时间
 
     /**
      * The expected value of block generation interval. The difficulty of mining is automatically

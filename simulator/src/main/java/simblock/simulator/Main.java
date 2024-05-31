@@ -44,8 +44,7 @@ import java.util.*;
 
 import static simblock.node.node.ElectEnd.NodeConsensus;
 import static simblock.node.routing.AbstractRoutingTable.initRoutingTable;
-import static simblock.settings.NetworkConfiguration.DELAYCOEFFICIENT;
-import static simblock.settings.NetworkConfiguration.LINKDELAY_DISTRIBUTION;
+import static simblock.settings.NetworkConfiguration.*;
 import static simblock.settings.SimulationConfiguration.*;
 import static simblock.settings.BlockConfiguration.genesisSizeConf;
 import static simblock.simulator.Network.*;
@@ -788,7 +787,7 @@ public class Main {
 
             // Add the node to the list of simulated nodes
             addEnd(end);
-            newNetDev.buildConnection(end, generateLinkDelay(LINKDELAY_DISTRIBUTION) * TIMECONSTANT);
+            newNetDev.buildConnection( end, (int) (generateLinkDelay(LINKDELAY_DISTRIBUTION) * TIMECONSTANT * DELAYCOEFFICIENT));
             OUT_JSON_FILE.print("{");
             OUT_JSON_FILE.print("\"kind\":\"add-node\",");
             OUT_JSON_FILE.print("\"content\":{");
@@ -813,7 +812,7 @@ public class Main {
                         e.printStackTrace();
                     }
                     for (NetDev netDev : getSimulatedHops()) {
-                        newNetDev.buildConnection(netDev, (int) (generateLinkDelay(LINKDELAY_DISTRIBUTION) * TIMECONSTANT * DELAYCOEFFICIENT));
+                        newNetDev.buildConnection(netDev, (int) (generateLinkDelay(NETDEV_LINKDELAY_DISTRIBUTION) * TIMECONSTANT * DELAYCOEFFICIENT * NETDELAYCOEFFICIENT));
                     }
                     addHop(newNetDev);
                 }

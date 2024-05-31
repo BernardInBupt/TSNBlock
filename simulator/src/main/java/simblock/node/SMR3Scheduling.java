@@ -101,7 +101,7 @@ public class SMR3Scheduling {
     public static void main(int MAXTIME) {
         for(NetDev dev:SIMULATED_NET_DEVS){
             NetDevCapacity.put(dev.getNodeID(),new HashMap<>());
-            NetDevProcessCapacity.put(dev.getNodeID(),new HashMap<>());
+            NetDevProcessCapacity.put(dev.getNodeID(),new TreeMap<>());
         }
         for(End end:SIMULATED_ENDS){
             VoteCountP.put(end.getNodeID() ,0);
@@ -140,9 +140,10 @@ public class SMR3Scheduling {
         // for (ScheduledRequest r: ScheduledRequestQueue) {
         //     System.out.println(r);
         // }
-        while(!ScheduledRequestQueue.isEmpty()) {
-            System.out.println(ScheduledRequestQueue.remove());
-        }
+        // while(!ScheduledRequestQueue.isEmpty()) {
+        //     System.out.println(ScheduledRequestQueue.remove());
+        // }
+        printNetDevProcessCapacity();
         System.out.println("DeterminePBFTRequest Finished");
     }
     public static int getNextCycleTime(int time){
@@ -165,6 +166,10 @@ public class SMR3Scheduling {
             theCycleProcess = getProcessCycle(preDDL);
             while (time_shift < MAXTIME){
                 if (NODE_MAP.get(nextNextDevID).identify()!="End"){//未安排完成，继续安排
+                    // if(theCycleProcess==1001){
+                    //     printNetDevProcessCapacity();
+                    //     System.out.println("OVER");
+                    // }
                     if(!NetDevProcessCapacity.get(nextNextDevID).containsKey(theCycleProcess)){//下一节点有空闲带宽资源，安排
                         NetDevProcessCapacity.get(nextNextDevID).put(theCycleProcess, 0);
                         occupation.put(nextNextDevID, new HashSet<>());
@@ -199,6 +204,8 @@ public class SMR3Scheduling {
                         nextNextDevID = next[prevNextDevID - 1][r.scheduledRequest.to.getNodeID() - 1] + 1;
                         preDDL = (MAKEVOTEPROCESSDURATION + r.startTime + time_shift + distanceGraph[prevNextDevID -1][nextNextDevID -1] + (r.dataSize / RESERVED_BANDWIDTH));
                         theCycleProcess = getProcessCycle(preDDL);
+                        //TODO 37 35
+                        //TODO 15001 15002
                         occupation.forEach((key, value) -> {
                             for(int slot:value){
                                 if(NetDevProcessCapacity.get(key).get(slot)==0){
@@ -213,6 +220,8 @@ public class SMR3Scheduling {
                     }
                 }
                 else{//安排完成
+                    // preDDL = (MAKEVOTEPROCESSDURATION + r.startTime + time_shift + distanceGraph[prevNextDevID -1][nextNextDevID -1] + (r.dataSize / RESERVED_BANDWIDTH));
+                    // theCycleProcess = getProcessCycle(preDDL);
                     r.scheduledRequest.schduledTime = r.startTime + time_shift;
                     ScheduledRequestQueue.add(r.scheduledRequest);
                     r.completeTime = MAKEVOTEPROCESSDURATION + r.startTime + time_shift + r.delay + 2 * CYCLE;//TODO 是否CYCLE化
@@ -252,6 +261,7 @@ public class SMR3Scheduling {
                     // System.out.println("ERROR time_shift overflow");
                 }
                 if(time_shift > (5.0 * CYCLE)){
+                    // printNetDevProcessCapacity();
                     // System.out.println("OVER");
                     // for(int i=-30; i<30; i++){
                     //     if(NetDevProcessCapacity.get(next[r.scheduledRequest.from.getNodeID() - 1][r.scheduledRequest.to.getNodeID() - 1] + 1).containsKey(theCycleProcess+i)){
@@ -266,10 +276,17 @@ public class SMR3Scheduling {
                     System.out.println("Error time_shift Out of Limit");
                 }
             }
-
         }
         System.out.println("Phase:"+phase+"MAXTIMESHIFT："+MAXTIMESHIFT);
 
+    }
+    public static void printNetDevProcessCapacity(){
+        // 通过迭代器按升序输出键值对
+        for(NetDev dev:SIMULATED_NET_DEVS){
+            for (Map.Entry<Integer, Integer> entry : NetDevProcessCapacity.get(dev.getNodeID()).entrySet()) {
+                System.out.println(entry.getKey() + ": " + entry.getValue());
+            }
+        }
     }
     public static boolean checkQueueAvailable(int nextNextDevID, int theCycleProcess){
         int queueNum = NetDevProcessCapacity.get(nextNextDevID).get(theCycleProcess);

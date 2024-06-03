@@ -7,15 +7,23 @@ import simblock.node.consensus.AbstractConsensusAlgo;
 import simblock.node.structure.Transaction;
 import simblock.node.task.*;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.*;
 
 import static simblock.settings.SimulationConfiguration.*;
 import static simblock.simulator.Main.*;
 import static simblock.simulator.Timer.*;
 
 public abstract class End extends Node {
+    /**
+     * 应用层消息调度 FromNodeID - ToNodeID - Phase - ScheduledTime
+     */
+    public final static Map<Integer,Map<Integer, Map<Integer, Integer>>>messageScheduled = new HashMap<Integer,Map<Integer, Map<Integer, Integer>>>();
+
+    // /**
+    //  * 调度指令是否抵达。MESSAGESCHEDULEDMODE = True代表启动调度。
+    //  */
+    // protected boolean ScheduledFlag ;
+
     /**
      * The current block.
      */

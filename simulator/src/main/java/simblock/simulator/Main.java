@@ -43,6 +43,8 @@ import java.net.URISyntaxException;
 import java.util.*;
 
 import static simblock.node.node.ElectEnd.NodeConsensus;
+import static simblock.node.node.End.messageScheduled;
+import static simblock.node.node.Node.NODE_MAP;
 import static simblock.node.routing.AbstractRoutingTable.initRoutingTable;
 import static simblock.settings.NetworkConfiguration.*;
 import static simblock.settings.SimulationConfiguration.*;
@@ -828,7 +830,39 @@ public class Main {
             }
         }
         initRoutingTable();
-        SMR3Scheduling.main((int) PBFTBLOCKINTERVAL);
+        if(MESSAGESCHEDULEDMODE){
+            Map<Integer, Map<Integer, Integer>> afromMap = new HashMap<Integer, Map<Integer, Integer>>();
+            Map<Integer, Integer> atimeMap = new HashMap<Integer, Integer>();
+            afromMap.put(1,atimeMap);
+            messageScheduled.put(1,afromMap);
+            afromMap = new HashMap<Integer, Map<Integer, Integer>>();
+            atimeMap = new HashMap<Integer, Integer>();
+            afromMap.put(1,atimeMap);
+            messageScheduled.put(2,afromMap);
+            afromMap = new HashMap<Integer, Map<Integer, Integer>>();
+            atimeMap = new HashMap<Integer, Integer>();
+            afromMap.put(1,atimeMap);
+            messageScheduled.put(3,afromMap);
+            for (End neighbor: NODE_MAP.get(1).getRoutingTable().getPeers()) {
+                Map<Integer, Map<Integer, Integer>> fromMap = new HashMap<Integer, Map<Integer, Integer>>();
+                Map<Integer, Integer> timeMap = new HashMap<Integer, Integer>();
+                fromMap.put(neighbor.getNodeID(),timeMap);
+                messageScheduled.put(2,fromMap);
+            }
+            for (End neighbor: NODE_MAP.get(1).getRoutingTable().getPeers()) {
+                Map<Integer, Integer> timeMap = new HashMap<Integer, Integer>();
+                messageScheduled.get(2).put(neighbor.getNodeID(),timeMap);
+            }
+            for (End neighbor: NODE_MAP.get(1).getRoutingTable().getPeers()) {
+                Map<Integer, Integer> timeMap = new HashMap<Integer, Integer>();
+                messageScheduled.get(3).put(neighbor.getNodeID(),timeMap);
+            }
+            messageScheduled.get(2).remove(1);
+            long startSchduTime = System.currentTimeMillis();
+            SMR3Scheduling.main((int) PBFTBLOCKINTERVAL);
+            long endSchedulingTime = System.currentTimeMillis();
+            System.out.println("Total time taken: " + (endSchedulingTime - startSchduTime));
+        }
         // Designates a random node (nodes in list are randomized) to mint the genesis block
     }
     public static int generateLinkDelay(double[] distribution){

@@ -184,7 +184,7 @@ public class NetworkConfiguration {
   };
 
     /**
-     * 链路延迟的分布 8均值 3sigma的正态 但是数值还要除以2
+     * 链路延迟的分布 8均值 3sigma的正态 但是数值还要乘以DELAYCOEFFICIENT
      */
     public static final double[] LINKDELAY_DISTRIBUTION = {
             0.0038,    0.0047,    0.0056,    0.0068,    0.0082,    0.0098,    0.0117,    0.0139,    0.0164,    0.0194,    0.0228,    0.0266,    0.0310,    0.0359,    0.0415,    0.0478,    0.0548,
@@ -225,7 +225,7 @@ public class NetworkConfiguration {
     //         0.7683,    0.8247,    0.8715,    0.9088,    0.9374,    0.9585,    0.9734,    0.9836,    0.9902,    0.9944,    0.9969,    0.9983,    0.9991,    0.9996,    0.9998,    0.9999,    1.0000
     // };
     public static final double DELAYCOEFFICIENT = 0.1;
-    public static final double NETDELAYCOEFFICIENT = 0.66;
+    public static final double NETDELAYCOEFFICIENT = 0.33;
 
     // public static final double[] LINKDELAY_DISTRIBUTION = {
     //         0.005,          0.010,          0.015,          0.020,          0.025,

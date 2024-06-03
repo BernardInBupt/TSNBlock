@@ -36,6 +36,11 @@ public class SimulationConfiguration {
     public static final long INTERVAL = 1000 * 60 * TIMECONSTANT;//1000*60;//1000*30*5;//1000*60*10;
     public static final long  PBFTBLOCKINTERVAL = 1000 * TIMECONSTANT;
 
+
+    /**
+     * MESSAGESCHEDULEDMODE     MESSAGESCHEDULEDMODE = true代表启动应用层调度。
+     */
+    public static final boolean MESSAGESCHEDULEDMODE = true;
     /**
      * PRINTOUT       Maybe flow-block
      * PRINTADDBLOCK  add-block  node's add-block event.Not for Network
@@ -104,7 +109,7 @@ public class SimulationConfiguration {
     }
     public static final int BANDWIDTH = 1000 * 1000000 / 8;//千兆带宽 最小帧长度64字节
     public static final int PORTQUEUESIZE = 8;// 参考H3C H3C IE4320-10S L2工业以太网交换机主机
-    public static final int PORTQUEUELENGTHLIMIT = 100;// 没有参考
+    public static final int PORTQUEUELENGTHLIMIT = 50;// 没有参考
     public static final boolean ENABLE_OUTPUTPORT_CONGESTION = false;// 是否考虑输出队列拥塞
     public static final boolean ENABLE_INPUTPORT_CONGESTION = true;// 是否考虑输入队列拥塞
     public final int MTU = 1500 ;//1500字节 https://info.support.huawei.com/info-finder/encyclopedia/zh/MTU.html
@@ -119,7 +124,7 @@ public class SimulationConfiguration {
      * The block height when a simulation ends.
      */
     //TODO revert
-    public static final int END_BLOCK_HEIGHT = 100;//00;
+    public static final int END_BLOCK_HEIGHT = 1000;//00;
     //10k 10000
 
     /**

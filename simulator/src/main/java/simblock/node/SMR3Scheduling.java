@@ -5,6 +5,7 @@ import simblock.node.node.NetDev;
 
 import java.util.*;
 
+import static simblock.node.node.End.messageScheduled;
 import static simblock.node.node.Node.NODE_MAP;
 import static simblock.node.routing.AbstractRoutingTable.*;
 import static simblock.settings.SimulationConfiguration.*;
@@ -144,6 +145,14 @@ public class SMR3Scheduling {
         //     System.out.println(ScheduledRequestQueue.remove());
         // }
         printNetDevProcessCapacity();
+        for (ScheduledRequest r: ScheduledRequestQueue) {
+            // System.out.println("phase "+r.phase+"from "+r.from.getNodeID()+"to "+r.to.getNodeID());
+            messageScheduled.get(r.phase).get(r.from.getNodeID()).put(r.to.getNodeID(), r.schduledTime);
+        }
+        // while(!ScheduledRequestQueue.isEmpty()) {
+        //     System.out.println(ScheduledRequestQueue.remove());
+        // }
+
         System.out.println("DeterminePBFTRequest Finished");
     }
     public static int getNextCycleTime(int time){

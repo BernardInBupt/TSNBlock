@@ -19,6 +19,8 @@ package simblock.node.task;
 import simblock.node.structure.Block;
 import simblock.node.node.ElectEnd;
 
+import static simblock.settings.SimulationConfiguration.*;
+
 /**
  * The type Mining task.
  */
@@ -31,7 +33,16 @@ public class PBFTVoteBlockTask extends PBFTVoteTask {
    * The {@link Block} that is sent.
    */
   private final Block block;
-
+  public int getLength(){
+    if(getPhase()==1)
+      return dataSizePP;
+    if(getPhase()==2)
+      return dataSizeP;
+    if(getPhase()==3)
+      return dataSizeC;
+    return 64;
+    // return 1024 * 1024; //1MB
+  }
   /**
    * Instantiates a new Mining task.
    *

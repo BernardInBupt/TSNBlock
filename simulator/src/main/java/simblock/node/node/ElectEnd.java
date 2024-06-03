@@ -1,5 +1,6 @@
 package simblock.node.node;
 
+import simblock.node.SMR3Scheduling;
 import simblock.node.structure.*;
 import simblock.node.consensus.AbstractConsensusAlgo;
 import simblock.node.routing.AbstractRoutingTable;
@@ -20,7 +21,7 @@ public class ElectEnd extends End {
     public final Integer makeVoteProcessDuration = MAKEVOTEPROCESSDURATION;
     public final Map<DataBlock, Map<Integer,Integer>>theVoteCount = new HashMap<>();//
     public final HashSet<PBFTVoteBlockTask> theVoteBlockTasksWAITingPrimary = new HashSet<>();
-
+    protected long LeaderRaiseTime = 0;
     /**
      * Instantiates a new Node.
      * @param nodeID            the node id
@@ -123,7 +124,18 @@ public class ElectEnd extends End {
                 // 寻找全部其他节点
                 for (Node electNode:getPeers()){
                     // 向其他节点发送Prepare
-                    putTask(new PBFTVoteBlockTask(this, (ElectEnd) electNode, ((Block)dataBlock), makeVoteProcessDuration, 1));
+                    if(MESSAGESCHEDULEDMODE){
+                        if(messageScheduled.get(1).get(this.nodeID).containsKey(electNode.getNodeID())){
+                            putTaskAbsoluteTime(new PBFTVoteBlockTask(this, (ElectEnd) electNode, ((Block)dataBlock), makeVoteProcessDuration, 1),
+                                    LeaderRaiseTime+messageScheduled.get(1).get(this.nodeID).get(electNode.getNodeID()));
+                        }
+                        else{
+                            System.out.println("Error"+electNode.getNodeID());
+                            putTask(new PBFTVoteBlockTask(this, (ElectEnd) electNode, ((Block)dataBlock), makeVoteProcessDuration, 1));
+                        }
+                    }else{
+                        putTask(new PBFTVoteBlockTask(this, (ElectEnd) electNode, ((Block)dataBlock), makeVoteProcessDuration, 1));
+                    }
                     DEBUGGER_TEXT_FILE.println("NodeFrom:"+this.nodeID+" NodeTo:"+electNode.getNodeID()+" Phase:"+phase+" Duration:"+getDistance(this,electNode));
                 }
                 receivedBlock.add((Block) dataBlock);
@@ -230,6 +242,11 @@ public class ElectEnd extends End {
      */
     public void doSchedule(AbstractScheduledTask task) {
         if(task instanceof LeaderRaisePBFTProposalTask){
+            LeaderRaiseTime = getCurrentTime();
+            if(LeaderRaiseTime % PBFTBLOCKINTERVAL!= 0){
+                System.out.println("LeaderRaiseTime:"+LeaderRaiseTime+" WARN :LeaderRaiseTime exceed");
+                SMR3Scheduling.main((int) PBFTBLOCKINTERVAL);
+            }
             PBFTBlock createdBlock = new PBFTBlock((PBFTBlock) this.block, this, getCurrentTime(), 160L, this.TxnPool);
             if(createdBlock.getHeight()%100 == 0){
                 System.out.println("Simulation Height:" + createdBlock.getHeight());

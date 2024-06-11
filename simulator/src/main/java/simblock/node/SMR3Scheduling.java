@@ -164,7 +164,7 @@ public class SMR3Scheduling {
         // while(!ScheduledRequestQueue.isEmpty()) {
         //     System.out.println(ScheduledRequestQueue.remove());
         // }
-        // printNetDevProcessCapacity();
+        printNetDevProcessCapacity();
         for (ScheduledRequest r: ScheduledRequestQueue) {
             // System.out.println("phase "+r.phase+"from "+r.from.getNodeID()+"to "+r.to.getNodeID());
             messageScheduled.get(r.phase).get(r.from.getNodeID()).put(r.to.getNodeID(), r.schduledTime);
@@ -322,10 +322,10 @@ public class SMR3Scheduling {
                     ToleranceQueueLen = (int)(0.8*PORTQUEUELENGTHLIMIT);
                     // System.out.println("Warn: time_shift overflow,ToleranceQueueLen:"+ToleranceQueueLen);
                 }
-                if(time_shift > (5.0 * CYCLE) && ToleranceQueueLen==(int)(0.8*PORTQUEUELENGTHLIMIT)){
+                // if(time_shift > (5.0 * CYCLE) && ToleranceQueueLen==(int)(0.8*PORTQUEUELENGTHLIMIT)){
                     // ToleranceQueueLen = PORTQUEUELENGTHLIMIT;
-                    System.out.println("Warn: time_shift overflow,ToleranceQueueLen:"+ToleranceQueueLen);
-                }
+                    // System.out.println("Warn: time_shift overflow,ToleranceQueueLen:"+ToleranceQueueLen);
+                // }
                 if(time_shift>MAXTIMESHIFT){
                     MAXTIMESHIFT = time_shift;
                 }
@@ -339,13 +339,20 @@ public class SMR3Scheduling {
     }
     public static void printNetDevProcessCapacity(){
         // 通过迭代器按升序输出键值对
-        for(NetDev dev:SIMULATED_NET_DEVS){
-            for (Map.Entry<Integer, Map<Integer, Integer>> PortEntry : NetDevProcessCapacity.get(dev.getNodeID()).entrySet()) {
-                for (Map.Entry<Integer, Integer> CycleEntry : PortEntry.getValue().entrySet()) {
-                    System.out.println(dev.getNodeID() + ": " + PortEntry.getKey() + ": " + CycleEntry.getKey() + ": " + CycleEntry.getValue());
+        try {
+            PrintWriter NETDEVPROCESSCAPACITY_TEXT_FILE = new PrintWriter(
+                    new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./netdevprocesscapacity%d.json",SimulationEpoch))))));
+            for(NetDev dev:SIMULATED_NET_DEVS){
+                for (Map.Entry<Integer, Map<Integer, Integer>> PortEntry : NetDevProcessCapacity.get(dev.getNodeID()).entrySet()) {
+                    for (Map.Entry<Integer, Integer> CycleEntry : PortEntry.getValue().entrySet()) {
+                        NETDEVPROCESSCAPACITY_TEXT_FILE.println(dev.getNodeID() + ": " + PortEntry.getKey() + ": " + CycleEntry.getKey() + ": " + CycleEntry.getValue());
+                    }
                 }
             }
+        } catch (IOException e) {
+            throw new RuntimeException(e);
         }
+
     }
     public static boolean checkQueueAvailable(int nextNextDevID, int prevNextDevID, int theCycleProcess){
         int queueNum = NetDevProcessCapacity.get(nextNextDevID).get(((NetDevCoreTable)NODE_MAP.get(nextNextDevID).getRoutingTable()).nodeMacPortMap.get(prevNextDevID)).get(theCycleProcess);

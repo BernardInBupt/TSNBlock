@@ -29,9 +29,7 @@ package simblock.simulator;
 //import org.json.JSONObject;
 
 import simblock.node.SMR3Scheduling;
-import simblock.node.consensus.AbstractConsensusAlgo;
 import simblock.node.node.*;
-import simblock.node.routing.AbstractRoutingTable;
 import simblock.node.structure.Block;
 import simblock.node.structure.PoW_GHOSTBlock;
 import simblock.node.task.AbstractMintingTask;
@@ -260,6 +258,9 @@ public class Main {
                             CONSENSUS_TEXT_FILE.println("Consensus Time: " + NodeEntry.getValue()%PBFTBLOCKINTERVAL );
                         }
                     }
+                    CONSENSUS_TEXT_FILE.println("SimulatedSendMes Times: " + getSimulatedSendMesTimes() );
+                    CONSENSUS_TEXT_FILE.println("SimulatedResendMes Times: " + getSimulatedResendMesTimes() );
+                    CONSENSUS_TEXT_FILE.println("ReSend Rate: " + (double)getSimulatedResendMesTimes()/getSimulatedSendMesTimes() );
                     CONSENSUS_TEXT_FILE.close();
                 }catch (IOException e) {
                     e.printStackTrace();

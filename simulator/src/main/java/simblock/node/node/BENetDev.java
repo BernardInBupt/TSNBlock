@@ -8,6 +8,7 @@ import java.util.Queue;
 
 import static simblock.node.routing.AbstractRoutingTable.next;
 import static simblock.settings.SimulationConfiguration.*;
+import static simblock.simulator.Simulator.addSimulatedResendMesTimes;
 import static simblock.simulator.Timer.getCurrentTime;
 import static simblock.simulator.Timer.putTask;
 import static simblock.simulator.Main.DEBUGGER_TEXT_FILE;
@@ -216,6 +217,8 @@ public class BENetDev extends NetDev {
         message.ReSetSelfNode();
         putTask(message, (RTT - getCurrentTime() + message.StartTime));
         message.StartTime = message.StartTime + RTT;
+        System.out.println("reTransmission:" + message.StartTime);
+        addSimulatedResendMesTimes();
     }
 
 }

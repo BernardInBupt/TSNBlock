@@ -44,6 +44,23 @@ public class Simulator {
   public static final ArrayList<NetDev> SIMULATED_NET_DEVS = new ArrayList<>();
   public static final Map<Integer,Node> SIMULATED_NODES_MAP = new HashMap<>();
 
+  private static int SIMULATED_SENDMES_TIMES = 0;
+  private static int SIMULATED_RESENDMES_TIMES = 0;
+  public static int getSimulatedSendMesTimes() {
+    return SIMULATED_SENDMES_TIMES;
+  }
+  public static void addSimulatedSendMesTimes() {
+    SIMULATED_SENDMES_TIMES++;
+  }
+  public static int getSimulatedResendMesTimes() {
+    return SIMULATED_RESENDMES_TIMES;
+  }
+  public static void addSimulatedResendMesTimes() {
+    addSimulatedSendMesTimes();
+    SIMULATED_RESENDMES_TIMES++;
+  }
+
+
   /**
    * The target block interval in milliseconds.
    */

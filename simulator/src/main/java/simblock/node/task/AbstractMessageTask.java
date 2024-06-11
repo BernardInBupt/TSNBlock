@@ -18,6 +18,7 @@ package simblock.node.task;
 
 import static simblock.node.routing.AbstractRoutingTable.*;
 import static simblock.simulator.Simulator.SIMULATED_NODES_MAP;
+import static simblock.simulator.Simulator.addSimulatedSendMesTimes;
 import static simblock.simulator.Timer.getCurrentTime;
 import static simblock.simulator.Main.DEBUGGER_TEXT_FILE;
 
@@ -68,6 +69,7 @@ public abstract class AbstractMessageTask extends Task {
    */
   public AbstractMessageTask(End from, End to) {
     super(from);
+    addSimulatedSendMesTimes();
     this.from = from;
     this.to = to;
     this.StartTime = getCurrentTime();

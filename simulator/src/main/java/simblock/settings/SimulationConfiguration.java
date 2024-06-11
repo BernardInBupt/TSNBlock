@@ -21,7 +21,7 @@ package simblock.settings;
  */
 public class SimulationConfiguration {
     public static final int TIMECONSTANT = 1000;// 1 means millisecond, 1000 means microsecond
-    public static final int MAKEVOTEPROCESSDURATION = 20;
+    public static final int MAKEVOTEPROCESSDURATION = 0;
     public static final int NETDEVPROCESSDURATION = 10;
     public static final int NETDEVOUTPUTDELAY = 10;//为了防止下跳处理溢出，加入该值。
     public static final int INF = 99999 * TIMECONSTANT;
@@ -97,14 +97,14 @@ public class SimulationConfiguration {
      * The kind of routing table.
      */
     // public static final String HOPTABLE;//为什么TABLE变量可以这么使用？
-    public static String HOPTABLE;// 千万别二次修改
-    public static final String HOP = "simblock.node.node.DNNetDev";// DNNetDev
+    public static String NETDEVTABLE;// 千万别二次修改
+    public static final String NETDEV = "simblock.node.node.DNNetDev";// DNNetDev
     static {
-        if(HOP.equals("simblock.node.node.BENetDev")) {
-            HOPTABLE = "simblock.node.routing.BENetDevCoreTable";
+        if(NETDEV.equals("simblock.node.node.BENetDev")) {
+             NETDEVTABLE = "simblock.node.routing.BENetDevCoreTable";
         }
-        else if (HOP.equals("simblock.node.node.DNNetDev")){
-            HOPTABLE = "simblock.node.routing.DNNetDevCoreTable";
+        else if (NETDEV.equals("simblock.node.node.DNNetDev")){
+             NETDEVTABLE = "simblock.node.routing.DNNetDevCoreTable";
         }
     }
     public static final int BANDWIDTH = 1000 * 1000000 / 8;//千兆带宽 最小帧长度64字节

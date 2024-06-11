@@ -261,6 +261,8 @@ public class Main {
                     CONSENSUS_TEXT_FILE.println("SimulatedSendMes Times: " + getSimulatedSendMesTimes() );
                     CONSENSUS_TEXT_FILE.println("SimulatedResendMes Times: " + getSimulatedResendMesTimes() );
                     CONSENSUS_TEXT_FILE.println("ReSend Rate: " + (double)getSimulatedResendMesTimes()/getSimulatedSendMesTimes() );
+                    CONSENSUS_TEXT_FILE.println("MESSAGESCHEDULED MODE: " + MESSAGESCHEDULEDMODE);
+                    CONSENSUS_TEXT_FILE.println("MESSAGESCHEDULED MODE: " + MESSAGESCHEDULEDMODE);
                     CONSENSUS_TEXT_FILE.close();
                 }catch (IOException e) {
                     e.printStackTrace();
@@ -776,9 +778,9 @@ public class Main {
         int regionID = 1;
         NetDev newNetDev = null;
         try {
-            newNetDev = (NetDev) Class.forName(HOP).getConstructor(
+            newNetDev = (NetDev) Class.forName(NETDEV).getConstructor(
                     int.class, int.class, String.class, int.class).newInstance(
-                            numNodes + regionID, regionID , HOPTABLE, regionSizeList.get(0));
+                            numNodes + regionID, regionID , NETDEVTABLE, regionSizeList.get(0));
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -808,9 +810,9 @@ public class Main {
                 if(!regionSizeList.isEmpty()){
                     regionID++;
                     try {
-                        newNetDev = (NetDev) Class.forName(HOP).getConstructor(
+                        newNetDev = (NetDev) Class.forName(NETDEV).getConstructor(
                                 int.class, int.class, String.class, int.class).newInstance(
-                                numNodes + regionID, regionID , HOPTABLE, regionSizeList.get(0));
+                                numNodes + regionID, regionID , NETDEVTABLE, regionSizeList.get(0));
                     } catch (Exception e) {
                         e.printStackTrace();
                     }

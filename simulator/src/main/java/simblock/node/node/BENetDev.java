@@ -215,9 +215,9 @@ public class BENetDev extends NetDev {
     // * 超时重传
     public void reTransmission(AbstractMessageTask message){
         message.ReSetSelfNode();
-        putTask(message, (RTT - getCurrentTime() + message.StartTime));
+        putTask(message, (int)(RTT - getCurrentTime() + message.StartTime));
         message.StartTime = message.StartTime + RTT;
-        System.out.println("reTransmission:" + message.StartTime);
+        DEBUGGER_TEXT_FILE.println("reTransmission:" + message.StartTime);
         addSimulatedResendMesTimes();
     }
 

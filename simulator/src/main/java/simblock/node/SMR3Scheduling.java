@@ -293,7 +293,7 @@ public class SMR3Scheduling {
                     // theCycleProcess = getProcessCycle(preDDL);
                     r.scheduledRequest.schduledTime = r.startTime + time_shift;
                     ScheduledRequestQueue.add(r.scheduledRequest);
-                    r.completeTime = MAKEVOTEPROCESSDURATION + r.startTime + time_shift + r.delay + 2 * CYCLE;//TODO 是否CYCLE化
+                    r.completeTime = getNextCycleTime(MAKEVOTEPROCESSDURATION + r.startTime + time_shift) + (occupationCycles.keySet().size())*CYCLE + distanceGraph[prevNextDevID -1][nextNextDevID -1];//TODO 是否CYCLE化
                     if(phase == 1){
                         for(End neighbor:r.scheduledRequest.to.getPeers()){
                             NextPhaseQueue.add(new Request(dataSizeP,r.completeTime, -1, distanceGraph_Node(r.scheduledRequest.to, neighbor),
@@ -322,10 +322,10 @@ public class SMR3Scheduling {
                     ToleranceQueueLen = (int)(0.8*PORTQUEUELENGTHLIMIT);
                     // System.out.println("Warn: time_shift overflow,ToleranceQueueLen:"+ToleranceQueueLen);
                 }
-                // if(time_shift > (5.0 * CYCLE) && ToleranceQueueLen==(int)(0.8*PORTQUEUELENGTHLIMIT)){
-                    // ToleranceQueueLen = PORTQUEUELENGTHLIMIT;
-                    // System.out.println("Warn: time_shift overflow,ToleranceQueueLen:"+ToleranceQueueLen);
-                // }
+                if(time_shift > (5.0 * CYCLE) && ToleranceQueueLen==(int)(0.8*PORTQUEUELENGTHLIMIT)){
+                    ToleranceQueueLen = PORTQUEUELENGTHLIMIT;
+                    System.out.println("Warn: time_shift overflow,ToleranceQueueLen:"+ToleranceQueueLen);
+                }
                 if(time_shift>MAXTIMESHIFT){
                     MAXTIMESHIFT = time_shift;
                 }
@@ -357,11 +357,15 @@ public class SMR3Scheduling {
     public static boolean checkQueueAvailable(int nextNextDevID, int prevNextDevID, int theCycleProcess){
         int queueNum = NetDevProcessCapacity.get(nextNextDevID).get(((NetDevCoreTable)NODE_MAP.get(nextNextDevID).getRoutingTable()).nodeMacPortMap.get(prevNextDevID)).get(theCycleProcess);
         int queueCycleShift = 0;
-        while(queueNum >= 0){
+        boolean processStatus = false;
+        while(queueNum >= 0 || processStatus == false){
             if(NetDevProcessCapacity.get(nextNextDevID).containsKey(theCycleProcess + queueCycleShift)){
-                if(!(NetDevProcessCapacity.get(nextNextDevID).get(((NetDevCoreTable)NODE_MAP.get(nextNextDevID).getRoutingTable()).nodeMacPortMap.get(prevNextDevID)).get(theCycleProcess + queueCycleShift) <= PORTQUEUELENGTHLIMIT)){
+                if(!(NetDevProcessCapacity.get(nextNextDevID).get(((NetDevCoreTable)NODE_MAP.get(nextNextDevID).getRoutingTable()).nodeMacPortMap.get(prevNextDevID)).get(theCycleProcess + queueCycleShift) < PORTQUEUELENGTHLIMIT)){
                     return false;
                 }
+            }
+            else{
+                processStatus = true;
             }
             queueNum--;
             queueCycleShift++;

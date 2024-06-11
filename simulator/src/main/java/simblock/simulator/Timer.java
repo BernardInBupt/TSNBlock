@@ -143,7 +143,7 @@ public class Timer {
       ScheduledTask currentScheduledTask = taskQueue.poll();
       Task currentTask = currentScheduledTask.getTask();
       if (currentScheduledTask.getScheduledTime() < currentTime) {
-        System.out.println("Error Time-Travel RunTask:" + currentTask + "\tscheduledTime:" + currentTime + "\tCurrentTime:" + getCurrentTime());
+        System.out.println("Error Time-Travel RunTask:" + currentTask + "\tscheduledTime:" + currentScheduledTask.getScheduledTime() + "\tCurrentTime:" + getCurrentTime());
       }
       currentTime = currentScheduledTask.getScheduledTime();// 先走时间再执行任务
 
@@ -192,11 +192,14 @@ public class Timer {
    * @param task the task
    * @param duration the duration
    */
-  public static void putTask(Task task, long duration) {// TODO 可以改成int，如果內存不够时
+  public static void putTask(Task task, int duration) {// TODO 可以改成int，如果內存不够时
     putTaskAbsoluteTime(task, currentTime + task.getDuration() + duration);
   }
   public static void putTask(Task task) {
     putTaskAbsoluteTime(task, currentTime + task.getDuration());
+  }
+  public static void putScheduledMesTask(Task task, long scheduledTime) {
+    putTaskAbsoluteTime(task, scheduledTime + task.getDuration());
   }
 
   /**

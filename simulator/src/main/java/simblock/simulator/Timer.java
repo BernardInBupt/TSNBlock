@@ -142,7 +142,11 @@ public class Timer {
       // Get the next ScheduledTask
       ScheduledTask currentScheduledTask = taskQueue.poll();
       Task currentTask = currentScheduledTask.getTask();
+      if (currentScheduledTask.getScheduledTime() < currentTime) {
+        System.out.println("Error Time-Travel RunTask:" + currentTask + "\tscheduledTime:" + currentTime + "\tCurrentTime:" + getCurrentTime());
+      }
       currentTime = currentScheduledTask.getScheduledTime();// 先走时间再执行任务
+
       if(ENABLE_RUNTASK_DEBUGGERLOG)
         if(!(currentTask instanceof PBFTVoteBlockTask))
           DEBUGGER_TEXT_FILE.println("RunTask:" + currentTask + "\tscheduledTime:" + currentTime);

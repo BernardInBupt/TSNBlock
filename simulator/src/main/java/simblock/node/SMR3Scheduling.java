@@ -2,6 +2,7 @@ package simblock.node;
 
 import simblock.node.node.End;
 import simblock.node.node.NetDev;
+import simblock.node.routing.NetDevCoreTable;
 
 import java.util.*;
 
@@ -31,7 +32,7 @@ public class SMR3Scheduling {
 
 
     private static Map<Integer, Map<Integer, Integer>> NetDevCapacity = new HashMap<Integer, Map<Integer, Integer>>();
-    private static Map<Integer, Map<Integer, Integer>> NetDevProcessCapacity = new HashMap<Integer, Map<Integer, Integer>>();
+    private static Map<Integer, Map<Integer, Map<Integer, Integer>>> NetDevProcessCapacity = new HashMap<Integer, Map<Integer, Map<Integer, Integer>>>();//ID-Port-Cycle-Occupy
     private static final Map<Integer,Integer> VoteCountP = new HashMap<>();//
     private static final Map<Integer,Integer> VoteCountC = new HashMap<>();//
     private static final PriorityQueue<ScheduledRequest> ScheduledRequestQueue = new PriorityQueue<>();
@@ -101,8 +102,17 @@ public class SMR3Scheduling {
 
     public static void main(int MAXTIME) {
         for(NetDev dev:SIMULATED_NET_DEVS){
-            NetDevCapacity.put(dev.getNodeID(),new HashMap<>());
-            NetDevProcessCapacity.put(dev.getNodeID(),new TreeMap<>());
+            // for (Map.Entry<Integer, Integer> CycleEntry : ((NetDevCoreTable)dev.getRoutingTable()).nodeMacPortMap.entrySet()) {
+            //
+            // }
+            //Map<Integer, Map<Integer, Map<Integer, Integer>>>
+            Map<Integer, Map<Integer, Integer>> tempNetDevProcessCapacity = new HashMap<>();
+            for(int index = 0; index < ((NetDevCoreTable)dev.getRoutingTable()).nodeMacPortMap.keySet().size(); index++){
+                tempNetDevProcessCapacity.put(index, new HashMap<>());
+            }
+            NetDevProcessCapacity.put(dev.getNodeID(), tempNetDevProcessCapacity);
+
+            NetDevCapacity.put(dev.getNodeID(),new HashMap<>());// 没有使用
         }
         for(End end:SIMULATED_ENDS){
             VoteCountP.put(end.getNodeID() ,0);
@@ -144,7 +154,7 @@ public class SMR3Scheduling {
         // while(!ScheduledRequestQueue.isEmpty()) {
         //     System.out.println(ScheduledRequestQueue.remove());
         // }
-        printNetDevProcessCapacity();
+        // printNetDevProcessCapacity();
         for (ScheduledRequest r: ScheduledRequestQueue) {
             // System.out.println("phase "+r.phase+"from "+r.from.getNodeID()+"to "+r.to.getNodeID());
             messageScheduled.get(r.phase).get(r.from.getNodeID()).put(r.to.getNodeID(), r.schduledTime);
@@ -160,46 +170,47 @@ public class SMR3Scheduling {
         // return time;
     }
     public static void DeterminePhase(PriorityQueue<Request> PhaseQueue, PriorityQueue<Request> NextPhaseQueue, int MAXTIME,int phase){
-        Map<Integer, Set<Integer>> occupation = new HashMap<>();
+        Map<Integer, Map<Integer, Set<Integer>>> occupation = new HashMap<>();//记录队列占用情况 NetDevID-Port-Cycles
         int MAXTIMESHIFT = 0 ;
         for(Request r : PhaseQueue) {
             occupation.clear();
             int time_shift = 0;
             int theCycleProcess;
-            int nextNextDevID = r.scheduledRequest.from.getNodeID();
-            int prevNextDevID = r.scheduledRequest.from.getNodeID();
+            int nextNextDevID = r.scheduledRequest.from.getNodeID();// 当前检查资源的设备ID
+            int prevNextDevID = r.scheduledRequest.from.getNodeID();// 当前检查资源的设备上游设备ID
             int preDDL = 0;
-            int ToleranceQueueLen = 20;
+            int ToleranceQueueLen = (int)(0.5*PORTQUEUELENGTHLIMIT);
             nextNextDevID = next[prevNextDevID - 1][r.scheduledRequest.to.getNodeID() - 1] + 1;
             preDDL = (MAKEVOTEPROCESSDURATION + r.startTime + time_shift + distanceGraph[prevNextDevID -1][nextNextDevID -1] + (r.dataSize / RESERVED_BANDWIDTH));
             theCycleProcess = getProcessCycle(preDDL);
-            while (time_shift < MAXTIME){
+            while (time_shift < MAXTIME){//对一个time_shift遍历所有节点检查是否有空闲资源，没有资源则增加time_shift
                 if (NODE_MAP.get(nextNextDevID).identify()!="End"){//未安排完成，继续安排
-                    // if(theCycleProcess==1001){
-                    //     printNetDevProcessCapacity();
-                    //     System.out.println("OVER");
-                    // }
-                    if(!NetDevProcessCapacity.get(nextNextDevID).containsKey(theCycleProcess)){//下一节点有空闲带宽资源，安排
-                        NetDevProcessCapacity.get(nextNextDevID).put(theCycleProcess, 0);
-                        occupation.put(nextNextDevID, new HashSet<>());
-                        occupation.get(nextNextDevID).add(theCycleProcess);
+                    if(!NetDevProcessCapacity.get(nextNextDevID).get(((NetDevCoreTable)NODE_MAP.get(nextNextDevID).getRoutingTable()).nodeMacPortMap.get(prevNextDevID)).containsKey(theCycleProcess)){//下一节点有空闲且不用排队的带宽资源，安排
+                        NetDevProcessCapacity.get(nextNextDevID).get(((NetDevCoreTable)NODE_MAP.get(nextNextDevID).getRoutingTable()).nodeMacPortMap.get(prevNextDevID)).put(theCycleProcess, 0);
+                        Map<Integer, Set<Integer>> tempOccupationMap = new HashMap<>();
+                        tempOccupationMap.put(((NetDevCoreTable)NODE_MAP.get(nextNextDevID).getRoutingTable()).nodeMacPortMap.get(prevNextDevID), new HashSet<>());
+                        occupation.put(nextNextDevID, tempOccupationMap);
+                        occupation.get(nextNextDevID).get(((NetDevCoreTable)NODE_MAP.get(nextNextDevID).getRoutingTable()).nodeMacPortMap.get(prevNextDevID)).add(theCycleProcess);// 加入队列占用情况
                         prevNextDevID = nextNextDevID;
                         nextNextDevID = next[prevNextDevID - 1][r.scheduledRequest.to.getNodeID() - 1] + 1;
                         preDDL = getNextCycleTime(preDDL) + NETDEVOUTPUTDELAY + (r.dataSize / RESERVED_BANDWIDTH) + distanceGraph[prevNextDevID -1][nextNextDevID -1] + (r.dataSize / RESERVED_BANDWIDTH);
                         theCycleProcess = getProcessCycle(preDDL);
-                    }else if(NetDevProcessCapacity.get(nextNextDevID).get(theCycleProcess)<=ToleranceQueueLen&&
-                            checkQueueAvailable(nextNextDevID, theCycleProcess)){
-                        occupation.put(nextNextDevID, new HashSet<>());
-                        int queueNum = NetDevProcessCapacity.get(nextNextDevID).get(theCycleProcess);
+                    }else if(NetDevProcessCapacity.get(nextNextDevID).get(((NetDevCoreTable)NODE_MAP.get(nextNextDevID).getRoutingTable()).nodeMacPortMap.get(prevNextDevID)).get(theCycleProcess)<=ToleranceQueueLen&&
+                            checkQueueAvailable(nextNextDevID, prevNextDevID, theCycleProcess)){//下一节点有空闲但需要排队的带宽资源，安排
+                        Map<Integer, Set<Integer>> tempOccupationMap = new HashMap<>();
+                        tempOccupationMap.put(((NetDevCoreTable)NODE_MAP.get(nextNextDevID).getRoutingTable()).nodeMacPortMap.get(prevNextDevID), new HashSet<>());
+                        occupation.put(nextNextDevID, tempOccupationMap);
+                        int queueNum = NetDevProcessCapacity.get(nextNextDevID).get(((NetDevCoreTable)NODE_MAP.get(nextNextDevID).getRoutingTable()).nodeMacPortMap.get(prevNextDevID)).get(theCycleProcess);
                         int queueCycleShift = 0;
                         while(queueNum >= 0){
-                            if(NetDevProcessCapacity.get(nextNextDevID).containsKey(theCycleProcess + queueCycleShift)){
-                                NetDevProcessCapacity.get(nextNextDevID).put(theCycleProcess + queueCycleShift, NetDevProcessCapacity.get(nextNextDevID).get(theCycleProcess + queueCycleShift) + 1);
+                            if(NetDevProcessCapacity.get(nextNextDevID).get(((NetDevCoreTable)NODE_MAP.get(nextNextDevID).getRoutingTable()).nodeMacPortMap.get(prevNextDevID)).containsKey(theCycleProcess + queueCycleShift)){
+                                NetDevProcessCapacity.get(nextNextDevID).get(((NetDevCoreTable)NODE_MAP.get(nextNextDevID).getRoutingTable()).nodeMacPortMap.get(prevNextDevID)).
+                                        put(theCycleProcess + queueCycleShift, NetDevProcessCapacity.get(nextNextDevID).get(((NetDevCoreTable)NODE_MAP.get(nextNextDevID).getRoutingTable()).nodeMacPortMap.get(prevNextDevID)).get(theCycleProcess + queueCycleShift) + 1);
                             }
                             else{
-                                NetDevProcessCapacity.get(nextNextDevID).put(theCycleProcess + queueCycleShift, 0);
+                                NetDevProcessCapacity.get(nextNextDevID).get(((NetDevCoreTable)NODE_MAP.get(nextNextDevID).getRoutingTable()).nodeMacPortMap.get(prevNextDevID)).put(theCycleProcess + queueCycleShift, 0);
                             }
-                            occupation.get(nextNextDevID).add(theCycleProcess + queueCycleShift);
+                            occupation.get(nextNextDevID).get(((NetDevCoreTable)NODE_MAP.get(nextNextDevID).getRoutingTable()).nodeMacPortMap.get(prevNextDevID)).add(theCycleProcess);// 加入队列占用情况
                             queueNum--;
                             queueCycleShift++;
                         }
@@ -208,6 +219,7 @@ public class SMR3Scheduling {
                         preDDL = getNextCycleTime(preDDL) + NETDEVOUTPUTDELAY + (r.dataSize / RESERVED_BANDWIDTH) + distanceGraph[prevNextDevID -1][nextNextDevID -1] + (r.dataSize / RESERVED_BANDWIDTH);
                         theCycleProcess = getProcessCycle(preDDL);
                     }else{//下一节点没有资源，增加偏移，重新安排
+                        // 从头开始检查节点资源
                         time_shift += PROCESSCYCLE;
                         prevNextDevID = r.scheduledRequest.from.getNodeID();
                         nextNextDevID = next[prevNextDevID - 1][r.scheduledRequest.to.getNodeID() - 1] + 1;
@@ -215,16 +227,21 @@ public class SMR3Scheduling {
                         theCycleProcess = getProcessCycle(preDDL);
                         //TODO 37 35
                         //TODO 15001 15002
-                        occupation.forEach((key, value) -> {
-                            for(int slot:value){
-                                if(NetDevProcessCapacity.get(key).get(slot)==0){
-                                    NetDevProcessCapacity.get(key).remove(slot);
-                                }
-                                else{
-                                    NetDevProcessCapacity.get(key).put(slot, NetDevProcessCapacity.get(key).get(slot) - 1);
+                        // 撤回队列占用情况
+                        for (Map.Entry<Integer, Map<Integer, Set<Integer>>> NetDevEntry : occupation.entrySet()) {
+                            for (Map.Entry<Integer, Set<Integer>> PortEntry : NetDevEntry.getValue().entrySet()) {
+                                for(int slot:PortEntry.getValue()){
+                                    if(NetDevProcessCapacity.get(NetDevEntry.getKey()).get(PortEntry.getKey()).get(slot)==0){
+                                        NetDevProcessCapacity.get(NetDevEntry.getKey()).get(PortEntry.getKey()).remove(slot);
+                                    }
+                                    else{
+                                        NetDevProcessCapacity.get(NetDevEntry.getKey()).get(PortEntry.getKey()).
+                                                put(slot, NetDevProcessCapacity.get(NetDevEntry.getKey()).get(PortEntry.getKey()).get(slot) - 1);
+                                    }
                                 }
                             }
-                        });
+                        }
+
                         occupation.clear();
                     }
                 }
@@ -255,28 +272,14 @@ public class SMR3Scheduling {
                     }
                     break;
                 }
-                if(time_shift > (0.5 * CYCLE) && ToleranceQueueLen==20){
+                if(time_shift > (0.5 * CYCLE) && ToleranceQueueLen==(int)(0.5*PORTQUEUELENGTHLIMIT)){
                     time_shift = 0;
-                    ToleranceQueueLen = 50;
-                    // System.out.println("Warn time_shift overflow");
+                    ToleranceQueueLen = (int)(0.8*PORTQUEUELENGTHLIMIT);
+                    System.out.println("Warn: time_shift overflow,ToleranceQueueLen:"+ToleranceQueueLen);
                 }
-                if(time_shift > (1.0 * CYCLE) && ToleranceQueueLen==50){
-                    time_shift = 0;
-                    ToleranceQueueLen = 100;
-                    // System.out.println("WARN time_shift overflow");
-                }
-                if(time_shift > (2.0 * CYCLE) && ToleranceQueueLen==30){
-
-                    // System.out.println("ERROR time_shift overflow");
-                }
-                if(time_shift > (5.0 * CYCLE)){
-                    // printNetDevProcessCapacity();
-                    // System.out.println("OVER");
-                    // for(int i=-30; i<30; i++){
-                    //     if(NetDevProcessCapacity.get(next[r.scheduledRequest.from.getNodeID() - 1][r.scheduledRequest.to.getNodeID() - 1] + 1).containsKey(theCycleProcess+i)){
-                    //         System.out.println(NetDevProcessCapacity.get(next[r.scheduledRequest.from.getNodeID() - 1][r.scheduledRequest.to.getNodeID() - 1] + 1).get(theCycleProcess+i));
-                    //     }
-                    // }
+                if(time_shift > (5.0 * CYCLE) && ToleranceQueueLen==(int)(0.8*PORTQUEUELENGTHLIMIT)){
+                    ToleranceQueueLen = PORTQUEUELENGTHLIMIT;
+                    System.out.println("Warn: time_shift overflow,ToleranceQueueLen:"+ToleranceQueueLen);
                 }
                 if(time_shift>MAXTIMESHIFT){
                     MAXTIMESHIFT = time_shift;
@@ -292,17 +295,19 @@ public class SMR3Scheduling {
     public static void printNetDevProcessCapacity(){
         // 通过迭代器按升序输出键值对
         for(NetDev dev:SIMULATED_NET_DEVS){
-            for (Map.Entry<Integer, Integer> entry : NetDevProcessCapacity.get(dev.getNodeID()).entrySet()) {
-                System.out.println(entry.getKey() + ": " + entry.getValue());
+            for (Map.Entry<Integer, Map<Integer, Integer>> PortEntry : NetDevProcessCapacity.get(dev.getNodeID()).entrySet()) {
+                for (Map.Entry<Integer, Integer> CycleEntry : PortEntry.getValue().entrySet()) {
+                    System.out.println(dev.getNodeID() + ": " + PortEntry.getKey() + ": " + CycleEntry.getKey() + ": " + CycleEntry.getValue());
+                }
             }
         }
     }
-    public static boolean checkQueueAvailable(int nextNextDevID, int theCycleProcess){
-        int queueNum = NetDevProcessCapacity.get(nextNextDevID).get(theCycleProcess);
+    public static boolean checkQueueAvailable(int nextNextDevID, int prevNextDevID, int theCycleProcess){
+        int queueNum = NetDevProcessCapacity.get(nextNextDevID).get(((NetDevCoreTable)NODE_MAP.get(nextNextDevID).getRoutingTable()).nodeMacPortMap.get(prevNextDevID)).get(theCycleProcess);
         int queueCycleShift = 0;
         while(queueNum >= 0){
             if(NetDevProcessCapacity.get(nextNextDevID).containsKey(theCycleProcess + queueCycleShift)){
-                if(!(NetDevProcessCapacity.get(nextNextDevID).get(theCycleProcess + queueCycleShift) <= PORTQUEUELENGTHLIMIT)){
+                if(!(NetDevProcessCapacity.get(nextNextDevID).get(((NetDevCoreTable)NODE_MAP.get(nextNextDevID).getRoutingTable()).nodeMacPortMap.get(prevNextDevID)).get(theCycleProcess + queueCycleShift) <= PORTQUEUELENGTHLIMIT)){
                     return false;
                 }
             }

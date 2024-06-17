@@ -9,9 +9,8 @@ import java.util.Queue;
 import static simblock.node.routing.AbstractRoutingTable.next;
 import static simblock.settings.SimulationConfiguration.*;
 import static simblock.simulator.Simulator.addSimulatedResendMesTimes;
-import static simblock.simulator.Timer.getCurrentTime;
-import static simblock.simulator.Timer.putTask;
 import static simblock.simulator.Main.DEBUGGER_TEXT_FILE;
+import static simblock.simulator.Timer.*;
 
 public class BENetDev extends NetDev {
     final int BandWidth = BANDWIDTH;
@@ -66,7 +65,7 @@ public class BENetDev extends NetDev {
         // DEBUGGER_TEXT_FILE.println("NODEID:" + this.getNodeID()+"selfNode:" + message.getSelfNode().getNodeID() + "next ID:" + (next[message.getSelfNode().getNodeID() - 1][message.to.getNodeID() - 1]+1));
         int length = message.getLength();
         int ReceptionDelay = (int) Math.round((double) length / BandWidth * TIMECONSTANT + 1);// 不存在撞车collision
-        putTask(new ScheduledNetDevenInputQueueTask(this, ReceptionDelay, getCurrentTime()+ReceptionDelay, message), ReceptionDelay);
+        putTask(new ScheduledNetDevenInputQueueTask(this, ReceptionDelay, getCurrentTime()+ReceptionDelay, message));
 
     }
     public void doScheduledNetDevenInputQueueTask(AbstractScheduledTask task){
@@ -215,7 +214,7 @@ public class BENetDev extends NetDev {
     // * 超时重传
     public void reTransmission(AbstractMessageTask message){
         message.ReSetSelfNode();
-        putTask(message, (int)(RTT - getCurrentTime() + message.StartTime));
+        putScheduledMesTask(message, (int)(message.StartTime + RTT));
         message.StartTime = message.StartTime + RTT;
         DEBUGGER_TEXT_FILE.println("reTransmission:" + message.StartTime);
         addSimulatedResendMesTimes();

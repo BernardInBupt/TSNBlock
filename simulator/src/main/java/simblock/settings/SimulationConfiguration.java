@@ -38,7 +38,7 @@ public class SimulationConfiguration {
 
 
     /**
-     * MESSAGESCHEDULEDMODE     MESSAGESCHEDULEDMODE = true代表启动应用层调度。
+     * MESSAGESCHEDULEDMODE     MESSAGESCHEDULEDMODE = true 代表启动应用层调度。
      */
     public static final boolean MESSAGESCHEDULEDMODE = true;
     /**
@@ -132,9 +132,9 @@ public class SimulationConfiguration {
      */
     public static final long BLOCK_SIZE = 1048576;//535000;//6110;//8000;
     // 535000;//0.5MB  //10485760 10MB //1048576 1MB // 314573;//0.5MB
-    public static final int dataSizePP = 1024*1024;//1MB
-    public static final int dataSizeP = 1*1024;//1KB
-    public static final int dataSizeC = 1*1024;//1KB
+    public static final int DATA_SIZE_PP = 1024*1024;//1MB
+    public static final int DATA_SIZE_P = 1*1024;//1KB
+    public static final int DATA_SIZE_C = 1*1024;//1KB
 
 
 

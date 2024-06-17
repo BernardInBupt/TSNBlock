@@ -40,6 +40,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.*;
 
+import static simblock.node.node.ElectEnd.BlockConsensus;
 import static simblock.node.node.ElectEnd.NodeConsensus;
 import static simblock.node.node.End.messageScheduled;
 import static simblock.node.node.Node.NODE_MAP;
@@ -250,20 +251,31 @@ public class Main {
             //************************************//
             else{
                 try {
-                    PrintWriter CONSENSUS_TEXT_FILE = new PrintWriter(
-                            new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./Consensus%d.json",SimulationEpoch))))));
+                    PrintWriter NODE_CONSENSUS_TEXT_FILE = new PrintWriter(
+                            new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./NodeConsensus%d.txt",SimulationEpoch))))));
                     for (Map.Entry<Block, Map<ElectEnd, Long>> BlockEntry : NodeConsensus.entrySet()) {
                         for (Map.Entry<ElectEnd, Long> NodeEntry : BlockEntry.getValue().entrySet()) {
                             // DEBUGGER_TEXT_FILE.println("Block: " + BlockEntry.getKey() + "\t, Consensus Node Num: " + BlockEntry.getValue().size());
-                            CONSENSUS_TEXT_FILE.println("Consensus Time: " + NodeEntry.getValue()%PBFTBLOCKINTERVAL );
+                            NODE_CONSENSUS_TEXT_FILE.println("Consensus Time: " + NodeEntry.getValue()%PBFTBLOCKINTERVAL );
                         }
                     }
-                    CONSENSUS_TEXT_FILE.println("SimulatedSendMes Times: " + getSimulatedSendMesTimes() );
-                    CONSENSUS_TEXT_FILE.println("SimulatedResendMes Times: " + getSimulatedResendMesTimes() );
-                    CONSENSUS_TEXT_FILE.println("ReSend Rate: " + (double)getSimulatedResendMesTimes()/getSimulatedSendMesTimes() );
-                    CONSENSUS_TEXT_FILE.println("MESSAGESCHEDULED MODE: " + MESSAGESCHEDULEDMODE);
-                    CONSENSUS_TEXT_FILE.println("MESSAGESCHEDULED MODE: " + MESSAGESCHEDULEDMODE);
-                    CONSENSUS_TEXT_FILE.close();
+                    NODE_CONSENSUS_TEXT_FILE.flush();
+                    NODE_CONSENSUS_TEXT_FILE.close();
+                    PrintWriter BLOCK_CONSENSUS_TEXT_FILE = new PrintWriter(
+                            new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./BlockConsensus%d.txt",SimulationEpoch))))));
+                    for (Map.Entry<Block, Long> BlockEntry : BlockConsensus.entrySet()) {
+                        BLOCK_CONSENSUS_TEXT_FILE.println("Block Consensus Time: " + BlockEntry.getValue() );
+                    }
+                    BLOCK_CONSENSUS_TEXT_FILE.flush();
+                    BLOCK_CONSENSUS_TEXT_FILE.close();
+                    PrintWriter RETRANSMISSION_TEXT_FILE = new PrintWriter(
+                            new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./Retransmission%d.txt",SimulationEpoch))))));
+                    RETRANSMISSION_TEXT_FILE.println("SimulatedSendMes Times: " + getSimulatedSendMesTimes() );
+                    RETRANSMISSION_TEXT_FILE.println("SimulatedResendMes Times: " + getSimulatedResendMesTimes() );
+                    RETRANSMISSION_TEXT_FILE.println("ReSend Rate: " + (double)getSimulatedResendMesTimes()/getSimulatedSendMesTimes() );
+                    RETRANSMISSION_TEXT_FILE.flush();
+                    RETRANSMISSION_TEXT_FILE.close();
+
                 }catch (IOException e) {
                     e.printStackTrace();
                 }

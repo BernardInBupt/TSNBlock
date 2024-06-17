@@ -35,11 +35,11 @@ public class PBFTVoteBlockTask extends PBFTVoteTask {
   private final Block block;
   public int getLength(){
     if(getPhase()==1)
-      return dataSizePP;
+      return DATA_SIZE_PP;
     if(getPhase()==2)
-      return dataSizeP;
+      return DATA_SIZE_P;
     if(getPhase()==3)
-      return dataSizeC;
+      return DATA_SIZE_C;
     return 64;
     // return 1024 * 1024; //1MB
   }

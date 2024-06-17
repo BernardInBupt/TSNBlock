@@ -17,10 +17,11 @@ import static simblock.simulator.Timer.*;
 import static simblock.simulator.Main.DEBUGGER_TEXT_FILE;
 
 public class ElectEnd extends End {
-    public static final Map<Block, Map<ElectEnd, Long>>NodeConsensus = new HashMap<>();//
-    public final Integer makeVoteProcessDuration = MAKEVOTEPROCESSDURATION;
-    public final Map<DataBlock, Map<Integer,Integer>>theVoteCount = new HashMap<>();//
-    public final HashSet<PBFTVoteBlockTask> theVoteBlockTasksWAITingPrimary = new HashSet<>();
+    public static final Map<Block, Map<ElectEnd, Long>>NodeConsensus = new HashMap<>();// 区块-节点-共识时间
+    public static final Map<Block, Long>BlockConsensus = new HashMap<>();// 区块-共识时间  先存共识节点数，再存共识时间
+    public final Integer makeVoteProcessDuration = MAKEVOTEPROCESSDURATION;// 发送选票前需要的时间
+    public final Map<DataBlock, Map<Integer,Integer>>theVoteCount = new HashMap<>();// 块-阶段-选票数
+    public final HashSet<PBFTVoteBlockTask> theVoteBlockTasksWAITingPrimary = new HashSet<>();// 提前抵达选票缓存
     protected static long LeaderRaiseTime = 0;
     /**
      * Instantiates a new Node.
@@ -59,8 +60,8 @@ public class ElectEnd extends End {
      * @param block the block
      */
     public void receiveBlock(Block block) {
-        if(true == acceptedBlock.contains(block)){
-            DEBUGGER_TEXT_FILE.println("Why Tell Me TWICE");
+        if(true == acceptedBlock.contains(block)){// 再次收到区块
+            DEBUGGER_TEXT_FILE.println("WARN Why Tell Me TWICE");
             return;
         }
         acceptedBlock.add(block);
@@ -108,6 +109,7 @@ public class ElectEnd extends End {
     private void raiseProposal(DataBlock dataBlock){
         if(dataBlock instanceof Block){
             NodeConsensus.put((Block)dataBlock, new HashMap<>());
+            BlockConsensus.put((Block)dataBlock, 0L);
         }
         makeFastPath(dataBlock, 1);
     }
@@ -179,6 +181,11 @@ public class ElectEnd extends End {
                 receiveBlock((Block)Vote.getBlock());
                 DEBUGGER_TEXT_FILE.println("共识完成 节点"+this.nodeID+"完成时间："+getCurrentTime());
                 NodeConsensus.get((Block)Vote.getBlock()).put(this, getCurrentTime()%PBFTBLOCKINTERVAL);
+                if(BlockConsensus.get((Block)Vote.getBlock()) == ((int)Math.ceil((NUM_OF_NODES/3.0)*2))){
+                    BlockConsensus.put((Block)Vote.getBlock() , getCurrentTime()%PBFTBLOCKINTERVAL);
+                }else{
+                        BlockConsensus.put((Block)Vote.getBlock() , (BlockConsensus.get((Block)Vote.getBlock())+1));
+                }
             }
         }
     }

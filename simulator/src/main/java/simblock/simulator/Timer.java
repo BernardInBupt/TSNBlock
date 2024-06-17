@@ -192,13 +192,16 @@ public class Timer {
    * @param task the task
    * @param duration the duration
    */
-  public static void putTask(Task task, int duration) {// TODO 可以改成int，如果內存不够时
+  public static void putTask(Task task, int duration) {
     putTaskAbsoluteTime(task, currentTime + task.getDuration() + duration);
   }
   public static void putTask(Task task) {
     putTaskAbsoluteTime(task, currentTime + task.getDuration());
   }
   public static void putScheduledMesTask(Task task, long scheduledTime) {
+    if (scheduledTime < currentTime) {
+      System.out.println("Error Time-Travel RunTask:" + task + "\tscheduledTime:" + scheduledTime + "\tCurrentTime:" + getCurrentTime());
+    }
     putTaskAbsoluteTime(task, scheduledTime + task.getDuration());
   }
 
@@ -210,6 +213,9 @@ public class Timer {
    */
   @SuppressWarnings("unused")
   public static void putTaskAbsoluteTime(Task task, long time) {
+    if (time < currentTime) {
+      System.out.println("Error Time-Travel RunTask:" + task + "\tscheduledTime:" + time + "\tCurrentTime:" + getCurrentTime());
+    }
     ScheduledTask scheduledTask = new ScheduledTask(task, time);
     if(ENABLE_PUTTASK_DEBUGGERLOG)
       if(!(task instanceof PBFTVoteBlockTask))

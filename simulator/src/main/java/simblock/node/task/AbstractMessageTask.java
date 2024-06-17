@@ -17,6 +17,8 @@
 package simblock.node.task;
 
 import static simblock.node.routing.AbstractRoutingTable.*;
+import static simblock.settings.NetworkConfiguration.LINKDELAY_DISTRIBUTION;
+import static simblock.simulator.Main.generateLinkDelay;
 import static simblock.simulator.Simulator.SIMULATED_NODES_MAP;
 import static simblock.simulator.Simulator.addSimulatedSendMesTimes;
 import static simblock.simulator.Timer.getCurrentTime;
@@ -91,6 +93,8 @@ public abstract class AbstractMessageTask extends Task {
    */
   public long experienceDuration(boolean Flow) {
     // long latency = getLatency(this.from.getRegionID(), this.to.getRegionID());
+    int RandomDelay = generateLinkDelay(LINKDELAY_DISTRIBUTION);
+    RandomDelay = 0;
     Node oldPosition = this.selfNode;// selfNode是发送节点
     Node NextPosition = SIMULATED_NODES_MAP.get((next[selfNode.getNodeID() - 1][to.getNodeID() - 1])+1);
     // DEBUGGER_TEXT_FILE.println("selfNode:" + selfNode.getNodeID() + "next ID:" + (next[oldPosition.getNodeID() - 1][to.getNodeID() - 1]+1));
@@ -105,7 +109,7 @@ public abstract class AbstractMessageTask extends Task {
         DEBUGGER_TEXT_FILE.println("selfNode:" + selfNode.getNodeID() + "next ID:" + (next[oldPosition.getNodeID() - 1][to.getNodeID() - 1]+1));
       }
     }
-    return getDistance(oldPosition, NextPosition);
+    return getDistance(oldPosition, NextPosition) + RandomDelay;
   }
 
   /**

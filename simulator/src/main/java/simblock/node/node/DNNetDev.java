@@ -14,6 +14,7 @@ import static simblock.simulator.Timer.getCurrentTime;
 import static simblock.simulator.Timer.putTask;
 
 public class DNNetDev extends BENetDev {
+    public static int MAXCQFQueueLength = 0;
     private Map<Integer, Boolean> CQFOutputStatus = new HashMap<Integer, Boolean>();
     public void setCQFOutputStatus(int index ,boolean Status) {
         this.CQFOutputStatus.put(index ,Status);
@@ -60,6 +61,12 @@ public class DNNetDev extends BENetDev {
                 DEBUGGER_TEXT_FILE.println("Header Arrived dequeueMessage：" + message + " message Index:" + QueueIndex);
                 setCQFOutputStatus(QueueIndex, true);
             }
+            if(outputPortQueue[QueueIndex].size()>MAXCQFQueueLength){
+                if(outputPortQueue[QueueIndex].size()>PORTQUEUELENGTHLIMIT){
+                    MAXCQFQueueLength = outputPortQueue[QueueIndex].size();
+                }
+                MAXCQFQueueLength = outputPortQueue[QueueIndex].size();
+            }
         }
         else {
             //congestion
@@ -75,6 +82,12 @@ public class DNNetDev extends BENetDev {
                 putTask(new ScheduledNetDevdeOutputQueueTask(this, (int) (CYCLE - getCurrentTime()%CYCLE), (CYCLE - getCurrentTime()%CYCLE) + getCurrentTime(), message));
                 if(ENABLE_CQF_DEBUGGERLOG)DEBUGGER_TEXT_FILE.println("Header Arrived dequeueMessageTwin："+message + " message Index:" + QueueIndex);
                 setCQFOutputStatusTwin(QueueIndex, true);
+            }
+            if(outputPortQueueTwin[QueueIndex].size()>MAXCQFQueueLength){
+                if(outputPortQueueTwin[QueueIndex].size()>PORTQUEUELENGTHLIMIT){
+                    MAXCQFQueueLength = outputPortQueueTwin[QueueIndex].size();
+                }
+                MAXCQFQueueLength = outputPortQueueTwin[QueueIndex].size();
             }
         }
     }

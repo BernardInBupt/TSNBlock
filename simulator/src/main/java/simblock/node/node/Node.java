@@ -10,6 +10,9 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 
+import static simblock.node.node.End.messageScheduled;
+import static simblock.settings.SimulationConfiguration.ENABLE_HOP_MEASURE;
+import static simblock.simulator.Timer.getCurrentTime;
 import static simblock.simulator.Timer.putTask;
 
 public abstract class Node {
@@ -182,6 +185,11 @@ public abstract class Node {
 
 
     public void sendMessage(AbstractMessageTask message, int duration) {
+        if(ENABLE_HOP_MEASURE)if(message instanceof PBFTVoteBlockTask){
+            int ScheduleTime = messageScheduled.get(((PBFTVoteBlockTask) message).getPhase()).get(message.getFrom().getNodeID()).get(message.getTo().getNodeID()).
+            get(this.nodeID);
+            System.out.println("NODEID Send:"+this.nodeID+ ((PBFTVoteBlockTask) message).getPhase()+ "From:" +message.getFrom().getNodeID()+"To:"+ message.getTo().getNodeID() + "CurrentTime Is" + getCurrentTime());
+        }
         putTask(message, (int) (message.experienceDuration(true) + duration));
     }
 }

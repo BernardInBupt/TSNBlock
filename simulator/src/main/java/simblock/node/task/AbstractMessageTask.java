@@ -18,6 +18,7 @@ package simblock.node.task;
 
 import static simblock.node.routing.AbstractRoutingTable.*;
 import static simblock.settings.NetworkConfiguration.LINKDELAY_DISTRIBUTION;
+import static simblock.settings.SimulationConfiguration.ENABLE_HOP_MEASURE;
 import static simblock.simulator.Main.generateLinkDelay;
 import static simblock.simulator.Simulator.SIMULATED_NODES_MAP;
 import static simblock.simulator.Simulator.addSimulatedSendMesTimes;
@@ -85,18 +86,26 @@ public abstract class AbstractMessageTask extends Task {
   public End getFrom() {
     return this.from;
   }
-
   /**
-   * Get the message delay with regards to respective regions.
-   * @param Flow True表示下一段耗时会移动，Flase表示下一段耗时但是不移动
+   *
+   * @param PosNodeID 路由的起始
+   * @param DestNodeID 路由的终点
+   * @return 下一个路由节点的NodeID
+   */
+  public static int getNextRouteNodeID(int PosNodeID, int DestNodeID){
+    return ((next[PosNodeID - 1][DestNodeID - 1])+1);
+  }
+  /**
+   * Get the message delay with regards to respective regions.移动代表该任务的所在位置是否变更
+   * @param Flow True表示下一段耗时,然后会移动，Flase表示下一段耗时但是不移动
    * @return the message sending interval
    */
-  public long experienceDuration(boolean Flow) {
+  public int experienceDuration(boolean Flow) {
     // long latency = getLatency(this.from.getRegionID(), this.to.getRegionID());
     int RandomDelay = generateLinkDelay(LINKDELAY_DISTRIBUTION);
     RandomDelay = 0;
     Node oldPosition = this.selfNode;// selfNode是发送节点
-    Node NextPosition = SIMULATED_NODES_MAP.get((next[selfNode.getNodeID() - 1][to.getNodeID() - 1])+1);
+    Node NextPosition = SIMULATED_NODES_MAP.get(getNextRouteNodeID(selfNode.getNodeID() ,to.getNodeID()));
     // DEBUGGER_TEXT_FILE.println("selfNode:" + selfNode.getNodeID() + "next ID:" + (next[oldPosition.getNodeID() - 1][to.getNodeID() - 1]+1));
 
     // next存的是ID-1
@@ -109,7 +118,9 @@ public abstract class AbstractMessageTask extends Task {
         DEBUGGER_TEXT_FILE.println("selfNode:" + selfNode.getNodeID() + "next ID:" + (next[oldPosition.getNodeID() - 1][to.getNodeID() - 1]+1));
       }
     }
-    return getDistance(oldPosition, NextPosition) + RandomDelay;
+    int Duration = (int) (getDistance(oldPosition, NextPosition) + RandomDelay);
+    if(ENABLE_HOP_MEASURE)System.out.println("oldPosition"+oldPosition.getNodeID()+"NextPosition"+NextPosition.getNodeID()+ "Duration:" + Duration);
+    return Duration;
   }
 
   /**

@@ -6,11 +6,14 @@ import simblock.node.task.*;
 import java.util.LinkedList;
 import java.util.Queue;
 
+import static simblock.node.node.End.messageScheduled;
 import static simblock.node.routing.AbstractRoutingTable.next;
 import static simblock.settings.SimulationConfiguration.*;
 import static simblock.simulator.Simulator.addSimulatedResendMesTimes;
 import static simblock.simulator.Main.DEBUGGER_TEXT_FILE;
 import static simblock.simulator.Timer.*;
+import static simblock.node.routing.AbstractRoutingTable.distanceGraph;
+import static simblock.node.routing.AbstractRoutingTable.next;
 
 public class BENetDev extends NetDev {
     final int BandWidth = BANDWIDTH;
@@ -65,15 +68,27 @@ public class BENetDev extends NetDev {
         // DEBUGGER_TEXT_FILE.println("NODEID:" + this.getNodeID()+"selfNode:" + message.getSelfNode().getNodeID() + "next ID:" + (next[message.getSelfNode().getNodeID() - 1][message.to.getNodeID() - 1]+1));
         int length = message.getLength();
         int ReceptionDelay = (int) Math.round((double) length / BandWidth * TIMECONSTANT + 1);// 不存在撞车collision
+        if(ENABLE_HOP_MEASURE)if(message instanceof PBFTVoteBlockTask){
+            int ScheduledTime = messageScheduled.get(((PBFTVoteBlockTask) message).getPhase()).get(message.getFrom().getNodeID()).get(message.getTo().getNodeID()).
+                    get(this.nodeID);
+            if(ScheduledTime < (getCurrentTime()%PBFTBLOCKINTERVAL)){
+                System.out.println("Warn Time-OverTime scheduledTime:" + ScheduledTime + "\tCurrentTime:" + getCurrentTime());
+                AddOverTimeTimes() ;
+            }
+            System.out.println("Sending PBFTVoteBlockTask at" + ScheduledTime + "CurrentTime Is" + getCurrentTime()%PBFTBLOCKINTERVAL);
+        }
         putTask(new ScheduledNetDevenInputQueueTask(this, ReceptionDelay, getCurrentTime()+ReceptionDelay, message));
 
     }
-    public void doScheduledNetDevenInputQueueTask(AbstractScheduledTask task){
-        AbstractMessageTask message = ((ScheduledNetDevenInputQueueTask) task).messageTask;
+    public void doScheduledNetDevenInputQueueTask(ScheduledNetDevenInputQueueTask task){
+        AbstractMessageTask message = task.messageTask;
         if(message.from.getNodeID()==2&&message.to.getNodeID()==1) {
             DEBUGGER_TEXT_FILE.println("selfNode:" + message.getSelfNode().getNodeID() + "next ID:" + (next[message.getSelfNode().getNodeID() - 1][message.to.getNodeID() - 1]+1));
         }
-        enInputQueueMessage(((ScheduledNetDevenInputQueueTask) task).messageTask);
+        enInputQueueMessage(message);
+    }
+    public static void AddOverTimeTimes(){
+        ElectEnd.OverTimeTimes ++ ;
     }
     /**
      * 排队时间
@@ -101,6 +116,10 @@ public class BENetDev extends NetDev {
             }
             else{
                 inputPortQueue[QueueIndex].add(message);
+                // 终端发送时，数据包是同一时刻抵达的
+                // if(QueueIndex == 1){
+                //     System.out.println("inputPortQueue Size:"+ inputPortQueue[QueueIndex].size() + "CurrentTime:" + getCurrentTime());
+                // }
             }
         }
     }
@@ -174,7 +193,7 @@ public class BENetDev extends NetDev {
     public void doSchedule(AbstractScheduledTask task) {
         // 输入队列入队
         if(task instanceof ScheduledNetDevenInputQueueTask){
-            doScheduledNetDevenInputQueueTask(task);
+            doScheduledNetDevenInputQueueTask((ScheduledNetDevenInputQueueTask)task);
             // AbstractMessageTask message = ((ScheduledNetDevenInputQueueTask) task).messageTask;
             // if(message.from.getNodeID()==2&&message.to.getNodeID()==1) {
             //     DEBUGGER_TEXT_FILE.println("selfNode:" + message.getSelfNode().getNodeID() + "next ID:" + (next[message.getSelfNode().getNodeID() - 1][message.to.getNodeID() - 1]+1));

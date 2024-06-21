@@ -34,6 +34,8 @@ public class SMR3Scheduling {
 
     private static final int processInterval = 0;
     private static final int startTime = 0;
+    private static int MAXQUEUESHIFT = 0 ;
+    private static int RequestNum = 0 ;
 
 
 
@@ -43,6 +45,8 @@ public class SMR3Scheduling {
     private static final Map<Integer,Integer> VoteCountP = new HashMap<>();//
     private static final Map<Integer,Integer> VoteCountC = new HashMap<>();//
     private static final PriorityQueue<ScheduledRequest> ScheduledRequestQueue = new PriorityQueue<>();
+    public static int InputQueueDelay = 3000;
+    public static int OutputQueueDelay = 3000;
 
     public static class Request implements Comparable<Request> { //Request
         public int dataSize;
@@ -83,12 +87,13 @@ public class SMR3Scheduling {
         public End to;
         public int phase;
         public int schduledTime;
+        public Map<Integer, Integer> NetDevScheduleCycle;// NetDev Cycle
         public ScheduledRequest(End from, End to, int phase, Integer schduledTime) {
             this.from = from;
             this.to = to;
             this.phase = phase;
             this.schduledTime = schduledTime;
-
+            this.NetDevScheduleCycle = new HashMap<Integer, Integer>();
         }
         public String toString() {
             return "Request{" +
@@ -155,9 +160,31 @@ public class SMR3Scheduling {
             ppRequestQueue.add(new Request(DATA_SIZE_PP,startTime + 0, -1, distanceGraph[L][j],
                     new ScheduledRequest(((End) NODE_MAP.get(L+1)),((End) NODE_MAP.get(j+1)),1,-1)));
         }
-        DeterminePhase(ppRequestQueue, pRequestQueue, MAXTIME, 1);
-        DeterminePhase(pRequestQueue, cRequestQueue, MAXTIME, 2);
-        DeterminePhase(cRequestQueue, null, MAXTIME, 3);
+        boolean Circular = true;
+        while (Circular){
+            Circular = false;
+            if(Circular||!DeterminePhase(ppRequestQueue, pRequestQueue, MAXTIME, 1)){
+                Circular = true;
+            }
+            if(Circular||!DeterminePhase(pRequestQueue, cRequestQueue, MAXTIME, 2)){
+                Circular = true;
+            }
+            if(Circular||!DeterminePhase(cRequestQueue, null, MAXTIME, 3)){
+                Circular = true;
+            }
+            if(Circular){
+                CYCLE += TIMECONSTANT;
+                System.out.println("CYCLE Too Small:" + CYCLE);
+                ppRequestQueue.clear();
+                pRequestQueue.clear();
+                cRequestQueue.clear();
+                for(int j = 1; j < NUM_OF_NODES; j++) {
+                    ppRequestQueue.add(new Request(DATA_SIZE_PP,startTime + 0, -1, distanceGraph[L][j],
+                            new ScheduledRequest(((End) NODE_MAP.get(L+1)),((End) NODE_MAP.get(j+1)),1,-1)));
+                }
+            }
+        };
+;
         // for (ScheduledRequest r: ScheduledRequestQueue) {
         //     System.out.println(r);
         // }
@@ -167,11 +194,16 @@ public class SMR3Scheduling {
         printNetDevProcessCapacity();
         for (ScheduledRequest r: ScheduledRequestQueue) {
             // System.out.println("phase "+r.phase+"from "+r.from.getNodeID()+"to "+r.to.getNodeID());
-            messageScheduled.get(r.phase).get(r.from.getNodeID()).put(r.to.getNodeID(), r.schduledTime);
+            messageScheduled.get(r.phase).get(r.from.getNodeID()).get(r.to.getNodeID()).put(r.from.getNodeID(), r.schduledTime);
+            for (Map.Entry<Integer, Integer> NetDevEntry : r.NetDevScheduleCycle.entrySet()) {
+                messageScheduled.get(r.phase).get(r.from.getNodeID()).get(r.to.getNodeID()).put(NetDevEntry.getKey(), NetDevEntry.getValue()*PROCESSCYCLE);
+            }
         }
         // while(!ScheduledRequestQueue.isEmpty()) {
         //     System.out.println(ScheduledRequestQueue.remove());
         // }
+        System.out.println("RequestNum:" + RequestNum);
+        System.out.println("MAXQUEUESHIFT:" + MAXQUEUESHIFT);
 
         System.out.println("DeterminePBFTRequest Finished");
     }
@@ -179,7 +211,8 @@ public class SMR3Scheduling {
         return getCycle(time)*CYCLE;
         // return time;
     }
-    public static void DeterminePhase(PriorityQueue<Request> PhaseQueue, PriorityQueue<Request> NextPhaseQueue, int MAXTIME,int phase){
+    public static boolean DeterminePhase(PriorityQueue<Request> PhaseQueue, PriorityQueue<Request> NextPhaseQueue, int MAXTIME,int phase){
+        int LargeTimes = 0;
         PrintWriter CONSENSUS_PRE_TEXT_FILE = null;
         PriorityQueue<Request> CopyPhaseQueue = new PriorityQueue<>();
         CopyPhaseQueue.addAll(PhaseQueue);
@@ -206,36 +239,19 @@ public class SMR3Scheduling {
             int ToleranceQueueLen = (int)(0.8*PORTQUEUELENGTHLIMIT);
             int occupationCycle = -1;// 网络设备处理器空闲占用周期 NetDevID-Port-Cycles
             nextNextDevID = next[prevNextDevID - 1][r.scheduledRequest.to.getNodeID() - 1] + 1;
-            preDDL = (MAKEVOTEPROCESSDURATION + r.startTime + time_shift + distanceGraph[prevNextDevID -1][nextNextDevID -1] + (r.dataSize / RESERVED_BANDWIDTH));
+            preDDL = (r.startTime + time_shift + MAKEVOTEPROCESSDURATION + distanceGraph[prevNextDevID -1][nextNextDevID -1] + (r.dataSize / RESERVED_BANDWIDTH));//下一节点接收的时间
             theCycleProcess = getProcessCycle(preDDL);
+            r.scheduledRequest.NetDevScheduleCycle.put(nextNextDevID,theCycleProcess);
             while (time_shift < MAXTIME){//对一个time_shift遍历所有节点检查是否有空闲资源，没有资源则增加time_shift
                 if (NODE_MAP.get(nextNextDevID).identify()!="End"){//未安排完成，继续安排
                     int FromPortNum = ((NetDevCoreTable)NODE_MAP.get(nextNextDevID).getRoutingTable()).nodeMacPortMap.get(prevNextDevID);
                     occupationCycle = -1;
-                    if(!NetDevProcessCapacity.get(nextNextDevID).get(FromPortNum).containsKey(theCycleProcess)){//下一节点有空闲且不用排队的带宽资源，安排
-                        NetDevProcessCapacity.get(nextNextDevID).get(FromPortNum).put(theCycleProcess, 0);
-                        NetDevProcessStatus.get(nextNextDevID).add(theCycleProcess);
-                        occupationCycle = theCycleProcess;
-                        if(NetDevProcessStatus.get(nextNextDevID).contains(occupationCycle)){
-                            occupationCycle = -1;
-                        }else{
-                            occupationCycles.put(nextNextDevID, occupationCycle);
-                            NetDevProcessStatus.get(nextNextDevID).add(occupationCycle);
-                        }
+                    if(checkQueueAvailable(nextNextDevID, FromPortNum, theCycleProcess, ToleranceQueueLen)){//下一节点有空闲但需要排队的带宽资源，安排
                         Map<Integer, Set<Integer>> tempOccupationMap = new HashMap<>();
                         tempOccupationMap.put(FromPortNum, new HashSet<>());
                         occupation.put(nextNextDevID, tempOccupationMap);
-                        occupation.get(nextNextDevID).get(FromPortNum).add(theCycleProcess);// 加入队列占用情况
-                        prevNextDevID = nextNextDevID;
-                        nextNextDevID = next[prevNextDevID - 1][r.scheduledRequest.to.getNodeID() - 1] + 1;
-                        preDDL = getNextCycleTime(preDDL) + NETDEVOUTPUTDELAY + (r.dataSize / RESERVED_BANDWIDTH) + distanceGraph[prevNextDevID -1][nextNextDevID -1] + (r.dataSize / RESERVED_BANDWIDTH);
-                        theCycleProcess = getProcessCycle(preDDL);
-                    }else if(NetDevProcessCapacity.get(nextNextDevID).get(FromPortNum).get(theCycleProcess)<=ToleranceQueueLen&&
-                            checkQueueAvailable(nextNextDevID, FromPortNum, theCycleProcess, ToleranceQueueLen)){//下一节点有空闲但需要排队的带宽资源，安排
-                        Map<Integer, Set<Integer>> tempOccupationMap = new HashMap<>();
-                        tempOccupationMap.put(FromPortNum, new HashSet<>());
-                        occupation.put(nextNextDevID, tempOccupationMap);
-                        int queueNum = NetDevProcessCapacity.get(nextNextDevID).get(FromPortNum).get(theCycleProcess);
+                        // 更新队列长度，记录占用情况
+                        int queueNum = NetDevProcessCapacity.get(nextNextDevID).get(FromPortNum).getOrDefault(theCycleProcess, 0);
                         int queueCycleShift = 0;
                         while(queueNum >= 0 || occupationCycle == -1){
                             if(NetDevProcessCapacity.get(nextNextDevID).get(FromPortNum).containsKey(theCycleProcess + queueCycleShift)){
@@ -248,8 +264,8 @@ public class SMR3Scheduling {
                                 }
                             }
                             else{
-                                NetDevProcessCapacity.get(nextNextDevID).get(FromPortNum).put(theCycleProcess + queueCycleShift, 0);
                                 occupationCycle = theCycleProcess + queueCycleShift;
+                                NetDevProcessCapacity.get(nextNextDevID).get(FromPortNum).put(theCycleProcess + queueCycleShift, 1);
                                 if(NetDevProcessStatus.get(nextNextDevID).contains(occupationCycle)){
                                     occupationCycle = -1;
                                 }else{
@@ -267,14 +283,28 @@ public class SMR3Scheduling {
                         }
                         prevNextDevID = nextNextDevID;
                         nextNextDevID = next[prevNextDevID - 1][r.scheduledRequest.to.getNodeID() - 1] + 1;
-                        preDDL = getNextCycleTime(occupationCycle*PROCESSCYCLE) + NETDEVOUTPUTDELAY + (r.dataSize / RESERVED_BANDWIDTH) + distanceGraph[prevNextDevID -1][nextNextDevID -1] + (r.dataSize / RESERVED_BANDWIDTH);
+                        // int MAXDDL = getNextCycleTime(preDDL) + CYCLE - 1;
+                        if(occupationCycle == -1)System.out.println("Error: occupationCycle not valid");
+                        //  NETDEVOUTPUTDELAY
+                        preDDL = getNextCycleTime(InputQueueDelay + occupationCycle*PROCESSCYCLE) + OutputQueueDelay + (r.dataSize / RESERVED_BANDWIDTH) + distanceGraph[prevNextDevID -1][nextNextDevID -1] + (r.dataSize / RESERVED_BANDWIDTH);
+                        if(getNextCycleTime(getNextCycleTime(InputQueueDelay + occupationCycle*PROCESSCYCLE)) < preDDL + OutputQueueDelay){//如果无法安全在一个周期内传输，则报警
+                            preDDL = getNextCycleTime(InputQueueDelay + occupationCycle*PROCESSCYCLE) - 1;
+                            LargeTimes ++ ;
+                            System.out.println("Warn: preDDL too large");
+                            if(LargeTimes>NUM_OF_NODES){
+                                return false;
+                            }
+                        }
+                        // if(preDDL > MAXDDL){// 不能大于一个周期
+                        //     System.out.println("Warn: preDDL out of bounds");
+                        // }
                         theCycleProcess = getProcessCycle(preDDL);
-                    }else{//下一节点没有资源，增加偏移，重新安排
+                    }else{//下一节点没有资源，增加偏移，重新安排 回滚占用情况
                         // 从头开始检查节点资源
                         time_shift += PROCESSCYCLE;
                         prevNextDevID = r.scheduledRequest.from.getNodeID();
                         nextNextDevID = next[prevNextDevID - 1][r.scheduledRequest.to.getNodeID() - 1] + 1;
-                        preDDL = (MAKEVOTEPROCESSDURATION + r.startTime + time_shift + distanceGraph[prevNextDevID -1][nextNextDevID -1] + (r.dataSize / RESERVED_BANDWIDTH));
+                        preDDL = (r.startTime + time_shift + MAKEVOTEPROCESSDURATION + distanceGraph[prevNextDevID -1][nextNextDevID -1] + (r.dataSize / RESERVED_BANDWIDTH));//发送时间
                         theCycleProcess = getProcessCycle(preDDL);
                         //TODO 37 35
                         //TODO 15001 15002
@@ -282,7 +312,7 @@ public class SMR3Scheduling {
                         for (Map.Entry<Integer, Map<Integer, Set<Integer>>> NetDevEntry : occupation.entrySet()) {
                             for (Map.Entry<Integer, Set<Integer>> PortEntry : NetDevEntry.getValue().entrySet()) {
                                 for(int slot:PortEntry.getValue()){
-                                    if(NetDevProcessCapacity.get(NetDevEntry.getKey()).get(PortEntry.getKey()).get(slot)==0){
+                                    if((NetDevProcessCapacity.get(NetDevEntry.getKey()).get(PortEntry.getKey()).get(slot)==1)){
                                         NetDevProcessCapacity.get(NetDevEntry.getKey()).get(PortEntry.getKey()).remove(slot);
                                     }
                                     else{
@@ -304,18 +334,25 @@ public class SMR3Scheduling {
                     // theCycleProcess = getProcessCycle(preDDL);
                     r.scheduledRequest.schduledTime = r.startTime + time_shift;
                     ScheduledRequestQueue.add(r.scheduledRequest);
-                    r.completeTime = getNextCycleTime(MAKEVOTEPROCESSDURATION + r.startTime + time_shift) + (occupationCycles.keySet().size()-1)*CYCLE + distanceGraph[prevNextDevID -1][nextNextDevID -1];//TODO 是否CYCLE化
+                    r.completeTime = getNextCycleTime(MAKEVOTEPROCESSDURATION + r.startTime + time_shift + InputQueueDelay) +
+                            (occupationCycles.keySet().size()-1)*CYCLE +
+                            OutputQueueDelay + distanceGraph[prevNextDevID -1][nextNextDevID -1];
+                    if(getNextCycleTime(getNextCycleTime(MAKEVOTEPROCESSDURATION + r.startTime + time_shift + InputQueueDelay) +(occupationCycles.keySet().size()-1)*CYCLE)<r.completeTime){
+                        r.completeTime = getNextCycleTime(getNextCycleTime(MAKEVOTEPROCESSDURATION + r.startTime + time_shift + InputQueueDelay) +(occupationCycles.keySet().size()-1)*CYCLE);
+                    }
                     if(phase == 1){
                         for(End neighbor:r.scheduledRequest.to.getPeers()){
                             NextPhaseQueue.add(new Request(DATA_SIZE_P,r.completeTime, -1, distanceGraph_Node(r.scheduledRequest.to, neighbor),
                                     new ScheduledRequest((r.scheduledRequest.to), neighbor, 2, -1)));
+                            RequestNum++;
                         }
-                    }else if(phase == 2){
+                    }else if(phase == 2){// TODO 不是顺序三分之二
                         VoteCountP.put(r.scheduledRequest.to.getNodeID(), VoteCountP.get(r.scheduledRequest.to.getNodeID())+1 );
                         if(VoteCountP.get(r.scheduledRequest.to.getNodeID()) == ((int)Math.ceil((NUM_OF_NODES/3.0)*2))){
                             for(End neighbor:r.scheduledRequest.to.getPeers()){
                                 NextPhaseQueue.add(new Request(DATA_SIZE_C,r.completeTime, -1, distanceGraph_Node(r.scheduledRequest.to, neighbor),
                                         new ScheduledRequest((r.scheduledRequest.to), neighbor, 3, -1)));
+                                RequestNum++;
                             }
                         }
                     }else if(phase == 3){
@@ -347,10 +384,12 @@ public class SMR3Scheduling {
                 if(time_shift > MAXTIME){
                     System.out.println("Error time_shift Out of Limit");
                 }
+                r.scheduledRequest.NetDevScheduleCycle.put(nextNextDevID,theCycleProcess);
             }
         }
         System.out.println("Phase:"+phase+"MAXTIMESHIFT："+MAXTIMESHIFT);
         CONSENSUS_PRE_TEXT_FILE.close();
+        return true;
     }
     public static void printNetDevProcessCapacity(){
         // 通过迭代器按升序输出键值对
@@ -370,7 +409,7 @@ public class SMR3Scheduling {
 
     }
     public static boolean checkQueueAvailable(int nextNextDevID, int FromPortNum, int theCycleProcess, int ToleranceQueueLen){
-        int queueNum = NetDevProcessCapacity.get(nextNextDevID).get(FromPortNum).get(theCycleProcess);
+        int queueNum = NetDevProcessCapacity.get(nextNextDevID).get(FromPortNum).getOrDefault(theCycleProcess, 0);
         int queueCycleShift = 0;
         boolean processStatus = false;
         while(queueNum >= 0 || processStatus == false){
@@ -382,12 +421,16 @@ public class SMR3Scheduling {
                 }
             }
             else{
-                // System.out.println("theCycleProcess + queueCycleShift"+(theCycleProcess + queueCycleShift));
                 processStatus = true;
-                break;
             }
             queueNum--;
             queueCycleShift++;
+            if(queueCycleShift > 200){
+                return false;
+            }
+            if(queueCycleShift > MAXQUEUESHIFT){
+                MAXQUEUESHIFT = queueCycleShift;
+            }
         }
         return true;
     }

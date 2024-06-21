@@ -11,10 +11,14 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
+import static simblock.node.node.BENetDev.AddOverTimeTimes;
 import static simblock.node.routing.AbstractRoutingTable.getDistance;
 import static simblock.settings.SimulationConfiguration.*;
 import static simblock.simulator.Timer.*;
 import static simblock.simulator.Main.DEBUGGER_TEXT_FILE;
+import static simblock.node.routing.AbstractRoutingTable.distanceGraph;
+import static simblock.node.routing.AbstractRoutingTable.next;
+
 
 public class ElectEnd extends End {
     public static final Map<Block, Map<ElectEnd, Long>>NodeConsensus = new HashMap<>();// 区块-节点-共识时间
@@ -23,6 +27,7 @@ public class ElectEnd extends End {
     public final Map<DataBlock, Map<Integer,Integer>>theVoteCount = new HashMap<>();// 块-阶段-选票数
     public final HashSet<PBFTVoteBlockTask> theVoteBlockTasksWAITingPrimary = new HashSet<>();// 提前抵达选票缓存
     protected static long LeaderRaiseTime = 0;
+    public static long OverTimeTimes = 0;
     /**
      * Instantiates a new Node.
      * @param nodeID            the node id
@@ -146,13 +151,20 @@ public class ElectEnd extends End {
         for (Node electNode:getPeers()){
             // 向其他节点发广播
             if(MESSAGESCHEDULEDMODE){// 调度模式
-                long ScheduledTime = LeaderRaiseTime+messageScheduled.get(phase).get(this.nodeID).get(electNode.getNodeID());
-                if(ScheduledTime < getCurrentTime()){
-                    System.out.println("Error Time-OverTime ToNode:" + electNode.getNodeID() + "\tscheduledTime:" + ScheduledTime + "\tCurrentTime:" + getCurrentTime());
-                    ScheduledTime = getCurrentTime();
-                }
-                if(messageScheduled.get(phase).get(this.nodeID).containsKey(electNode.getNodeID())){
-                    putScheduledMesTask(new PBFTVoteBlockTask(this, (ElectEnd) electNode, ((Block)dataBlock), makeVoteProcessDuration, phase), ScheduledTime);
+                if(messageScheduled.get(phase).get(this.nodeID).get(electNode.getNodeID()).containsKey(this.nodeID)){
+                    long ScheduledTime = LeaderRaiseTime+messageScheduled.get(phase).get(this.nodeID).get(electNode.getNodeID()).get(this.nodeID);
+                    if(ScheduledTime < getCurrentTime()){
+                        if(ENABLE_HOP_MEASURE)System.out.println("Warn Time-OverTime ToNode:" + electNode.getNodeID() + "\tscheduledTime:" + ScheduledTime + "\tCurrentTime:" + getCurrentTime());
+                        AddOverTimeTimes() ;
+                        ScheduledTime = getCurrentTime();
+                        // SMR3Scheduling.main((int) PBFTBLOCKINTERVAL);
+                    }
+                    PBFTVoteBlockTask messageTask = new PBFTVoteBlockTask(this, (ElectEnd) electNode, ((Block)dataBlock), makeVoteProcessDuration, phase);
+                    messageTask.StartTime = ScheduledTime;
+                    // if(ScheduledTime - getCurrentTime() > 6000){
+                    //     System.out.println("Warn ScheduledTime - getCurrentTime():"+(ScheduledTime - getCurrentTime()));
+                    // }
+                    putScheduledMesTask(messageTask, ScheduledTime);//TODO 没用true experience
                 }
                 else{// 保护
                     System.out.println("Error WithoutScheduled:"+electNode.getNodeID());
@@ -196,6 +208,15 @@ public class ElectEnd extends End {
      * @param message the message
      */
     public void receiveMessage(AbstractMessageTask message) {
+        if(ENABLE_HOP_MEASURE)if(message instanceof PBFTVoteBlockTask){
+            int ScheduledTime = messageScheduled.get(((PBFTVoteBlockTask) message).getPhase()).get(message.getFrom().getNodeID()).get(message.getTo().getNodeID()).
+                    get(this.nodeID);
+            if(ScheduledTime < (getCurrentTime()%PBFTBLOCKINTERVAL)){
+                System.out.println("Warn Time-OverTime scheduledTime:" + ScheduledTime + "\tCurrentTime:" + getCurrentTime() + "\tMessage:"+message);
+                AddOverTimeTimes() ;
+            }
+            System.out.println("Received PBFTVoteBlockTask at" + ScheduledTime + "CurrentTime Is" + getCurrentTime()%PBFTBLOCKINTERVAL);
+        }
         ElectEnd from = (ElectEnd) message.getFrom();
         if (message instanceof PBFTVoteTask) {// 接收节点收到新选票
             DataBlock dataBlock = ((PBFTVoteTask) message).getBlock();

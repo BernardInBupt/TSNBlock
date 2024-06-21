@@ -275,6 +275,8 @@ public class Main {
                     RETRANSMISSION_TEXT_FILE.println("ReSend Rate: " + (double)getSimulatedResendMesTimes()/getSimulatedSendMesTimes() );
                     RETRANSMISSION_TEXT_FILE.flush();
                     RETRANSMISSION_TEXT_FILE.close();
+                    System.out.println("OverTimeTimes:" + ElectEnd.OverTimeTimes);
+                    System.out.println("MAXCQFQueueLength:" + DNNetDev.MAXCQFQueueLength);
 
                 }catch (IOException e) {
                     e.printStackTrace();
@@ -846,33 +848,35 @@ public class Main {
         }
         initRoutingTable();
         if(MESSAGESCHEDULEDMODE){
-            Map<Integer, Map<Integer, Integer>> afromMap = new HashMap<Integer, Map<Integer, Integer>>();
-            Map<Integer, Integer> atimeMap = new HashMap<Integer, Integer>();
-            afromMap.put(1,atimeMap);
-            messageScheduled.put(1,afromMap);
-            afromMap = new HashMap<Integer, Map<Integer, Integer>>();
-            atimeMap = new HashMap<Integer, Integer>();
-            afromMap.put(1,atimeMap);
-            messageScheduled.put(2,afromMap);
-            afromMap = new HashMap<Integer, Map<Integer, Integer>>();
-            atimeMap = new HashMap<Integer, Integer>();
-            afromMap.put(1,atimeMap);
-            messageScheduled.put(3,afromMap);
+            Map<Integer, Map<Integer, Map<Integer, Integer>>> hafromMap = new HashMap<Integer, Map<Integer, Map<Integer, Integer>>>();
+            messageScheduled.put(1,hafromMap);
+            hafromMap = new HashMap<Integer, Map<Integer, Map<Integer, Integer>>>();
+            messageScheduled.put(2,hafromMap);
+            hafromMap = new HashMap<Integer, Map<Integer, Map<Integer, Integer>>>();
+            messageScheduled.put(3,hafromMap);
+            Map<Integer, Map<Integer, Integer>> ptimeMap = new HashMap<Integer, Map<Integer, Integer>>();
             for (End neighbor: NODE_MAP.get(1).getRoutingTable().getPeers()) {
-                Map<Integer, Map<Integer, Integer>> fromMap = new HashMap<Integer, Map<Integer, Integer>>();
-                Map<Integer, Integer> timeMap = new HashMap<Integer, Integer>();
-                fromMap.put(neighbor.getNodeID(),timeMap);
-                messageScheduled.put(2,fromMap);
+                Map<Integer, Integer> patimeMap = new HashMap<Integer, Integer>();
+                ptimeMap.put(neighbor.getNodeID(), patimeMap);
             }
-            for (End neighbor: NODE_MAP.get(1).getRoutingTable().getPeers()) {
-                Map<Integer, Integer> timeMap = new HashMap<Integer, Integer>();
-                messageScheduled.get(2).put(neighbor.getNodeID(),timeMap);
+            messageScheduled.get(1).put(NODE_MAP.get(1).getNodeID(),ptimeMap);
+            for (End from: NODE_MAP.get(1).getRoutingTable().getPeers()) {
+                Map<Integer, Map<Integer, Integer>> timeMap = new HashMap<Integer, Map<Integer, Integer>>();
+                for (End to: SIMULATED_ENDS) {
+                    Map<Integer, Integer> atimeMap = new HashMap<Integer, Integer>();
+                    timeMap.put(to.getNodeID(), atimeMap);
+                }
+                messageScheduled.get(2).put(from.getNodeID(),timeMap);
+
             }
-            for (End neighbor: NODE_MAP.get(1).getRoutingTable().getPeers()) {
-                Map<Integer, Integer> timeMap = new HashMap<Integer, Integer>();
-                messageScheduled.get(3).put(neighbor.getNodeID(),timeMap);
+            for (End from: SIMULATED_ENDS) {
+                Map<Integer, Map<Integer, Integer>> timeMap = new HashMap<Integer, Map<Integer, Integer>>();
+                for (End to: SIMULATED_ENDS) {
+                    Map<Integer, Integer> atimeMap = new HashMap<Integer, Integer>();
+                    timeMap.put(to.getNodeID(), atimeMap);
+                }
+                messageScheduled.get(3).put(from.getNodeID(),timeMap);
             }
-            messageScheduled.get(2).remove(1);
             long startSchduTime = System.currentTimeMillis();
             SMR3Scheduling.main((int) PBFTBLOCKINTERVAL);
             long endSchedulingTime = System.currentTimeMillis();

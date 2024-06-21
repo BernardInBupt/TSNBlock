@@ -4,7 +4,8 @@ matplotlib.use('TkAgg')  # 需要GUI支持的后端，确保已安装Tkinter
 import matplotlib.pyplot as plt
 
 # 读取文件中的共识时间数据
-file_path = 'mnt/data/BE_100_50_1000_B.txt'
+file_path = 'mnt/data/DN_100_50_1000S_B.txt'
+# file_path = 'mnt/data/DN_100_50_1000_B.txt'
 with open(file_path, 'r') as file:
     data = file.readlines()
 

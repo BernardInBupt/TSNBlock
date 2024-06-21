@@ -21,10 +21,7 @@ import java.util.Map;
 import java.util.PriorityQueue;
 
 import simblock.node.node.Node;
-import simblock.node.task.LeaderRaisePBFTProposalTask;
-import simblock.node.task.PBFTVoteBlockTask;
-import simblock.node.task.ScheduledNetDevdeOutputQueueTask;
-import simblock.node.task.Task;
+import simblock.node.task.*;
 
 import static simblock.settings.SimulationConfiguration.ENABLE_PUTTASK_DEBUGGERLOG;
 import static simblock.settings.SimulationConfiguration.ENABLE_RUNTASK_DEBUGGERLOG;
@@ -148,7 +145,7 @@ public class Timer {
       currentTime = currentScheduledTask.getScheduledTime();// 先走时间再执行任务
 
       if(ENABLE_RUNTASK_DEBUGGERLOG)
-        if(!(currentTask instanceof PBFTVoteBlockTask))
+        // if(!(currentTask instanceof PBFTVoteBlockTask))
           DEBUGGER_TEXT_FILE.println("RunTask:" + currentTask + "\tscheduledTime:" + currentTime);
       // Remove the task from the mapping of all tasks
       taskMap.remove(currentTask, currentScheduledTask);
@@ -193,16 +190,16 @@ public class Timer {
    * @param duration the duration
    */
   public static void putTask(Task task, int duration) {
-    putTaskAbsoluteTime(task, currentTime + task.getDuration() + duration);
+    putTaskAbsoluteTime(task, currentTime + duration);
   }
   public static void putTask(Task task) {
     putTaskAbsoluteTime(task, currentTime + task.getDuration());
   }
   public static void putScheduledMesTask(Task task, long scheduledTime) {
     if (scheduledTime < currentTime) {
-      System.out.println("Error Time-Travel RunTask:" + task + "\tscheduledTime:" + scheduledTime + "\tCurrentTime:" + getCurrentTime());
+      System.out.println("Error Time-Travel putTask:" + task + "\tscheduledTime:" + scheduledTime + "\tCurrentTime:" + getCurrentTime());
     }
-    putTaskAbsoluteTime(task, scheduledTime + task.getDuration());
+    putTaskAbsoluteTime(task, scheduledTime + ((AbstractMessageTask)task).experienceDuration(true));
   }
 
   /**
@@ -214,11 +211,11 @@ public class Timer {
   @SuppressWarnings("unused")
   public static void putTaskAbsoluteTime(Task task, long time) {
     if (time < currentTime) {
-      System.out.println("Error Time-Travel RunTask:" + task + "\tscheduledTime:" + time + "\tCurrentTime:" + getCurrentTime());
+      System.out.println("Error Time-Travel putTask:" + task + "\tscheduledTime:" + time + "\tCurrentTime:" + getCurrentTime());
     }
     ScheduledTask scheduledTask = new ScheduledTask(task, time);
     if(ENABLE_PUTTASK_DEBUGGERLOG)
-      if(!(task instanceof PBFTVoteBlockTask))
+      // if(!(task instanceof PBFTVoteBlockTask))
         DEBUGGER_TEXT_FILE.println("PutTask:" + task + "\tscheduledTime:" + scheduledTask.scheduledTime);
     if(task instanceof LeaderRaisePBFTProposalTask) {
       DEBUGGER_TEXT_FILE.println("PutTask:" + task + "\tscheduledTime:" + scheduledTask.scheduledTime);

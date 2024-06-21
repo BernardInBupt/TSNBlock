@@ -1,5 +1,6 @@
 package simblock.node.node;
 
+import simblock.node.SMR3Scheduling;
 import simblock.node.routing.AbstractRoutingTable;
 import simblock.node.routing.EndRoutingTable;
 import simblock.node.structure.Block;
@@ -14,10 +15,11 @@ import static simblock.simulator.Main.*;
 import static simblock.simulator.Timer.*;
 
 public abstract class End extends Node {
+
     /**
-     * 应用层消息调度 FromNodeID - ToNodeID - Phase - ScheduledTime
+     * 应用层消息调度 Phase - FromNodeID - ToNodeID - Node - ScheduledTime
      */
-    public final static Map<Integer,Map<Integer, Map<Integer, Integer>>>messageScheduled = new HashMap<Integer,Map<Integer, Map<Integer, Integer>>>();
+    public final static Map<Integer,Map<Integer, Map<Integer, Map<Integer, Integer>>>>messageScheduled = new HashMap<Integer,Map<Integer, Map<Integer, Map<Integer, Integer>>>>();
 
     // /**
     //  * 调度指令是否抵达。MESSAGESCHEDULEDMODE = True代表启动调度。

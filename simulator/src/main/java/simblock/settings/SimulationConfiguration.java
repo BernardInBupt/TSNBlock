@@ -25,7 +25,7 @@ public class SimulationConfiguration {
     public static final int NETDEVPROCESSDURATION = 10;
     public static final int NETDEVOUTPUTDELAY = 20;//为了防止下跳处理溢出，加入该值。
     public static final int INF = 99999 * TIMECONSTANT;
-    public static int CYCLE = 10 * TIMECONSTANT;
+    public static int CYCLE = 13 * TIMECONSTANT;
     // public static final int RTT = 60 * TIMECONSTANT;// 拥塞重传时间
     public static final int RTT = CYCLE * 6;// 拥塞重传时间
 
@@ -68,7 +68,7 @@ public class SimulationConfiguration {
 
     public static final boolean ENABLE_CONGESTION_WARNING = false;// 拥塞警告
     public static final boolean ENABLE_RUNTASK_DEBUGGERLOG = false;// 执行任务
-    public static final boolean ENABLE_PUTTASK_DEBUGGERLOG = true;// 提起任务
+    public static final boolean ENABLE_PUTTASK_DEBUGGERLOG = false;// 提起任务
     public static final boolean ENABLE_CQF_DEBUGGERLOG = false;// 提起任务
     public static final boolean ENABLE_CQF_WARNING = false;// 提起任务
     public static final boolean ENABLE_HOP_MEASURE = false;// 比较调度和实际时间
@@ -118,7 +118,7 @@ public class SimulationConfiguration {
      * The number of nodes participating in the blockchain network.
      */
     //TODO revert
-    public static final int NUM_OF_NODES = 20;//00;//600;//800;//6000;
+    public static final int NUM_OF_NODES = 100;//00;//600;//800;//6000;
     // public static final int NUM_OF_NODES = 600;//600;//800;//6000;
 
     /**

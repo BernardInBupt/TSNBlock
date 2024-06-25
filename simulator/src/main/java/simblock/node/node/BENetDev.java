@@ -75,7 +75,7 @@ public class BENetDev extends NetDev {
                 System.out.println("Warn Time-OverTime scheduledTime:" + ScheduledTime + "\tCurrentTime:" + getCurrentTime());
                 AddOverTimeTimes() ;
             }
-            System.out.println("Sending PBFTVoteBlockTask at" + ScheduledTime + "CurrentTime Is" + getCurrentTime()%PBFTBLOCKINTERVAL);
+            System.out.println("NODEID:" + this.nodeID + "Receive PBFTVoteBlockTask at" + ScheduledTime + "CurrentTime Is" + getCurrentTime()%PBFTBLOCKINTERVAL);
         }
         putTask(new ScheduledNetDevenInputQueueTask(this, ReceptionDelay, getCurrentTime()+ReceptionDelay, message));
 
@@ -100,7 +100,7 @@ public class BENetDev extends NetDev {
         // Process
         // DEBUGGER_TEXT_FILE.println("Map:" + ((NetDevCoreTable)this.routingTable).nodeMacPortMap.toString());
         // DEBUGGER_TEXT_FILE.println("NodeID:" + message.getSelfNode().getNodeID());
-        int QueueIndex = ((NetDevCoreTable)this.routingTable).nodeMacPortMap.get(message.getSelfNode().getNodeID());
+        int QueueIndex = ((NetDevCoreTable)this.routingTable).nodeMacPortMap.get(message.sendNode.getNodeID());
         if(processStatus==false && inputPortQueue[QueueIndex].isEmpty()){
             setProcessStatus(true);
             AbstractMessageTask scheduleMessage = scheduleMessage(message);

@@ -11,13 +11,13 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
-import static simblock.node.node.BENetDev.AddOverTimeTimes;
 import static simblock.node.routing.AbstractRoutingTable.getDistance;
 import static simblock.settings.SimulationConfiguration.*;
 import static simblock.simulator.Timer.*;
 import static simblock.simulator.Main.DEBUGGER_TEXT_FILE;
 import static simblock.node.routing.AbstractRoutingTable.distanceGraph;
 import static simblock.node.routing.AbstractRoutingTable.next;
+import static simblock.node.task.AbstractMessageTask.getNextRouteNodeID;
 
 
 public class ElectEnd extends End {
@@ -116,7 +116,7 @@ public class ElectEnd extends End {
             NodeConsensus.put((Block)dataBlock, new HashMap<>());
             BlockConsensus.put((Block)dataBlock, 0L);
         }
-        makeFastPath(dataBlock, 1);
+        makeFastPath(dataBlock, 1,null);
     }
 
     /**
@@ -124,12 +124,12 @@ public class ElectEnd extends End {
      * @param dataBlock the dataBlock
      * @param phase the phase number, 1 as pre-prepare, 2 as prepare, 3 as commit
      */
-    private void makeFastPath(DataBlock dataBlock, Integer phase){
+    private void makeFastPath(DataBlock dataBlock, Integer phase, PBFTVoteBlockTask message){
         // Else add to canonical chain
         switch (phase) {
             case 1:
                 // 向其他节点发送Pre-Prepare
-                packetBroadcast(dataBlock, phase);
+                packetBroadcast(dataBlock, phase, message);
                 receivedBlock.add((Block) dataBlock);
                 Map<Integer, Integer> tempPhase = new HashMap<>();
                 tempPhase.put(2,0);
@@ -138,15 +138,15 @@ public class ElectEnd extends End {
                 break;
             case 2:
                 // 向其他节点发送Prepare
-                packetBroadcast(dataBlock, phase);
+                packetBroadcast(dataBlock, phase, message);
                 break;
             case 3:
                 // 向其他节点发送Commit
-                packetBroadcast(dataBlock, phase);
+                packetBroadcast(dataBlock, phase, message);
                 break;
         }
     }
-    private void packetBroadcast(DataBlock dataBlock, Integer phase){
+    private void packetBroadcast(DataBlock dataBlock, Integer phase, PBFTVoteBlockTask message){
         // 寻找全部其他节点
         for (Node electNode:getPeers()){
             // 向其他节点发广播
@@ -154,7 +154,7 @@ public class ElectEnd extends End {
                 if(messageScheduled.get(phase).get(this.nodeID).get(electNode.getNodeID()).containsKey(this.nodeID)){
                     long ScheduledTime = LeaderRaiseTime+messageScheduled.get(phase).get(this.nodeID).get(electNode.getNodeID()).get(this.nodeID);
                     if(ScheduledTime < getCurrentTime()){
-                        if(ENABLE_HOP_MEASURE)System.out.println("Warn Time-OverTime ToNode:" + electNode.getNodeID() + "\tscheduledTime:" + ScheduledTime + "\tCurrentTime:" + getCurrentTime());
+                        if(ENABLE_HOP_MEASURE)System.out.println("Warn Time-OverTime ToNode:" + electNode.getNodeID() + "\tscheduledTime:" + ScheduledTime + "\tCurrentTime:" + getCurrentTime() + "\tMessage:" + message);
                         AddOverTimeTimes() ;
                         ScheduledTime = getCurrentTime();
                         // SMR3Scheduling.main((int) PBFTBLOCKINTERVAL);
@@ -164,7 +164,7 @@ public class ElectEnd extends End {
                     // if(ScheduledTime - getCurrentTime() > 6000){
                     //     System.out.println("Warn ScheduledTime - getCurrentTime():"+(ScheduledTime - getCurrentTime()));
                     // }
-                    putScheduledMesTask(messageTask, ScheduledTime);//TODO 没用true experience
+                    putScheduledMesTask(messageTask, ScheduledTime);
                 }
                 else{// 保护
                     System.out.println("Error WithoutScheduled:"+electNode.getNodeID());
@@ -187,7 +187,7 @@ public class ElectEnd extends End {
             if(nodeID == 1)
                 DEBUGGER_TEXT_FILE.println("NodeID:"+nodeID+"phase:"+phase+"VoteCount:"+theVoteCount.get(Vote.getBlock()).get(phase));
             if(phase!=3){//2
-                makeFastPath(Vote.getBlock(),phase+1);
+                makeFastPath(Vote.getBlock(),phase+1, (PBFTVoteBlockTask)Vote);
             }
             else{//3
                 receiveBlock((Block)Vote.getBlock());
@@ -229,7 +229,7 @@ public class ElectEnd extends End {
                     tempPhase.put(3,0);// TODO 第三阶段还未开始时如果收到第三阶段的票，该怎么办？
                     theVoteCount.put(dataBlock, tempPhase);
                     if (this.consensusAlgo.isReceivedBlockValid((Block) dataBlock, this.block)) {// 合法块
-                        makeFastPath(((PBFTVoteBlockTask) message).getBlock(),2);
+                        makeFastPath(((PBFTVoteBlockTask) message).getBlock(),2, (PBFTVoteBlockTask)message);
                     }else{// 应该没有合法块
                         theVoteCount.remove(dataBlock);
                         DEBUGGER_TEXT_FILE.println("ERROR出现非法块" + dataBlock);
@@ -284,6 +284,8 @@ public class ElectEnd extends End {
         }
     }
 
-
+    public static void AddOverTimeTimes(){
+        ElectEnd.OverTimeTimes ++ ;
+    }
 
 }

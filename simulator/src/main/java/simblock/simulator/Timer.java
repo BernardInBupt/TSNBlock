@@ -199,7 +199,7 @@ public class Timer {
     if (scheduledTime < currentTime) {
       System.out.println("Error Time-Travel putTask:" + task + "\tscheduledTime:" + scheduledTime + "\tCurrentTime:" + getCurrentTime());
     }
-    putTaskAbsoluteTime(task, scheduledTime + ((AbstractMessageTask)task).experienceDuration(true));
+    putTaskAbsoluteTime(task, scheduledTime + ((AbstractMessageTask)task).experienceDuration(false));
   }
 
   /**

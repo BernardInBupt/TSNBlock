@@ -35,6 +35,10 @@ public abstract class AbstractMessageTask extends Task {
   /**
    * The sending entity.
    */
+  public Node sendNode;
+  /**
+   * The sending entity.
+   */
   public final End from;
   /**
    * The receiving entity.
@@ -74,8 +78,10 @@ public abstract class AbstractMessageTask extends Task {
     super(from);
     addSimulatedSendMesTimes();
     this.from = from;
+    this.sendNode = from;
     this.to = to;
     this.StartTime = getCurrentTime();
+    goToNextRouteNode();
   }
 
   /**
@@ -104,22 +110,15 @@ public abstract class AbstractMessageTask extends Task {
     // long latency = getLatency(this.from.getRegionID(), this.to.getRegionID());
     int RandomDelay = generateLinkDelay(LINKDELAY_DISTRIBUTION);
     RandomDelay = 0;
-    Node oldPosition = this.selfNode;// selfNode是发送节点
-    Node NextPosition = SIMULATED_NODES_MAP.get(getNextRouteNodeID(selfNode.getNodeID() ,to.getNodeID()));
-    // DEBUGGER_TEXT_FILE.println("selfNode:" + selfNode.getNodeID() + "next ID:" + (next[oldPosition.getNodeID() - 1][to.getNodeID() - 1]+1));
-
+    Node oldPosition = this.sendNode;// selfNode是发送节点
+    Node NextPosition = SIMULATED_NODES_MAP.get(getNextRouteNodeID(sendNode.getNodeID() ,to.getNodeID()));
     // next存的是ID-1
     if(Flow){
-      // 差别语句
-      this.selfNode = NextPosition;
-
-      if(from.getNodeID()==2&&to.getNodeID()==1) {
-        DEBUGGER_TEXT_FILE.println("oldPositionNode:" + oldPosition.getNodeID() + "selfNode:" + selfNode.getNodeID());
-        DEBUGGER_TEXT_FILE.println("selfNode:" + selfNode.getNodeID() + "next ID:" + (next[oldPosition.getNodeID() - 1][to.getNodeID() - 1]+1));
-      }
+      goToNextRouteNode();
+      System.out.println("Error:experienceDuration with True parameter");
     }
     int Duration = (int) (getDistance(oldPosition, NextPosition) + RandomDelay);
-    if(ENABLE_HOP_MEASURE)System.out.println("oldPosition"+oldPosition.getNodeID()+"NextPosition"+NextPosition.getNodeID()+ "Duration:" + Duration);
+    if(ENABLE_HOP_MEASURE)System.out.println("oldPosition"+oldPosition.getNodeID()+"NextPosition"+NextPosition.getNodeID()+ "Duration:" + Duration + "Message:" + this);
     return Duration;
   }
 
@@ -150,7 +149,7 @@ public abstract class AbstractMessageTask extends Task {
       DEBUGGER_TEXT_FILE.println("selfNode:" + selfNode.getNodeID() + "next ID:" + (next[selfNode.getNodeID() - 1][to.getNodeID() - 1]+1));
     }
     // if(selfNode == to){
-    SIMULATED_NODES_MAP.get((next[this.selfNode.getNodeID() - 1][this.to.getNodeID() - 1])+1).receiveMessage(this);
+    this.selfNode.receiveMessage(this);
     // }
     // else{
     //   // 保护：中转必须是NetDev
@@ -158,4 +157,12 @@ public abstract class AbstractMessageTask extends Task {
     // }
   }
 
+  /**
+   * 送入下一个节点，修改selfNode
+   * 发生在，End,NetDev发送时
+   */
+  public void goToNextRouteNode() {
+    this.sendNode = this.selfNode;
+    this.selfNode = SIMULATED_NODES_MAP.get(getNextRouteNodeID(this.selfNode.getNodeID(), this.to.getNodeID()));
+  }
 }

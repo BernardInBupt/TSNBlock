@@ -188,9 +188,11 @@ public abstract class Node {
         if(ENABLE_HOP_MEASURE)if(message instanceof PBFTVoteBlockTask){
             int ScheduleTime = messageScheduled.get(((PBFTVoteBlockTask) message).getPhase()).get(message.getFrom().getNodeID()).get(message.getTo().getNodeID()).
             get(this.nodeID);
-            System.out.println("NODEID Send:"+this.nodeID+ ((PBFTVoteBlockTask) message).getPhase()+ "From:" +message.getFrom().getNodeID()+"To:"+ message.getTo().getNodeID() + "CurrentTime Is" + getCurrentTime());
+            System.out.println(this.nodeID + "NODEID Send,Phase:"+ ((PBFTVoteBlockTask) message).getPhase()+ " From:" +message.getFrom().getNodeID()+" To:"+ message.getTo().getNodeID() + " CurrentTime Is" + getCurrentTime());
         }
-        putTask(message, (int) (message.experienceDuration(true) + duration));
+        message.goToNextRouteNode();
+        int Duration = (message.experienceDuration(false) + duration);
+        putTask(message, Duration);
     }
 }
 

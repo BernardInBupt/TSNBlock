@@ -273,6 +273,8 @@ public class Main {
                     RETRANSMISSION_TEXT_FILE.println("SimulatedSendMes Times: " + getSimulatedSendMesTimes() );
                     RETRANSMISSION_TEXT_FILE.println("SimulatedResendMes Times: " + getSimulatedResendMesTimes() );
                     RETRANSMISSION_TEXT_FILE.println("ReSend Rate: " + (double)getSimulatedResendMesTimes()/getSimulatedSendMesTimes() );
+                    RETRANSMISSION_TEXT_FILE.println("OverTimeTimes:" + ElectEnd.OverTimeTimes);
+                    RETRANSMISSION_TEXT_FILE.println("MAXCQFQueueLength:" + DNNetDev.MAXCQFQueueLength);
                     RETRANSMISSION_TEXT_FILE.flush();
                     RETRANSMISSION_TEXT_FILE.close();
                     System.out.println("OverTimeTimes:" + ElectEnd.OverTimeTimes);

@@ -23,9 +23,9 @@ public class SimulationConfiguration {
     public static final int TIMECONSTANT = 1000;// 1 means millisecond, 1000 means microsecond
     public static final int MAKEVOTEPROCESSDURATION = 0;
     public static final int NETDEVPROCESSDURATION = 10;
-    public static final int NETDEVOUTPUTDELAY = 30;//为了防止下跳处理溢出，加入该值。
+    public static final int NETDEVOUTPUTDELAY = 20;//为了防止下跳处理溢出，加入该值。
     public static final int INF = 99999 * TIMECONSTANT;
-    public static int CYCLE = 20 * TIMECONSTANT;
+    public static int CYCLE = 15 * TIMECONSTANT;
     // public static final int RTT = 60 * TIMECONSTANT;// 拥塞重传时间
     public static final int RTT = CYCLE * 6;// 拥塞重传时间
 
@@ -40,7 +40,7 @@ public class SimulationConfiguration {
     /**
      * MESSAGESCHEDULEDMODE     MESSAGESCHEDULEDMODE = true 代表启动应用层调度。
      */
-    public static final boolean MESSAGESCHEDULEDMODE = true;
+    public static final boolean MESSAGESCHEDULEDMODE = false;
     /**
      * PRINTOUT       Maybe flow-block
      * PRINTADDBLOCK  add-block  node's add-block event.Not for Network
@@ -118,7 +118,7 @@ public class SimulationConfiguration {
      * The number of nodes participating in the blockchain network.
      */
     //TODO revert
-    public static final int NUM_OF_NODES = 100;//00;//600;//800;//6000;
+    public static final int NUM_OF_NODES = 50;//00;//600;//800;//6000;
     // public static final int NUM_OF_NODES = 600;//600;//800;//6000;
 
     /**

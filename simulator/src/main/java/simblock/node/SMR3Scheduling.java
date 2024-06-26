@@ -35,7 +35,7 @@ public class SMR3Scheduling {
     private static final Map<Integer,List<Integer>> VoteC = new HashMap<>();//
     private static final Map<Integer,List<Integer>> VoteP = new HashMap<>();//
     private static final PriorityQueue<ScheduledRequest> ScheduledRequestQueue = new PriorityQueue<>();
-    public static int InputQueueDelay = 2000;
+    public static int InputQueueDelay = 3000;
     public static int OutputQueueDelay = 4000;
 
     public static class Request implements Comparable<Request> { //Request

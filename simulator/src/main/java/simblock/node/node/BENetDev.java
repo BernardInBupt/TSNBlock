@@ -113,7 +113,6 @@ public class BENetDev extends NetDev {
             if(ENABLE_INPUTPORT_CONGESTION && inputPortQueue[QueueIndex].size() >= PORTQUEUELENGTHLIMIT){
                 // DEBUGGER_TEXT_FILE.println("WARNING CONGESTION inputPortQueue:"+ inputPortQueue[QueueIndex].size());
                 if(ENABLE_CONGESTION_WARNING)DEBUGGER_TEXT_FILE.println("WARNING CONGESTION message:"+ message);
-                if(ENABLE_HOP_MEASURE)
                 reTransmission(message);
             }
             else{
@@ -237,8 +236,8 @@ public class BENetDev extends NetDev {
     // * 超时重传
     public void reTransmission(AbstractMessageTask message){
         message.ReSetSelfNode();
-        message.goToNextRouteNode();
         putScheduledMesTask(message, (int)(message.StartTime + RTT));
+        message.goToNextRouteNode();
         message.StartTime = message.StartTime + RTT;
         DEBUGGER_TEXT_FILE.println("reTransmission:" + message.StartTime);
         addSimulatedResendMesTimes();

@@ -104,6 +104,7 @@ public class BENetDev extends NetDev {
         if(processStatus==false && inputPortQueue[QueueIndex].isEmpty()){
             setProcessStatus(true);
             AbstractMessageTask scheduleMessage = scheduleMessage(message);
+            if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("message EnInputQueue:"+ message + "CurrentTime:" + getCurrentTime());
             processMessage(scheduleMessage);
         }
         // Queue
@@ -112,10 +113,12 @@ public class BENetDev extends NetDev {
             if(ENABLE_INPUTPORT_CONGESTION && inputPortQueue[QueueIndex].size() >= PORTQUEUELENGTHLIMIT){
                 // DEBUGGER_TEXT_FILE.println("WARNING CONGESTION inputPortQueue:"+ inputPortQueue[QueueIndex].size());
                 if(ENABLE_CONGESTION_WARNING)DEBUGGER_TEXT_FILE.println("WARNING CONGESTION message:"+ message);
+                if(ENABLE_HOP_MEASURE)
                 reTransmission(message);
             }
             else{
                 inputPortQueue[QueueIndex].add(message);
+                if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("message EnInputQueue:"+ message + "CurrentTime:" + getCurrentTime());
                 // 终端发送时，数据包是同一时刻抵达的
                 // if(QueueIndex == 1){
                 //     System.out.println("inputPortQueue Size:"+ inputPortQueue[QueueIndex].size() + "CurrentTime:" + getCurrentTime());
@@ -149,11 +152,12 @@ public class BENetDev extends NetDev {
      * @param message the message
      */
     public void processMessage(AbstractMessageTask message) {
+        if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("message DeInputQueue:"+ message + "CurrentTime:" + getCurrentTime());
         putTask(new ScheduledNetDevProcessTask(this, NETDEVPROCESSDURATION, getCurrentTime()+NETDEVPROCESSDURATION, message));
     }
     public void doScheduledNetDevProcessTask(AbstractScheduledTask task){
         enOutputQueueMessage(((ScheduledNetDevProcessTask) task).messageTask);
-        AbstractMessageTask scheduleMessage = scheduleMessage(null);
+        AbstractMessageTask scheduleMessage = scheduleMessage(null);// 下一个处理的数据包
 
         if(scheduleMessage==null){
             setProcessStatus(false);
@@ -233,6 +237,7 @@ public class BENetDev extends NetDev {
     // * 超时重传
     public void reTransmission(AbstractMessageTask message){
         message.ReSetSelfNode();
+        message.goToNextRouteNode();
         putScheduledMesTask(message, (int)(message.StartTime + RTT));
         message.StartTime = message.StartTime + RTT;
         DEBUGGER_TEXT_FILE.println("reTransmission:" + message.StartTime);

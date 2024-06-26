@@ -149,6 +149,8 @@ public abstract class AbstractMessageTask extends Task {
       DEBUGGER_TEXT_FILE.println("selfNode:" + selfNode.getNodeID() + "next ID:" + (next[selfNode.getNodeID() - 1][to.getNodeID() - 1]+1));
     }
     // if(selfNode == to){
+    DEBUGGER_TEXT_FILE.println("Run message:" + this + "current time:" + getCurrentTime() + "selfNode:" + selfNode.getNodeID() + "next ID:" + (next[selfNode.getNodeID() - 1][to.getNodeID() - 1]+1));
+    DEBUGGER_TEXT_FILE.flush();
     this.selfNode.receiveMessage(this);
     // }
     // else{
@@ -164,5 +166,6 @@ public abstract class AbstractMessageTask extends Task {
   public void goToNextRouteNode() {
     this.sendNode = this.selfNode;
     this.selfNode = SIMULATED_NODES_MAP.get(getNextRouteNodeID(this.selfNode.getNodeID(), this.to.getNodeID()));
+    DEBUGGER_TEXT_FILE.println("GotoSend message:" + this + "current time:" + getCurrentTime() + "sendNode:" + this.sendNode.getNodeID() + "selfNode:" + this.selfNode.getNodeID());
   }
 }

@@ -23,9 +23,9 @@ public class SimulationConfiguration {
     public static final int TIMECONSTANT = 1000;// 1 means millisecond, 1000 means microsecond
     public static final int MAKEVOTEPROCESSDURATION = 0;
     public static final int NETDEVPROCESSDURATION = 10;
-    public static final int NETDEVOUTPUTDELAY = 20;//为了防止下跳处理溢出，加入该值。
+    public static final int NETDEVOUTPUTDELAY = 30;//为了防止下跳处理溢出，加入该值。
     public static final int INF = 99999 * TIMECONSTANT;
-    public static int CYCLE = 13 * TIMECONSTANT;
+    public static int CYCLE = 20 * TIMECONSTANT;
     // public static final int RTT = 60 * TIMECONSTANT;// 拥塞重传时间
     public static final int RTT = CYCLE * 6;// 拥塞重传时间
 
@@ -125,7 +125,7 @@ public class SimulationConfiguration {
      * The block height when a simulation ends.
      */
     //TODO revert
-    public static final int END_BLOCK_HEIGHT = 500;//00;
+    public static final int END_BLOCK_HEIGHT = 100;//00;
     //10k 10000
 
     /**

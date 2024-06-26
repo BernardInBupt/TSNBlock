@@ -32,9 +32,11 @@ public class SMR3Scheduling {
     private static Map<Integer, Set<Integer>> NetDevProcessStatus = new HashMap<Integer, Set<Integer>>();// 网络设备处理器空闲情况ID-Cycles
     private static final Map<Integer,Integer> VoteCountP = new HashMap<>();//
     private static final Map<Integer,Integer> VoteCountC = new HashMap<>();//
+    private static final Map<Integer,List<Integer>> VoteC = new HashMap<>();//
+    private static final Map<Integer,List<Integer>> VoteP = new HashMap<>();//
     private static final PriorityQueue<ScheduledRequest> ScheduledRequestQueue = new PriorityQueue<>();
-    public static int InputQueueDelay = 3000;
-    public static int OutputQueueDelay = 3000;
+    public static int InputQueueDelay = 2000;
+    public static int OutputQueueDelay = 4000;
 
     public static class Request implements Comparable<Request> { //Request
         public int dataSize;
@@ -112,6 +114,8 @@ public class SMR3Scheduling {
         for(End end:SIMULATED_ENDS){
             VoteCountP.put(end.getNodeID() ,0);
             VoteCountC.put(end.getNodeID() ,0);
+            VoteP.put(end.getNodeID() ,new ArrayList<>());
+            VoteC.put(end.getNodeID() ,new ArrayList<>());
         }
     }
     public static void clearMap(){
@@ -120,6 +124,8 @@ public class SMR3Scheduling {
         NetDevProcessStatus.clear();
         VoteCountP.clear();
         VoteCountC.clear();
+        VoteP.clear();
+        VoteC.clear();
     }
     public static void main(int MAXTIME) {
         initialMap();
@@ -358,16 +364,25 @@ public class SMR3Scheduling {
                         }
                     }else if(phase == 2){// TODO 不是顺序三分之二
                         VoteCountP.put(r.scheduledRequest.to.getNodeID(), VoteCountP.get(r.scheduledRequest.to.getNodeID())+1 );
-                        if(VoteCountP.get(r.scheduledRequest.to.getNodeID()) == ((int)Math.ceil((NUM_OF_NODES/3.0)*2))){
+                        VoteP.get(r.scheduledRequest.to.getNodeID()).add(r.completeTime);
+                        if(VoteCountP.get(r.scheduledRequest.to.getNodeID()) == NUM_OF_NODES - 2){
+                            Collections.sort(VoteP.get(r.scheduledRequest.to.getNodeID()));
+                            int StartTime = VoteP.get(r.scheduledRequest.to.getNodeID()).get(((int)Math.ceil((NUM_OF_NODES/3.0)*2)));
+                            // System.out.println(StartTime);
+                            // System.out.println(VoteP.get(r.scheduledRequest.to.getNodeID()));
                             for(End neighbor:r.scheduledRequest.to.getPeers()){
-                                NextPhaseQueue.add(new Request(DATA_SIZE_C,r.completeTime, -1, distanceGraph_Node(r.scheduledRequest.to, neighbor),
+                                NextPhaseQueue.add(new Request(DATA_SIZE_C,StartTime, -1, distanceGraph_Node(r.scheduledRequest.to, neighbor),
                                         new ScheduledRequest((r.scheduledRequest.to), neighbor, 3, -1)));
                                 RequestNum++;
                             }
                         }
                     }else if(phase == 3){
+                        // TODO 2/3
                         VoteCountC.put(r.scheduledRequest.to.getNodeID(), VoteCountC.get(r.scheduledRequest.to.getNodeID())+1 );
-                        if(VoteCountC.get(r.scheduledRequest.to.getNodeID()) == ((int)Math.ceil((NUM_OF_NODES/3.0)*2))){
+                        VoteC.get(r.scheduledRequest.to.getNodeID()).add(r.completeTime);
+
+                        if(VoteCountC.get(r.scheduledRequest.to.getNodeID()) == NUM_OF_NODES - 1){
+                            // ((int)Math.ceil((NUM_OF_NODES/3.0)*2))
 
                             CONSENSUS_PRE_TEXT_FILE.println("consensus Time Predicted:" + r.completeTime);
                             ConsensusNode_Count ++;

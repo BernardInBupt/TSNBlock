@@ -46,6 +46,7 @@ public class DNNetDev extends BENetDev {
         // 进入输出队列
         boolean oddCycleStatus = ((getCurrentTime()/CYCLE)%2 == 0);
         int QueueIndex = ((NetDevCoreTable)this.routingTable).nodeMacPortMap.get(message.sendNode.getNodeID());
+        if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("message EnOutputQueue:"+ message + "CurrentTime:" + getCurrentTime());
         if (oddCycleStatus) {
             //congestion
             if(ENABLE_OUTPUTPORT_CONGESTION && outputPortQueue[QueueIndex].size() >= PORTQUEUELENGTHLIMIT){
@@ -94,6 +95,7 @@ public class DNNetDev extends BENetDev {
     public void doScheduledNetDevdeOutputQueueTask(AbstractScheduledTask task){
         boolean oddCycleStatus = ((getCurrentTime()/CYCLE)%2 == 0);
         AbstractMessageTask message = ((ScheduledNetDevdeOutputQueueTask) task).messageTask;
+        if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("message DeOutputQueue:"+ message + "CurrentTime:" + getCurrentTime());
         int QueueIndex;
         int length = message.getLength();
         int ReceptionDelay = (int) Math.round((double) length / BandWidth * TIMECONSTANT + 1);

@@ -24,6 +24,6 @@ plt.title('Distribution of Consensus Times from File')
 plt.xlabel('Consensus Time')
 plt.ylabel('Frequency')
 plt.grid(True, axis='y')
-plt.show()
+plt.show(block=True)
 
 

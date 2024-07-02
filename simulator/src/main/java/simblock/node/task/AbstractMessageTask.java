@@ -16,6 +16,7 @@
 
 package simblock.node.task;
 
+import static simblock.node.node.Node.NODE_MAP;
 import static simblock.node.routing.AbstractRoutingTable.*;
 import static simblock.settings.NetworkConfiguration.LINKDELAY_DISTRIBUTION;
 import static simblock.settings.SimulationConfiguration.ENABLE_HOP_MEASURE;
@@ -49,6 +50,19 @@ public abstract class AbstractMessageTask extends Task {
    * The Start Time.
    */
   public long StartTime;
+  /**
+   * 排队时间测量.
+   */
+  public long EnInputTime = 0;
+  // public long DeInputTime = 0;
+  // public long EnOutputTime;
+  // public long DeOutputTime;
+
+
+  /**
+   * The retransmitFlag. 如果为真，代表该信息发生重传了。
+   */
+  public boolean retransmitFlag = false;
 
   public void ReSetSelfNode(){
     this.selfNode = this.from;
@@ -111,7 +125,7 @@ public abstract class AbstractMessageTask extends Task {
     int RandomDelay = generateLinkDelay(LINKDELAY_DISTRIBUTION);
     RandomDelay = 0;
     Node oldPosition = this.sendNode;// selfNode是发送节点
-    Node NextPosition = SIMULATED_NODES_MAP.get(getNextRouteNodeID(sendNode.getNodeID() ,to.getNodeID()));
+    Node NextPosition = NODE_MAP.get(getNextRouteNodeID(sendNode.getNodeID() ,to.getNodeID()));
     // next存的是ID-1
     if(Flow){
       goToNextRouteNode();
@@ -145,11 +159,8 @@ public abstract class AbstractMessageTask extends Task {
    * Receive message at the <em>to</em> side.
    */
   public void run() {
-    if(from.getNodeID()==2&&to.getNodeID()==1) {
-      DEBUGGER_TEXT_FILE.println("selfNode:" + selfNode.getNodeID() + "next ID:" + (next[selfNode.getNodeID() - 1][to.getNodeID() - 1]+1));
-    }
     // if(selfNode == to){
-    DEBUGGER_TEXT_FILE.println("Run message:" + this + "current time:" + getCurrentTime() + "selfNode:" + selfNode.getNodeID() + "next ID:" + (next[selfNode.getNodeID() - 1][to.getNodeID() - 1]+1));
+    if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("Run message:" + this + "current time:" + getCurrentTime() + "selfNode:" + selfNode.getNodeID() + "next ID:" + (next[selfNode.getNodeID() - 1][to.getNodeID() - 1]+1));
     DEBUGGER_TEXT_FILE.flush();
     this.selfNode.receiveMessage(this);
     // }
@@ -165,7 +176,7 @@ public abstract class AbstractMessageTask extends Task {
    */
   public void goToNextRouteNode() {
     this.sendNode = this.selfNode;
-    this.selfNode = SIMULATED_NODES_MAP.get(getNextRouteNodeID(this.selfNode.getNodeID(), this.to.getNodeID()));
-    DEBUGGER_TEXT_FILE.println("GotoSend message:" + this + "current time:" + getCurrentTime() + "sendNode:" + this.sendNode.getNodeID() + "selfNode:" + this.selfNode.getNodeID());
+    this.selfNode = NODE_MAP.get(getNextRouteNodeID(this.selfNode.getNodeID(), this.to.getNodeID()));
+    if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("GotoSend message:" + this + "current time:" + getCurrentTime() + "sendNode:" + this.sendNode.getNodeID() + "selfNode:" + this.selfNode.getNodeID());
   }
 }

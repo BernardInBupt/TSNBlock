@@ -3,11 +3,15 @@ package simblock.node.node;
 import simblock.node.routing.NetDevCoreTable;
 import simblock.node.task.AbstractMessageTask;
 import simblock.node.task.AbstractScheduledTask;
+import simblock.node.task.DNNetDevPreemptTask;
 import simblock.node.task.ScheduledNetDevdeOutputQueueTask;
+import simblock.simulator.Simulator;
 
 import java.util.*;
 
 import static simblock.node.routing.AbstractRoutingTable.next;
+import static simblock.node.task.AbstractMessageTask.getNextRouteNodeID;
+
 import static simblock.settings.SimulationConfiguration.*;
 import static simblock.simulator.Main.DEBUGGER_TEXT_FILE;
 import static simblock.simulator.Timer.getCurrentTime;
@@ -15,6 +19,7 @@ import static simblock.simulator.Timer.putTask;
 
 public class DNNetDev extends BENetDev {
     public static int MAXCQFQueueLength = 0;
+    public static int MAXOutputQueueTime = 0;
     private Map<Integer, Boolean> CQFOutputStatus = new HashMap<Integer, Boolean>();
     public void setCQFOutputStatus(int index ,boolean Status) {
         this.CQFOutputStatus.put(index ,Status);
@@ -56,7 +61,7 @@ public class DNNetDev extends BENetDev {
             }
             // dequeue
             outputPortQueue[QueueIndex].add(message);
-            DEBUGGER_TEXT_FILE.println("ENoutputPortQueue:"+ message + " message Index:" + QueueIndex);
+            if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("ENoutputPortQueue:"+ message + " message Index:" + QueueIndex);
             if(CQFOutputStatus.get(QueueIndex)==false) {
                 putTask(new ScheduledNetDevdeOutputQueueTask(this, (int) (CYCLE - getCurrentTime()%CYCLE), (CYCLE - getCurrentTime()%CYCLE) + getCurrentTime(), message));
                 DEBUGGER_TEXT_FILE.println("Header Arrived dequeueMessage：" + message + " message Index:" + QueueIndex);
@@ -95,14 +100,56 @@ public class DNNetDev extends BENetDev {
     public void doScheduledNetDevdeOutputQueueTask(AbstractScheduledTask task){
         boolean oddCycleStatus = ((getCurrentTime()/CYCLE)%2 == 0);
         AbstractMessageTask message = ((ScheduledNetDevdeOutputQueueTask) task).messageTask;
-        if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("message DeOutputQueue:"+ message + "CurrentTime:" + getCurrentTime());
         int QueueIndex;
         int length = message.getLength();
         int ReceptionDelay = (int) Math.round((double) length / BandWidth * TIMECONSTANT + 1);
         if(ReceptionDelay < NETDEVOUTPUTDELAY){
             ReceptionDelay = NETDEVOUTPUTDELAY;
         }
-        QueueIndex = ((NetDevCoreTable)this.routingTable).nodeMacPortMap.get(message.sendNode.getNodeID());
+        if(KNOWNDNNETDEVMODE){
+            Node node = NODE_MAP.get(getNextRouteNodeID(message.getSelfNode().getNodeID(),message.getTo().getNodeID()));
+            if(Objects.equals(node.identify(), "NetDev")){
+                if (message.getSelfNode().getNodeID()!=this.nodeID){
+                    System.out.println("EEror");
+                }
+                int NextQueueIndex = ((NetDevCoreTable)node.routingTable).nodeMacPortMap.get(this.nodeID);
+                if(((DNNetDev)node).inputPortQueue[NextQueueIndex].size() >= PORTQUEUELENGTHLIMIT*0.8){
+                    ((DNNetDev)node).inputPortQueue[NextQueueIndex].add(new DNNetDevPreemptTask(message.getFrom(), message.getTo(), message));
+                    ReceptionDelay = 10;
+                }
+            }
+        }
+        if(TORRENTNETDEVMODE){
+            if(getCurrentTime()%CYCLE <=100){
+                ReceptionDelay = 30;
+            }
+            else{
+                if(getCurrentTime()%CYCLE <=300){
+                    ReceptionDelay = 30;
+                }
+                else{
+                    if(getCurrentTime()%CYCLE <1000){
+                        ReceptionDelay = 20;
+                    }
+                    else{
+                        if(getCurrentTime()%CYCLE <2000){
+                            ReceptionDelay = 15;
+                        }
+                        else{
+                            ReceptionDelay = 10;
+                        }
+                    }
+                }
+            }
+            if(NUM_OF_NODES < 40){
+                ReceptionDelay = 10;
+            }
+        }
+        if(getCurrentTime()%CYCLE > MAXOutputQueueTime){
+            MAXOutputQueueTime = (int) (getCurrentTime()%CYCLE);
+        }
+        QueueIndex = ((NetDevCoreTable)this.routingTable).nodeMacPortMap.get(message.sendNode.getNodeID());// 先记录上游节点的转发端口，再发送
+        if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("Node:" + this.nodeID + "QueueIndex:" + QueueIndex + "message DeOutputQueue:"+ message + "CurrentTime:" + getCurrentTime());
         super.sendMessage(message, ReceptionDelay);
         AbstractMessageTask removeMessage = message;
         if(CQFOutputStatus.get(QueueIndex)==true&&(!oddCycleStatus)){

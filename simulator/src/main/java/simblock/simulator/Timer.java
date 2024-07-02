@@ -212,6 +212,7 @@ public class Timer {
   public static void putTaskAbsoluteTime(Task task, long time) {
     if (time < currentTime) {
       System.out.println("Error Time-Travel putTask:" + task + "\tscheduledTime:" + time + "\tCurrentTime:" + getCurrentTime());
+      time = currentTime;
     }
     ScheduledTask scheduledTask = new ScheduledTask(task, time);
     if(ENABLE_PUTTASK_DEBUGGERLOG)

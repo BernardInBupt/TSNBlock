@@ -23,6 +23,7 @@ import simblock.node.structure.Block;
 
 import java.util.*;
 
+import static simblock.node.node.Node.NODE_MAP;
 import static simblock.settings.SimulationConfiguration.*;
 import static simblock.settings.NetworkConfiguration.*;
 import static simblock.simulator.Main.*;
@@ -52,6 +53,9 @@ public class Simulator {
   public static void addSimulatedSendMesTimes() {
     SIMULATED_SENDMES_TIMES++;
   }
+  public static void resetSimulatedSendMesTimes() {// 置零
+    SIMULATED_SENDMES_TIMES = 0;
+  }
   public static int getSimulatedResendMesTimes() {
     return SIMULATED_RESENDMES_TIMES;
   }
@@ -59,7 +63,9 @@ public class Simulator {
     addSimulatedSendMesTimes();
     SIMULATED_RESENDMES_TIMES++;
   }
-
+  public static void resetSimulatedResendMesTimes() {// 置零
+    SIMULATED_RESENDMES_TIMES = 0;
+  }
 
   /**
    * The target block interval in milliseconds.
@@ -167,9 +173,10 @@ public class Simulator {
    */
   public static void clearNode() {
     SIMULATED_NODES.clear();
-    SIMULATED_NODES_MAP.clear();
     SIMULATED_ENDS.clear();
     SIMULATED_NET_DEVS.clear();
+    SIMULATED_NODES_MAP.clear();
+    NODE_MAP.clear();
   }
   // public static void clearEnd() {
   //   while(!SIMULATED_ENDS.isEmpty()){

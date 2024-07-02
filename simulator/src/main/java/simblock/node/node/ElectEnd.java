@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static simblock.node.routing.AbstractRoutingTable.getDistance;
+import static simblock.node.task.LeaderRaisePBFTProposalTask.PBFTBlockInterval;
 import static simblock.settings.SimulationConfiguration.*;
 import static simblock.simulator.Timer.*;
 import static simblock.simulator.Main.DEBUGGER_TEXT_FILE;
@@ -26,7 +27,7 @@ public class ElectEnd extends End {
     public final Integer makeVoteProcessDuration = MAKEVOTEPROCESSDURATION;// 发送选票前需要的时间
     public final Map<DataBlock, Map<Integer,Integer>>theVoteCount = new HashMap<>();// 块-阶段-选票数
     public final HashSet<PBFTVoteBlockTask> theVoteBlockTasksWAITingPrimary = new HashSet<>();// 提前抵达选票缓存
-    protected static long LeaderRaiseTime = 0;
+    public static long LeaderRaiseTime = 0;
     public static long OverTimeTimes = 0;
     /**
      * Instantiates a new Node.
@@ -56,8 +57,17 @@ public class ElectEnd extends End {
     public void genesisBlock() {
         Block genesis = this.consensusAlgo.genesisBlock();
         this.raiseProposal(genesis);
-        putTaskAbsoluteTime(new LeaderRaisePBFTProposalTask(this, 0, getCurrentTime()),
-                getCurrentTime()+LeaderRaisePBFTProposalTask.PBFTBlockInterval);
+        long LeaderRaiseTime = getCurrentTime()+PBFTBlockInterval;
+        if(MESSAGESCHEDULEDMODE){
+            LeaderRaiseTime = (getCurrentTime()+PBFTBlockInterval) + (CYCLE-((getCurrentTime()+PBFTBlockInterval)%CYCLE));
+            putTaskAbsoluteTime(new LeaderRaisePBFTProposalTask(this, 0, getCurrentTime(), LeaderRaiseTime), LeaderRaiseTime);
+            if((LeaderRaiseTime)%CYCLE != 0){
+                System.out.println("CYCLE ERROR");
+            }
+            // System.out.println("LeaderRaiseTime:" + (((getCurrentTime()-getCurrentTime()%PBFTBlockInterval+PBFTBlockInterval) + (CYCLE-((getCurrentTime()+PBFTBlockInterval)%CYCLE)))));
+        }else{
+            putTaskAbsoluteTime(new LeaderRaisePBFTProposalTask(this, 0, getCurrentTime(), LeaderRaiseTime),LeaderRaiseTime);
+        }
     }
     /**
      * Receive block.
@@ -155,7 +165,12 @@ public class ElectEnd extends End {
                     long ScheduledTime = LeaderRaiseTime+messageScheduled.get(phase).get(this.nodeID).get(electNode.getNodeID()).get(this.nodeID);
                     if(ScheduledTime < getCurrentTime()){
                         if(ENABLE_HOP_MEASURE)System.out.println("Warn Time-OverTime ToNode:" + electNode.getNodeID() + "\tscheduledTime:" + ScheduledTime + "\tCurrentTime:" + getCurrentTime() + "\tMessage:" + message);
-                        AddOverTimeTimes() ;
+                        if(phase == 2){
+                            AddOverTimeTimes() ;
+                        }
+                        if(phase == 3){
+                            AddOverTimeTimes() ;
+                        }
                         ScheduledTime = getCurrentTime();
                         // SMR3Scheduling.main((int) PBFTBLOCKINTERVAL);
                     }
@@ -184,19 +199,18 @@ public class ElectEnd extends End {
     private void countTheVote(PBFTVoteTask Vote, Integer phase){
         theVoteCount.get(Vote.getBlock()).put(phase, theVoteCount.get(Vote.getBlock()).get(phase)+1);//记票加一
         if(theVoteCount.get(Vote.getBlock()).get(phase)==((int)Math.ceil((NUM_OF_NODES/3.0)*2))){
-            if(nodeID == 1)
-                DEBUGGER_TEXT_FILE.println("NodeID:"+nodeID+"phase:"+phase+"VoteCount:"+theVoteCount.get(Vote.getBlock()).get(phase));
+            if(nodeID == 1)DEBUGGER_TEXT_FILE.println("NodeID:"+nodeID+"phase:"+phase+"VoteCount:"+theVoteCount.get(Vote.getBlock()).get(phase));
             if(phase!=3){//2
                 makeFastPath(Vote.getBlock(),phase+1, (PBFTVoteBlockTask)Vote);
             }
             else{//3
                 receiveBlock((Block)Vote.getBlock());
                 DEBUGGER_TEXT_FILE.println("共识完成 节点"+this.nodeID+"完成时间："+getCurrentTime());
-                NodeConsensus.get((Block)Vote.getBlock()).put(this, getCurrentTime()%PBFTBLOCKINTERVAL);
+                NodeConsensus.get((Block)Vote.getBlock()).put(this, getCurrentTime() - LeaderRaiseTime);
                 if(BlockConsensus.get((Block)Vote.getBlock()) == ((int)Math.ceil((NUM_OF_NODES/3.0)*2))){
-                    BlockConsensus.put((Block)Vote.getBlock() , getCurrentTime()%PBFTBLOCKINTERVAL);
+                    BlockConsensus.put((Block)Vote.getBlock() , getCurrentTime() - LeaderRaiseTime);// TODO LeaderRaiseTime应该是请求的而不是节点的
                 }else{
-                        BlockConsensus.put((Block)Vote.getBlock() , (BlockConsensus.get((Block)Vote.getBlock())+1));
+                    BlockConsensus.put((Block)Vote.getBlock() , (BlockConsensus.get((Block)Vote.getBlock())+1));
                 }
             }
         }
@@ -208,14 +222,14 @@ public class ElectEnd extends End {
      * @param message the message
      */
     public void receiveMessage(AbstractMessageTask message) {
-        if(ENABLE_HOP_MEASURE)if(message instanceof PBFTVoteBlockTask){
+        if(ENABLE_HOP_MEASURE&&MESSAGESCHEDULEDMODE)if(message instanceof PBFTVoteBlockTask){
             int ScheduledTime = messageScheduled.get(((PBFTVoteBlockTask) message).getPhase()).get(message.getFrom().getNodeID()).get(message.getTo().getNodeID()).
                     get(this.nodeID);
-            if(ScheduledTime < (getCurrentTime()%PBFTBLOCKINTERVAL)){
+            if(ScheduledTime < (getCurrentTime() - LeaderRaiseTime)){
                 System.out.println("Warn Time-OverTime scheduledTime:" + ScheduledTime + "\tCurrentTime:" + getCurrentTime() + "\tMessage:"+message);
                 AddOverTimeTimes() ;
             }
-            System.out.println("Received PBFTVoteBlockTask at" + ScheduledTime + "CurrentTime Is" + getCurrentTime()%PBFTBLOCKINTERVAL);
+            System.out.println("Node:" + this.nodeID + "Received PBFTVoteBlockTask at" + ScheduledTime + "CurrentTime Is" + getCurrentTime()%PBFTBLOCKINTERVAL);
         }
         ElectEnd from = (ElectEnd) message.getFrom();
         if (message instanceof PBFTVoteTask) {// 接收节点收到新选票
@@ -271,10 +285,13 @@ public class ElectEnd extends End {
     public void doSchedule(AbstractScheduledTask task) {
         if(task instanceof LeaderRaisePBFTProposalTask){
             LeaderRaiseTime = getCurrentTime();
-            if(LeaderRaiseTime % PBFTBLOCKINTERVAL!= 0){
-                System.out.println("Error LeaderRaiseTime:"+LeaderRaiseTime+" WARN :LeaderRaiseTime exceed");
-                SMR3Scheduling.main((int) PBFTBLOCKINTERVAL);
+            if(LeaderRaiseTime%CYCLE != 0){
+                System.out.println("CYCLE ERROR");
             }
+            // if(LeaderRaiseTime % PBFTBLOCKINTERVAL!= 0 && MESSAGESCHEDULEDMODE){
+            //     System.out.println("Error LeaderRaiseTime:"+LeaderRaiseTime+" WARN :LeaderRaiseTime exceed");
+            //     SMR3Scheduling.main((int) PBFTBLOCKINTERVAL);
+            // }
             PBFTBlock createdBlock = new PBFTBlock((PBFTBlock) this.block, this, getCurrentTime(), 160L, this.TxnPool);
             if(createdBlock.getHeight()%100 == 0){
                 System.out.println("Simulation Height:" + createdBlock.getHeight());

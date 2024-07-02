@@ -12,6 +12,8 @@ import java.util.Set;
 
 import static simblock.node.node.End.messageScheduled;
 import static simblock.settings.SimulationConfiguration.ENABLE_HOP_MEASURE;
+import static simblock.settings.SimulationConfiguration.MESSAGESCHEDULEDMODE;
+import static simblock.simulator.Main.ROUTING_TEXT_FILE;
 import static simblock.simulator.Timer.getCurrentTime;
 import static simblock.simulator.Timer.putTask;
 
@@ -153,6 +155,12 @@ public abstract class Node {
         node.routingTable.addNeighbor(this);
         this.setLinkDelay(node, delay);
         node.setLinkDelay(this, delay);
+        ROUTING_TEXT_FILE.print("{");
+        ROUTING_TEXT_FILE.print("\"kind\":\"LINK\",");
+        ROUTING_TEXT_FILE.print("\"node1-id\":" + this.getNodeID() + ",");
+        ROUTING_TEXT_FILE.print("\"node2-id\":" + node.getNodeID() + ",");
+        ROUTING_TEXT_FILE.print("\"delay\":" + delay);
+        ROUTING_TEXT_FILE.print("},");
     }
 
 
@@ -185,7 +193,7 @@ public abstract class Node {
 
 
     public void sendMessage(AbstractMessageTask message, int duration) {
-        if(ENABLE_HOP_MEASURE)if(message instanceof PBFTVoteBlockTask){
+        if(ENABLE_HOP_MEASURE&&MESSAGESCHEDULEDMODE)if(message instanceof PBFTVoteBlockTask){
             int ScheduleTime = messageScheduled.get(((PBFTVoteBlockTask) message).getPhase()).get(message.getFrom().getNodeID()).get(message.getTo().getNodeID()).
             get(this.nodeID);
             System.out.println(this.nodeID + "NODEID Send,Phase:"+ ((PBFTVoteBlockTask) message).getPhase()+ " From:" +message.getFrom().getNodeID()+" To:"+ message.getTo().getNodeID() + " CurrentTime Is" + getCurrentTime());

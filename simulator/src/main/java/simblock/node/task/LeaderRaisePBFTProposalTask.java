@@ -22,8 +22,7 @@ import simblock.node.node.End;
 import simblock.node.node.Node;
 import simblock.node.structure.Block;
 
-import static simblock.settings.SimulationConfiguration.END_BLOCK_HEIGHT;
-import static simblock.settings.SimulationConfiguration.PBFTBLOCKINTERVAL;
+import static simblock.settings.SimulationConfiguration.*;
 import static simblock.simulator.Timer.*;
 
 /**
@@ -31,19 +30,31 @@ import static simblock.simulator.Timer.*;
  */
 public class LeaderRaisePBFTProposalTask extends AbstractScheduledTask {
   public static final long  PBFTBlockInterval = PBFTBLOCKINTERVAL;
+  public final long  LeaderRaiseTime;
   /**
    * Instantiates a new Abstract message task.
    *
    * @param scheduledNode ; 被安排的节点
    */
-  public LeaderRaisePBFTProposalTask(Node scheduledNode, Integer Duration, long scheduledTime) {
+  public LeaderRaisePBFTProposalTask(Node scheduledNode, Integer Duration, long scheduledTime, long LeaderRaiseTime) {
     super(scheduledNode, Duration, scheduledTime);
+    this.LeaderRaiseTime = LeaderRaiseTime;
   }
 
   public void run(){
     if(((End)this.scheduledNode).getBlock().getHeight() < END_BLOCK_HEIGHT){
       super.run();
-      putTaskAbsoluteTime(new LeaderRaisePBFTProposalTask(this.getScheduledNode(), 0, getCurrentTime()),getCurrentTime()+PBFTBlockInterval);
+      long LeaderRaiseTime = getCurrentTime()+PBFTBlockInterval;
+      if(MESSAGESCHEDULEDMODE){
+        LeaderRaiseTime = (getCurrentTime()+PBFTBlockInterval) + (CYCLE-((getCurrentTime()+PBFTBlockInterval)%CYCLE));
+        putTaskAbsoluteTime(new LeaderRaisePBFTProposalTask(this.getScheduledNode(), 0, getCurrentTime(), LeaderRaiseTime), LeaderRaiseTime);
+        if((LeaderRaiseTime)%CYCLE != 0){
+          System.out.println("CYCLE ERROR");
+        }
+        // System.out.println("LeaderRaiseTime:" + (((getCurrentTime()-getCurrentTime()%PBFTBlockInterval+PBFTBlockInterval) + (CYCLE-((getCurrentTime()+PBFTBlockInterval)%CYCLE)))));
+      }else{
+        putTaskAbsoluteTime(new LeaderRaisePBFTProposalTask(this.getScheduledNode(), 0, getCurrentTime(), LeaderRaiseTime),LeaderRaiseTime);
+      }
     }
   }
 }

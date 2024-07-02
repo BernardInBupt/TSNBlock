@@ -21,7 +21,7 @@ public class BENetDev extends NetDev {
     public void setProcessStatus(boolean processStatus) {
         this.processStatus = processStatus;
     }
-
+    public static int MAXInputQueueDelay = 0 ;
     protected int inputPortSelIndex = 0;//轮询指针
     public void setInputPortSelIndex() {
         if(inputPortSelIndex < PORTQUEUESIZE -1){
@@ -68,12 +68,12 @@ public class BENetDev extends NetDev {
         // DEBUGGER_TEXT_FILE.println("NODEID:" + this.getNodeID()+"selfNode:" + message.getSelfNode().getNodeID() + "next ID:" + (next[message.getSelfNode().getNodeID() - 1][message.to.getNodeID() - 1]+1));
         int length = message.getLength();
         int ReceptionDelay = (int) Math.round((double) length / BandWidth * TIMECONSTANT + 1);// 不存在撞车collision
-        if(ENABLE_HOP_MEASURE)if(message instanceof PBFTVoteBlockTask){
+        if(ENABLE_HOP_MEASURE&&MESSAGESCHEDULEDMODE)if(message instanceof PBFTVoteBlockTask){
             int ScheduledTime = messageScheduled.get(((PBFTVoteBlockTask) message).getPhase()).get(message.getFrom().getNodeID()).get(message.getTo().getNodeID()).
                     get(this.nodeID);
             if(ScheduledTime < (getCurrentTime()%PBFTBLOCKINTERVAL)){
                 System.out.println("Warn Time-OverTime scheduledTime:" + ScheduledTime + "\tCurrentTime:" + getCurrentTime());
-                AddOverTimeTimes() ;
+                // AddOverTimeTimes() ;
             }
             System.out.println("NODEID:" + this.nodeID + "Receive PBFTVoteBlockTask at" + ScheduledTime + "CurrentTime Is" + getCurrentTime()%PBFTBLOCKINTERVAL);
         }
@@ -87,9 +87,6 @@ public class BENetDev extends NetDev {
         }
         enInputQueueMessage(message);
     }
-    public static void AddOverTimeTimes(){
-        ElectEnd.OverTimeTimes ++ ;
-    }
     /**
      * 排队时间
      *
@@ -101,6 +98,16 @@ public class BENetDev extends NetDev {
         // DEBUGGER_TEXT_FILE.println("Map:" + ((NetDevCoreTable)this.routingTable).nodeMacPortMap.toString());
         // DEBUGGER_TEXT_FILE.println("NodeID:" + message.getSelfNode().getNodeID());
         int QueueIndex = ((NetDevCoreTable)this.routingTable).nodeMacPortMap.get(message.sendNode.getNodeID());
+        // if(KNOWNDNNETDEVMODE){
+        //     for(AbstractMessageTask PreemptMessage:inputPortQueue[QueueIndex]){
+        //         if(PreemptMessage instanceof DNNetDevPreemptTask){
+        //             if(((DNNetDevPreemptTask) PreemptMessage).PreemptMessageTask == message){
+        //                  inputPortQueue[QueueIndex].remove(PreemptMessage);
+        //             }
+        //         }
+        //     }
+        // }
+        message.EnInputTime = getCurrentTime();
         if(processStatus==false && inputPortQueue[QueueIndex].isEmpty()){
             setProcessStatus(true);
             AbstractMessageTask scheduleMessage = scheduleMessage(message);
@@ -136,7 +143,21 @@ public class BENetDev extends NetDev {
         int index;
         for (index = 0; index < PORTQUEUESIZE; index++) {
             if(!inputPortQueue[inputPortSelIndex].isEmpty()){
+                // if(KNOWNDNNETDEVMODE){
+                //     AbstractMessageTask PeekTask = inputPortQueue[inputPortSelIndex].peek();
+                //     while(inputPortQueue[inputPortSelIndex].peek() instanceof  DNNetDevPreemptTask){
+                //         inputPortQueue[inputPortSelIndex].add(inputPortQueue[inputPortSelIndex].remove());
+                //         if(PeekTask == inputPortQueue[inputPortSelIndex].peek()){break;}
+                //     }
+                //     if(PeekTask == inputPortQueue[inputPortSelIndex].peek()){
+                //         continue;
+                //     };
+                // }
                 scheduleMessage = inputPortQueue[inputPortSelIndex].remove();// 队列为空会异常
+                int InputQueueDelay = (int) (getCurrentTime() - scheduleMessage.EnInputTime);//记录最大排队时延
+                if(InputQueueDelay > MAXInputQueueDelay){
+                    MAXInputQueueDelay = InputQueueDelay;
+                }
                 // DEBUGGER_TEXT_FILE.println("inputPortQueue:" + inputPortQueue[inputPortSelIndex].toString());
                 break;
             }
@@ -238,6 +259,7 @@ public class BENetDev extends NetDev {
         message.ReSetSelfNode();
         putScheduledMesTask(message, (int)(message.StartTime + RTT));
         message.goToNextRouteNode();
+        message.retransmitFlag = true;
         message.StartTime = message.StartTime + RTT;
         DEBUGGER_TEXT_FILE.println("reTransmission:" + message.StartTime);
         addSimulatedResendMesTimes();

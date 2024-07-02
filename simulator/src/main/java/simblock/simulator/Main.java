@@ -40,11 +40,10 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.*;
 
-import static simblock.node.node.ElectEnd.BlockConsensus;
-import static simblock.node.node.ElectEnd.NodeConsensus;
+import static simblock.node.node.ElectEnd.*;
 import static simblock.node.node.End.messageScheduled;
 import static simblock.node.node.Node.NODE_MAP;
-import static simblock.node.routing.AbstractRoutingTable.initRoutingTable;
+import static simblock.node.routing.AbstractRoutingTable.*;
 import static simblock.settings.NetworkConfiguration.*;
 import static simblock.settings.SimulationConfiguration.*;
 import static simblock.settings.BlockConfiguration.genesisSizeConf;
@@ -96,7 +95,7 @@ public class Main {
     /**
      * The initial simulation time.
      */
-    public static long SimulationEpoch = 3;
+    public static long SimulationEpoch = 1;
     /**
      * Path to config file.
      */
@@ -153,6 +152,24 @@ public class Main {
      * The constant ROUTING_TEXT_FILE.路由邻接表
      */
     public static PrintWriter ROUTING_TEXT_FILE;
+    /**
+     * 节点的共识时间分布
+     */
+    public static PrintWriter NODE_CONSENSUS_TEXT_FILE;
+    /**
+     * 共识时间分布
+     */
+    public static PrintWriter BLOCK_CONSENSUS_TEXT_FILE;
+    /**
+     * 重传信息
+     */
+    public static PrintWriter RETRANSMISSION_TEXT_FILE;
+    /**
+     * 调度信息
+     */
+    public static PrintWriter CONSENSUS_PRE_TEXT_FILE = null;
+
+
     // Initial block height, we stop at END_BLOCK_HEIGHT
     public static int currentBlockHeight = 1;
     public static boolean IsMaxChain = false;
@@ -193,7 +210,16 @@ public class Main {
               PBFTMode
              */
             else{
-
+                NODE_CONSENSUS_TEXT_FILE = new PrintWriter(
+                        new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./NodeConsensus%d.txt",SimulationEpoch))))));
+                BLOCK_CONSENSUS_TEXT_FILE = new PrintWriter(
+                        new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./BlockConsensus%d.txt",SimulationEpoch))))));
+                RETRANSMISSION_TEXT_FILE = new PrintWriter(
+                        new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./Retransmission%d.txt",SimulationEpoch))))));
+                if(MESSAGESCHEDULEDMODE){
+                    CONSENSUS_PRE_TEXT_FILE = new PrintWriter(
+                            new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./ConsensusPRE%d.txt",SimulationEpoch))))));
+                }
             }
             OUT_JSON_FILE = new PrintWriter(
                     new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./output%d.json",SimulationEpoch))))));
@@ -222,74 +248,96 @@ public class Main {
      */
     public static void main(String[] args) {
         boolean BitcoinMode = false;
-
-        while(SimulationEpoch <= TotalSimulationEpoch){
-            long start = System.currentTimeMillis();
-            long startStamp = getCurrentTime();
-            System.out.println("The " + SimulationEpoch + " Epoch finished,start timestamp:"+startStamp);
-            OutFileInitial(BitcoinMode);
-            DEBUGGER_TEXT_FILE.println("The " + SimulationEpoch + " Epoch finished,start timestamp:"+startStamp);
-
-            // Setup network
-            // constructPoWNetworkWithAllNodes(NUM_OF_NODES);
-            constructPBFTNetworkWithAllNodes(NUM_OF_NODES);
-            initNodeMap();
-            //************************************//
-            //-       PropagationMain主函数       -//
-            //************************************//
-            PropagationMain();
-            //TODO logger
-            DEBUGGER_TEXT_FILE.println("SimulationFinished");
-            //************************************//
-            //-       PoW统计值        汇总        -//
-            //************************************//
-            if(BitcoinMode) {
-                BitcoinLog(start, startStamp);
-            }
-            //************************************//
-            //-       PBFT统计值        汇总       -//
-            //************************************//
-            else{
-                try {
-                    PrintWriter NODE_CONSENSUS_TEXT_FILE = new PrintWriter(
-                            new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./NodeConsensus%d.txt",SimulationEpoch))))));
+        OutFileInitial(BitcoinMode);
+        while(NUM_OF_NODES<=100){// 从最小个节点数模拟到最大个节点数
+            SimulationEpoch = 1;
+            while(SimulationEpoch <= TotalSimulationEpoch){
+                long start = System.currentTimeMillis();
+                System.out.println("NodeNumber: " + NUM_OF_NODES + "Epoch: " + SimulationEpoch + "  start,start timestamp:"+start);
+                DEBUGGER_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start,start timestamp:"+start);
+                ROUTING_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start");
+                ROUTING_TEXT_FILE.println("{");
+                ROUTING_TEXT_FILE.println("\"NodeNumber: " + NUM_OF_NODES + "Epoch: " + SimulationEpoch +"\":[");
+                if(MESSAGESCHEDULEDMODE){
+                    CONSENSUS_PRE_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start");
+                }
+                // Setup network
+                // constructPoWNetworkWithAllNodes(NUM_OF_NODES);
+                constructPBFTNetworkWithAllNodes(NUM_OF_NODES);
+                initNodeMap();
+                //************************************//
+                //-       PropagationMain主函数       -//
+                //************************************//
+                PropagationMain();
+                //TODO logger
+                DEBUGGER_TEXT_FILE.println("SimulationFinished");
+                //************************************//
+                //-       PoW统计值        汇总        -//
+                //************************************//
+                if(BitcoinMode) {
+                    BitcoinLog(start, getCurrentTime());
+                }
+                //************************************//
+                //-       PBFT统计值        汇总       -//
+                //************************************//
+                else{
+                    NODE_CONSENSUS_TEXT_FILE.println("SimulatedSendMes NodeNumber: " + NUM_OF_NODES);
                     for (Map.Entry<Block, Map<ElectEnd, Long>> BlockEntry : NodeConsensus.entrySet()) {
                         for (Map.Entry<ElectEnd, Long> NodeEntry : BlockEntry.getValue().entrySet()) {
                             // DEBUGGER_TEXT_FILE.println("Block: " + BlockEntry.getKey() + "\t, Consensus Node Num: " + BlockEntry.getValue().size());
-                            NODE_CONSENSUS_TEXT_FILE.println("Consensus Time: " + NodeEntry.getValue()%PBFTBLOCKINTERVAL );
+                            NODE_CONSENSUS_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES +  "Epoch: " + SimulationEpoch + "Consensus Time: " + NodeEntry.getValue() );
                         }
                     }
                     NODE_CONSENSUS_TEXT_FILE.flush();
-                    NODE_CONSENSUS_TEXT_FILE.close();
-                    PrintWriter BLOCK_CONSENSUS_TEXT_FILE = new PrintWriter(
-                            new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./BlockConsensus%d.txt",SimulationEpoch))))));
+                    BLOCK_CONSENSUS_TEXT_FILE.println("SimulatedSendMes NodeNumber: " + NUM_OF_NODES);
                     for (Map.Entry<Block, Long> BlockEntry : BlockConsensus.entrySet()) {
-                        BLOCK_CONSENSUS_TEXT_FILE.println("Block Consensus Time: " + BlockEntry.getValue() );
+                        BLOCK_CONSENSUS_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES + "Epoch: " + SimulationEpoch + "Block Consensus Time: " + BlockEntry.getValue() );
                     }
                     BLOCK_CONSENSUS_TEXT_FILE.flush();
-                    BLOCK_CONSENSUS_TEXT_FILE.close();
-                    PrintWriter RETRANSMISSION_TEXT_FILE = new PrintWriter(
-                            new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./Retransmission%d.txt",SimulationEpoch))))));
+                    RETRANSMISSION_TEXT_FILE.println("SimulatedSendMes NodeNumber: " + NUM_OF_NODES);
                     RETRANSMISSION_TEXT_FILE.println("SimulatedSendMes Times: " + getSimulatedSendMesTimes() );
                     RETRANSMISSION_TEXT_FILE.println("SimulatedResendMes Times: " + getSimulatedResendMesTimes() );
                     RETRANSMISSION_TEXT_FILE.println("ReSend Rate: " + (double)getSimulatedResendMesTimes()/getSimulatedSendMesTimes() );
                     RETRANSMISSION_TEXT_FILE.println("OverTimeTimes:" + ElectEnd.OverTimeTimes);
                     RETRANSMISSION_TEXT_FILE.println("MAXCQFQueueLength:" + DNNetDev.MAXCQFQueueLength);
+                    RETRANSMISSION_TEXT_FILE.println("MAXOutputQueueTime:" + DNNetDev.MAXOutputQueueTime);
+                    RETRANSMISSION_TEXT_FILE.println("MAXInputQueueDelay:" + BENetDev.MAXInputQueueDelay);
+                    RETRANSMISSION_TEXT_FILE.println("CYCLE:" + CYCLE);
                     RETRANSMISSION_TEXT_FILE.flush();
-                    RETRANSMISSION_TEXT_FILE.close();
-                    System.out.println("OverTimeTimes:" + ElectEnd.OverTimeTimes);
-                    System.out.println("MAXCQFQueueLength:" + DNNetDev.MAXCQFQueueLength);
-
-                }catch (IOException e) {
-                    e.printStackTrace();
                 }
-
+                //For multiEpoch
+                resetTask();
+                clearNode();
+                NodeConsensus.clear();
+                BlockConsensus.clear();
+                // NetWork createRoutingTable(int size) 不需要处理
+                // Schedule
+                messageScheduled.clear();//constructPBFTNetworkWithAllNodes()会初始化
+                LeaderRaiseTime = 0;
+                ElectEnd.OverTimeTimes = 0;
+                DNNetDev.MAXCQFQueueLength = 0;
+                DNNetDev.MAXOutputQueueTime = 0;
+                BENetDev.MAXInputQueueDelay = 0;
+                resetSimulatedSendMesTimes();
+                resetSimulatedResendMesTimes();
+                long End = System.currentTimeMillis();
+                System.out.println("NodeNumber: " + NUM_OF_NODES + "The " + SimulationEpoch + " Epoch finished,End timestamp:"+ End + " cost:" + (End-start));
+                DEBUGGER_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + " Epoch finished,End timestamp:"+ End + " cost:" + (End-start));
+                SimulationEpoch ++;
             }
-            resetTask();
-            clearNode();//For multiEpoch
-            SimulationEpoch ++;
-          }
+            NUM_OF_NODES ++;
+        }
+        OUT_JSON_FILE.print("]");
+        OUT_JSON_FILE.flush();
+        NODE_CONSENSUS_TEXT_FILE.close();
+        BLOCK_CONSENSUS_TEXT_FILE.close();
+        RETRANSMISSION_TEXT_FILE.close();
         DEBUGGER_TEXT_FILE.close();
+        ROUTING_TEXT_FILE.close();
+        if(MESSAGESCHEDULEDMODE){
+            CONSENSUS_PRE_TEXT_FILE.close();
+        }
+
     }
 
     public static void BitcoinLog(long start,long startStamp) {
@@ -797,6 +845,11 @@ public class Main {
             newNetDev = (NetDev) Class.forName(NETDEV).getConstructor(
                     int.class, int.class, String.class, int.class).newInstance(
                             numNodes + regionID, regionID , NETDEVTABLE, regionSizeList.get(0));
+            ROUTING_TEXT_FILE.print("{");
+            ROUTING_TEXT_FILE.print("\"kind\":\"" + newNetDev.identify() + "\",");
+            ROUTING_TEXT_FILE.print("\"node-id\":" + newNetDev.getNodeID() + ",");
+            ROUTING_TEXT_FILE.print("\"region-id\":" + regionID);
+            ROUTING_TEXT_FILE.print("},");
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -809,16 +862,13 @@ public class Main {
             // Add the node to the list of simulated nodes
             addEnd(end);
             newNetDev.buildConnection( end, (int) (generateLinkDelay(LINKDELAY_DISTRIBUTION) * TIMECONSTANT * DELAYCOEFFICIENT));
-            OUT_JSON_FILE.print("{");
-            OUT_JSON_FILE.print("\"kind\":\"add-node\",");
-            OUT_JSON_FILE.print("\"content\":{");
-            OUT_JSON_FILE.print("\"timestamp\":0,");
-            OUT_JSON_FILE.print("\"node-id\":" + id + ",");
-            OUT_JSON_FILE.print("\"region-id\":" + regionID);
-            OUT_JSON_FILE.print("}");
-            OUT_JSON_FILE.print("},");
-            OUT_JSON_FILE.flush();
-            if(regionSizeList.get(0)>0){
+            ROUTING_TEXT_FILE.print("{");
+            ROUTING_TEXT_FILE.print("\"kind\":\"" + end.identify() + "\",");
+            ROUTING_TEXT_FILE.print("\"node-id\":" + end.getNodeID() + ",");
+            ROUTING_TEXT_FILE.print("\"region-id\":" + regionID);
+            ROUTING_TEXT_FILE.print("},");
+
+            if(regionSizeList.get(0)>0){// 下一个区域Region
                 //Pass
             }
             else{
@@ -829,6 +879,11 @@ public class Main {
                         newNetDev = (NetDev) Class.forName(NETDEV).getConstructor(
                                 int.class, int.class, String.class, int.class).newInstance(
                                 numNodes + regionID, regionID , NETDEVTABLE, regionSizeList.get(0));
+                        ROUTING_TEXT_FILE.print("{");
+                        ROUTING_TEXT_FILE.print("\"kind\":\"" + newNetDev.identify() + "\",");
+                        ROUTING_TEXT_FILE.print("\"node-id\":" + newNetDev.getNodeID() + ",");
+                        ROUTING_TEXT_FILE.print("\"region-id\":" + regionID);
+                        ROUTING_TEXT_FILE.print("},");
                     } catch (Exception e) {
                         e.printStackTrace();
                     }
@@ -841,15 +896,19 @@ public class Main {
                     DEBUGGER_TEXT_FILE.println("NodeID:"+id+" RegionID:"+regionID+" RegionSize:"+getSimulatedHops().size()+" NodeNum:"+getSimulatedNodes().size());
                 }
             }
-
         }
+        ROUTING_TEXT_FILE.println("{");
+        ROUTING_TEXT_FILE.print("\"kind\":\"END\"");
+        ROUTING_TEXT_FILE.println("}]");
+        ROUTING_TEXT_FILE.println("}");
+
         for (End AEnd : getSimulatedEnds()) {
             for (End BEnd : getSimulatedEnds()) {
                 AEnd.buildContact(BEnd);
             }
         }
         initRoutingTable();
-        if(MESSAGESCHEDULEDMODE){
+        if(MESSAGESCHEDULEDMODE){// 调度的嵌套矩阵初始化
             Map<Integer, Map<Integer, Map<Integer, Integer>>> hafromMap = new HashMap<Integer, Map<Integer, Map<Integer, Integer>>>();
             messageScheduled.put(1,hafromMap);
             hafromMap = new HashMap<Integer, Map<Integer, Map<Integer, Integer>>>();

@@ -33,7 +33,7 @@ public class SimulationConfiguration {
      * The expected value of block generation interval. The difficulty of mining is automatically
      * adjusted by this value and the sum of mining power. (unit: depend on TIMECONSTANT)
      */
-    public static final long INTERVAL = 1000 * 60 * TIMECONSTANT;//1000*60;//1000*30*5;//1000*60*10;
+    public static final long INTERVAL = 1000 * 60 * TIMECONSTANT;//出块间隔1000*60;//1000*30*5;//1000*60*10;
     public static final long  PBFTBLOCKINTERVAL = 1000 * TIMECONSTANT;
 
 
@@ -69,6 +69,7 @@ public class SimulationConfiguration {
     //TODO adopt AllUncle
     public static final boolean GHOSTRELAYINV = false;//false as default,RELAY cost more resource
 
+    public static final boolean ENABLE_DEBBUGER_LOG = false;// 拥塞警告
     public static final boolean ENABLE_CONGESTION_WARNING = false;// 拥塞警告
     public static final boolean ENABLE_RUNTASK_DEBUGGERLOG = false;// 执行任务
     public static final boolean ENABLE_PUTTASK_DEBUGGERLOG = false;// 提起任务
@@ -106,6 +107,9 @@ public class SimulationConfiguration {
     static {
         if(NETDEV.equals("simblock.node.node.BENetDev")) {
              NETDEVTABLE = "simblock.node.routing.BENetDevCoreTable";
+             if(MESSAGESCHEDULEDMODE == true){
+                 System.out.println("Error : MESSAGESCHEDULEDMODE shall be false");
+             }
         }
         else if (NETDEV.equals("simblock.node.node.DNNetDev")){
              NETDEVTABLE = "simblock.node.routing.DNNetDevCoreTable";

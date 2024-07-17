@@ -91,7 +91,7 @@ public class Main {
     /**
      * The initial simulation time.
      */
-    public static final long TotalSimulationEpoch = 3;
+    public static final long TotalSimulationEpoch = 10;
     /**
      * The initial simulation time.
      */
@@ -216,7 +216,7 @@ public class Main {
                         new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./BlockConsensus%d.txt",SimulationEpoch))))));
                 RETRANSMISSION_TEXT_FILE = new PrintWriter(
                         new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./Retransmission%d.txt",SimulationEpoch))))));
-                if(MESSAGESCHEDULEDMODE){
+                if(NETDEV == "simblock.node.node.DNNetDev"||MESSAGESCHEDULEDMODE){
                     CONSENSUS_PRE_TEXT_FILE = new PrintWriter(
                             new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./ConsensusPRE%d.txt",SimulationEpoch))))));
                 }
@@ -939,9 +939,42 @@ public class Main {
                 messageScheduled.get(3).put(from.getNodeID(),timeMap);
             }
             long startSchduTime = System.currentTimeMillis();
-            SMR3Scheduling.main((int) PBFTBLOCKINTERVAL);
+            SMR3Scheduling.main((int) PBFTBLOCKINTERVAL, true);
             long endSchedulingTime = System.currentTimeMillis();
             System.out.println("Total time taken: " + (endSchedulingTime - startSchduTime));
+        }else{
+            if(NETDEV == "simblock.node.node.DNNetDev"){
+                Map<Integer, Map<Integer, Map<Integer, Integer>>> hafromMap = new HashMap<Integer, Map<Integer, Map<Integer, Integer>>>();
+                messageScheduled.put(1,hafromMap);
+                hafromMap = new HashMap<Integer, Map<Integer, Map<Integer, Integer>>>();
+                messageScheduled.put(2,hafromMap);
+                hafromMap = new HashMap<Integer, Map<Integer, Map<Integer, Integer>>>();
+                messageScheduled.put(3,hafromMap);
+                Map<Integer, Map<Integer, Integer>> ptimeMap = new HashMap<Integer, Map<Integer, Integer>>();
+                for (End neighbor: NODE_MAP.get(1).getRoutingTable().getPeers()) {
+                    Map<Integer, Integer> patimeMap = new HashMap<Integer, Integer>();
+                    ptimeMap.put(neighbor.getNodeID(), patimeMap);
+                }
+                messageScheduled.get(1).put(NODE_MAP.get(1).getNodeID(),ptimeMap);
+                for (End from: NODE_MAP.get(1).getRoutingTable().getPeers()) {
+                    Map<Integer, Map<Integer, Integer>> timeMap = new HashMap<Integer, Map<Integer, Integer>>();
+                    for (End to: SIMULATED_ENDS) {
+                        Map<Integer, Integer> atimeMap = new HashMap<Integer, Integer>();
+                        timeMap.put(to.getNodeID(), atimeMap);
+                    }
+                    messageScheduled.get(2).put(from.getNodeID(),timeMap);
+
+                }
+                for (End from: SIMULATED_ENDS) {
+                    Map<Integer, Map<Integer, Integer>> timeMap = new HashMap<Integer, Map<Integer, Integer>>();
+                    for (End to: SIMULATED_ENDS) {
+                        Map<Integer, Integer> atimeMap = new HashMap<Integer, Integer>();
+                        timeMap.put(to.getNodeID(), atimeMap);
+                    }
+                    messageScheduled.get(3).put(from.getNodeID(),timeMap);
+                }
+                SMR3Scheduling.main((int) PBFTBLOCKINTERVAL, false);
+            }
         }
         // Designates a random node (nodes in list are randomized) to mint the genesis block
     }

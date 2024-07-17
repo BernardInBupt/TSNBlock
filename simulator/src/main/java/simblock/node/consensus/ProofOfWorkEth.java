@@ -8,6 +8,7 @@ import simblock.node.task.EthMiningTask;
 
 import java.math.BigInteger;
 
+import static simblock.settings.SimulationConfiguration.ENABLE_DEBBUGER_LOG;
 import static simblock.settings.SimulationConfiguration.INTERVAL;
 import static simblock.simulator.Main.random;
 import static simblock.simulator.Main.DEBUGGER_TEXT_FILE;
@@ -34,7 +35,7 @@ public class ProofOfWorkEth extends AbstractConsensusAlgo {
         long interval = (long) (Math.log(u) / Math.log(
                 1.0 - p) / selfMiningEnd.getMiningPower());
         if(interval< INTERVAL){
-            DEBUGGER_TEXT_FILE.println(interval);
+            if(ENABLE_DEBBUGER_LOG)DEBUGGER_TEXT_FILE.println(interval);
         }
         return p <= Math.pow(2, -53) ? null : new EthMiningTask(selfMiningEnd, interval, difficulty, selfMiningEnd.generateUncleA(), selfMiningEnd.generateUncleB());
     }

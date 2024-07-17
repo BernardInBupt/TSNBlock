@@ -82,7 +82,7 @@ public class BENetDev extends NetDev {
     }
     public void doScheduledNetDevenInputQueueTask(ScheduledNetDevenInputQueueTask task){
         AbstractMessageTask message = task.messageTask;
-        if(message.from.getNodeID()==2&&message.to.getNodeID()==1) {
+        if(ENABLE_DEBBUGER_LOG)if(message.from.getNodeID()==2&&message.to.getNodeID()==1) {
             DEBUGGER_TEXT_FILE.println("selfNode:" + message.getSelfNode().getNodeID() + "next ID:" + (next[message.getSelfNode().getNodeID() - 1][message.to.getNodeID() - 1]+1));
         }
         enInputQueueMessage(message);
@@ -201,7 +201,7 @@ public class BENetDev extends NetDev {
     }
     public void doScheduledNetDevdeOutputQueueTask(AbstractScheduledTask task){
         AbstractMessageTask message = ((ScheduledNetDevdeOutputQueueTask) task).messageTask;
-        if(message.from.getNodeID()==2&&message.to.getNodeID()==1) {
+        if(ENABLE_DEBBUGER_LOG)if(message.from.getNodeID()==2&&message.to.getNodeID()==1) {
             DEBUGGER_TEXT_FILE.println("selfNode:" + message.getSelfNode().getNodeID() + "next ID:" + (next[message.getSelfNode().getNodeID() - 1][message.to.getNodeID() - 1]+1));
         }
         int length = message.getLength();
@@ -261,7 +261,7 @@ public class BENetDev extends NetDev {
         message.goToNextRouteNode();
         message.retransmitFlag = true;
         message.StartTime = message.StartTime + RTT;
-        DEBUGGER_TEXT_FILE.println("reTransmission:" + message.StartTime);
+        if(ENABLE_DEBBUGER_LOG)DEBUGGER_TEXT_FILE.println("reTransmission:" + message.StartTime);
         addSimulatedResendMesTimes();
     }
 

@@ -188,7 +188,7 @@ public class ElectEnd extends End {
             }else{
                 putTask(new PBFTVoteBlockTask(this, (ElectEnd) electNode, ((Block)dataBlock), makeVoteProcessDuration, phase));
             }
-            if(phase==1)DEBUGGER_TEXT_FILE.println("NodeFrom:"+this.nodeID+" NodeTo:"+electNode.getNodeID()+" Phase:"+phase+" Duration:"+getDistance(this,electNode));
+            if(ENABLE_DEBBUGER_LOG)if(phase==1)DEBUGGER_TEXT_FILE.println("NodeFrom:"+this.nodeID+" NodeTo:"+electNode.getNodeID()+" Phase:"+phase+" Duration:"+getDistance(this,electNode));
         }
     }
     /**
@@ -199,13 +199,13 @@ public class ElectEnd extends End {
     private void countTheVote(PBFTVoteTask Vote, Integer phase){
         theVoteCount.get(Vote.getBlock()).put(phase, theVoteCount.get(Vote.getBlock()).get(phase)+1);//记票加一
         if(theVoteCount.get(Vote.getBlock()).get(phase)==((int)Math.ceil((NUM_OF_NODES/3.0)*2))){
-            if(nodeID == 1)DEBUGGER_TEXT_FILE.println("NodeID:"+nodeID+"phase:"+phase+"VoteCount:"+theVoteCount.get(Vote.getBlock()).get(phase));
+            if(ENABLE_DEBBUGER_LOG)if(nodeID == 1)DEBUGGER_TEXT_FILE.println("NodeID:"+nodeID+"phase:"+phase+"VoteCount:"+theVoteCount.get(Vote.getBlock()).get(phase));
             if(phase!=3){//2
                 makeFastPath(Vote.getBlock(),phase+1, (PBFTVoteBlockTask)Vote);
             }
             else{//3
                 receiveBlock((Block)Vote.getBlock());
-                DEBUGGER_TEXT_FILE.println("共识完成 节点"+this.nodeID+"完成时间："+getCurrentTime());
+                if(ENABLE_DEBBUGER_LOG)DEBUGGER_TEXT_FILE.println("共识完成 节点"+this.nodeID+"完成时间："+getCurrentTime());
                 NodeConsensus.get((Block)Vote.getBlock()).put(this, getCurrentTime() - LeaderRaiseTime);
                 if(BlockConsensus.get((Block)Vote.getBlock()) == ((int)Math.ceil((NUM_OF_NODES/3.0)*2))){
                     BlockConsensus.put((Block)Vote.getBlock() , getCurrentTime() - LeaderRaiseTime);// TODO LeaderRaiseTime应该是请求的而不是节点的

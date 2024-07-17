@@ -2,6 +2,8 @@ package simblock.node.structure;
 
 import java.util.ArrayList;
 import java.util.List;
+
+import static simblock.settings.SimulationConfiguration.ENABLE_DEBBUGER_LOG;
 import static simblock.simulator.Main.DEBUGGER_TEXT_FILE;
 
 
@@ -41,8 +43,8 @@ public class BlockChain {
     public void DenyChain(Block validBlock) {
         this.supportNodes -= 1;
         if(supportNodes == 0){
-            DEBUGGER_TEXT_FILE.println("The Chain Has Been ABANDON:" + this.parent +"Conflict In" + this.forkBlock);
-            DEBUGGER_TEXT_FILE.println("forkHeight:" + this.forkHeight + "Stop At:" + this.Height +"ABANDON At:" + validBlock.getHeight());
+            if(ENABLE_DEBBUGER_LOG)DEBUGGER_TEXT_FILE.println("The Chain Has Been ABANDON:" + this.parent +"Conflict In" + this.forkBlock);
+            if(ENABLE_DEBBUGER_LOG)DEBUGGER_TEXT_FILE.println("forkHeight:" + this.forkHeight + "Stop At:" + this.Height +"ABANDON At:" + validBlock.getHeight());
             blockChain.clear();
         }
     }

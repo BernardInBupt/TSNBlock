@@ -13,11 +13,11 @@ with open(file_path2, 'r') as file:
         if line.startswith("ReSend Rate: "):
             consensus_time_Pre_temp.append(float(line.strip().split(':')[1]))
             consensus_time_Pre_tempSize = consensus_time_Pre_tempSize + 1
-            if consensus_time_Pre_tempSize == 3:
-                consensus_time_Pre.append(np.mean(consensus_time_Pre_temp))
+            if consensus_time_Pre_tempSize == 10:
+                consensus_time_Pre.append(np.mean(consensus_time_Pre_temp)*100)
                 consensus_time_Pre_temp.clear()
                 consensus_time_Pre_tempSize = 0
-plt.plot(NumberList, consensus_time_Pre, color='red', marker='o', linestyle='-', linewidth=2, markersize=5)
+plt.plot(NumberList, consensus_time_Pre, color='red', marker='None', linestyle='-', linewidth=2, markersize=5, label='BE Traditional')
 file_path2 = 'mnt/data/DNRetransmission1.txt'
 consensus_time_Pre = [];
 with open(file_path2, 'r') as file:
@@ -27,11 +27,11 @@ with open(file_path2, 'r') as file:
         if line.startswith("ReSend Rate: "):
             consensus_time_Pre_temp.append(float(line.strip().split(':')[1]))
             consensus_time_Pre_tempSize = consensus_time_Pre_tempSize + 1
-            if consensus_time_Pre_tempSize == 3:
-                consensus_time_Pre.append(np.mean(consensus_time_Pre_temp))
+            if consensus_time_Pre_tempSize == 10:
+                consensus_time_Pre.append(np.mean(consensus_time_Pre_temp)*100)
                 consensus_time_Pre_temp.clear()
                 consensus_time_Pre_tempSize = 0
-plt.plot(NumberList, consensus_time_Pre, color='blue', marker='o', linestyle='-', linewidth=2, markersize=5)
+plt.plot(NumberList, consensus_time_Pre, color='blue', marker='None', linestyle='-', linewidth=2, markersize=5, label='CQF DN')
 file_path2 = 'mnt/data/DNSRetransmission1.txt'
 consensus_time_Pre = [];
 with open(file_path2, 'r') as file:
@@ -41,14 +41,15 @@ with open(file_path2, 'r') as file:
         if line.startswith("ReSend Rate: "):
             consensus_time_Pre_temp.append(float(line.strip().split(':')[1]))
             consensus_time_Pre_tempSize = consensus_time_Pre_tempSize + 1
-            if consensus_time_Pre_tempSize == 3:
-                consensus_time_Pre.append(np.mean(consensus_time_Pre_temp))
+            if consensus_time_Pre_tempSize == 10:
+                consensus_time_Pre.append(np.mean(consensus_time_Pre_temp)*100)
                 consensus_time_Pre_temp.clear()
                 consensus_time_Pre_tempSize = 0
-plt.plot(NumberList, consensus_time_Pre, color='green', marker='o', linestyle='-', linewidth=2, markersize=5)
-
-# plt.set_title('BSonDN')
-# plt.set_xlabel('Node Number in Network')
+plt.plot(NumberList, consensus_time_Pre, color='green', marker='None', linestyle='-', linewidth=2, markersize=5, label='STA-BS')
+plt.legend(loc=2)
+plt.title('Retransmission Rate of Block Consensus Process under Different Systems')
+plt.ylabel('Retransmission Rate(%)')
+plt.xlabel('Node Number in Network')
 # 显示图表
 plt.grid(True)
 plt.show(block=True)

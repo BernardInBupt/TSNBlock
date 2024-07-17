@@ -9,6 +9,8 @@ package simblock.node.structure;
 import simblock.node.node.MiningEnd;
 
 import java.util.*;
+
+import static simblock.settings.SimulationConfiguration.ENABLE_DEBBUGER_LOG;
 import static simblock.simulator.Main.DEBUGGER_TEXT_FILE;
 
 /**
@@ -30,7 +32,7 @@ public class transactionPool {
             transactions.put(A.hashCode(),A);
         }
         catch (RuntimeException e){
-            DEBUGGER_TEXT_FILE.println("可能是哈希碰撞了：" + e);
+            if(ENABLE_DEBBUGER_LOG)DEBUGGER_TEXT_FILE.println("可能是哈希碰撞了：" + e);
         }
     };
     // 去除交易

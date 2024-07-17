@@ -1,5 +1,4 @@
 package simblock.node.node;
-
 import simblock.node.SMR3Scheduling;
 import simblock.node.structure.*;
 import simblock.node.consensus.AbstractConsensusAlgo;
@@ -11,6 +10,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
+import static simblock.node.SMR3Scheduling.BlockPreTime;
 import static simblock.node.routing.AbstractRoutingTable.getDistance;
 import static simblock.node.task.LeaderRaisePBFTProposalTask.PBFTBlockInterval;
 import static simblock.settings.SimulationConfiguration.*;
@@ -19,8 +19,28 @@ import static simblock.simulator.Main.DEBUGGER_TEXT_FILE;
 import static simblock.node.routing.AbstractRoutingTable.distanceGraph;
 import static simblock.node.routing.AbstractRoutingTable.next;
 import static simblock.node.task.AbstractMessageTask.getNextRouteNodeID;
-
-
+// 流程
+// genesisBlock 创世块
+// raiseProposal 开始PBFT
+// makeFastPath 下一阶段 pp
+// packetBroadcast 广播
+// receiveMessage 处理信息
+// makeFastPath 下一阶段 p
+// packetBroadcast 广播
+// receiveMessage 处理信息
+// countTheVote 计票
+// receiveMessage 处理信息
+// countTheVote 计票
+// makeFastPath 下一阶段 c
+// packetBroadcast 广播
+// receiveMessage 处理信息
+// countTheVote 计票
+// receiveMessage 处理信息
+// countTheVote 计票
+// receiveBlock 接受区块
+// acceptBlock 上链
+// doSchedule 周期性出块
+// raiseProposal 开始PBFT
 public class ElectEnd extends End {
     public static final Map<Block, Map<ElectEnd, Long>>NodeConsensus = new HashMap<>();// 区块-节点-共识时间
     public static final Map<Block, Long>BlockConsensus = new HashMap<>();// 区块-共识时间  先存共识节点数，再存共识时间
@@ -188,7 +208,7 @@ public class ElectEnd extends End {
             }else{
                 putTask(new PBFTVoteBlockTask(this, (ElectEnd) electNode, ((Block)dataBlock), makeVoteProcessDuration, phase));
             }
-            if(phase==1)DEBUGGER_TEXT_FILE.println("NodeFrom:"+this.nodeID+" NodeTo:"+electNode.getNodeID()+" Phase:"+phase+" Duration:"+getDistance(this,electNode));
+            if(ENABLE_DEBBUGER_LOG)if(phase==1)DEBUGGER_TEXT_FILE.println("NodeFrom:"+this.nodeID+" NodeTo:"+electNode.getNodeID()+" Phase:"+phase+" Duration:"+getDistance(this,electNode));
         }
     }
     /**
@@ -198,21 +218,43 @@ public class ElectEnd extends End {
      */
     private void countTheVote(PBFTVoteTask Vote, Integer phase){
         theVoteCount.get(Vote.getBlock()).put(phase, theVoteCount.get(Vote.getBlock()).get(phase)+1);//记票加一
-        if(theVoteCount.get(Vote.getBlock()).get(phase)==((int)Math.ceil((NUM_OF_NODES/3.0)*2))){
-            if(nodeID == 1)DEBUGGER_TEXT_FILE.println("NodeID:"+nodeID+"phase:"+phase+"VoteCount:"+theVoteCount.get(Vote.getBlock()).get(phase));
-            if(phase!=3){//2
+        if(ENABLE_DEBBUGER_LOG)if(nodeID == 1)DEBUGGER_TEXT_FILE.println("NodeID:"+nodeID+"phase:"+phase+"VoteCount:"+theVoteCount.get(Vote.getBlock()).get(phase));
+        if(phase==2){//2
+            if(theVoteCount.get(Vote.getBlock()).get(phase)==((int)Math.floor(((NUM_OF_NODES-1)/3.0))*2-1)){
+                if(ENABLE_SCHEDULED_PHASE)DEBUGGER_TEXT_FILE.println("Simulation TO:"+this.nodeID+"phase2 end Time :" + (getCurrentTime()-LeaderRaiseTime));
                 makeFastPath(Vote.getBlock(),phase+1, (PBFTVoteBlockTask)Vote);
             }
-            else{//3
+            return;
+        }
+        if(phase==3){//2
+            if(theVoteCount.get(Vote.getBlock()).get(phase)==((int)Math.floor(((NUM_OF_NODES-1)/3.0))*2)){
                 receiveBlock((Block)Vote.getBlock());
-                DEBUGGER_TEXT_FILE.println("共识完成 节点"+this.nodeID+"完成时间："+getCurrentTime());
+                if(ENABLE_DEBBUGER_LOG)DEBUGGER_TEXT_FILE.println("共识完成 节点"+this.nodeID+"完成时间："+getCurrentTime());
+                // 节点共识时间
                 NodeConsensus.get((Block)Vote.getBlock()).put(this, getCurrentTime() - LeaderRaiseTime);
-                if(BlockConsensus.get((Block)Vote.getBlock()) == ((int)Math.ceil((NUM_OF_NODES/3.0)*2))){
+                if(ENABLE_SCHEDULED_PHASE)DEBUGGER_TEXT_FILE.println("Simulation TO:"+this.nodeID+"phase3 end Time :" + (getCurrentTime()-LeaderRaiseTime));
+                // 区块共识时间
+                if(BlockConsensus.get((Block)Vote.getBlock()) == ((int)Math.floor(((NUM_OF_NODES-1)/3.0))+1) -1){// -1是因为后加
+                    if(ENABLE_SCHEDULED_PHASE){
+                        // Experiment the effect of input  and output Queue Delay
+                        if(BlockPreTime - (getCurrentTime() - LeaderRaiseTime)>5*1000){
+                            System.out.println("BlockPreTime:"+ BlockPreTime + "(getCurrentTime() - LeaderRaiseTime)" + (getCurrentTime() - LeaderRaiseTime));
+                            System.out.println("OVERTIME");
+                            BlockPreTime = -1;
+                            SMR3Scheduling.main((int) PBFTBLOCKINTERVAL, false);
+                        }
+                        if(BlockPreTime - (getCurrentTime() - LeaderRaiseTime) < 0){
+                            System.out.println("BlockPreTime:"+ BlockPreTime + "(getCurrentTime() - LeaderRaiseTime)" + (getCurrentTime() - LeaderRaiseTime));
+                            BlockPreTime = -1;
+                            SMR3Scheduling.main((int) PBFTBLOCKINTERVAL, false);
+                        }
+                    }
                     BlockConsensus.put((Block)Vote.getBlock() , getCurrentTime() - LeaderRaiseTime);// TODO LeaderRaiseTime应该是请求的而不是节点的
                 }else{
                     BlockConsensus.put((Block)Vote.getBlock() , (BlockConsensus.get((Block)Vote.getBlock())+1));
                 }
             }
+            return;
         }
     }
 
@@ -243,6 +285,7 @@ public class ElectEnd extends End {
                     tempPhase.put(3,0);// TODO 第三阶段还未开始时如果收到第三阶段的票，该怎么办？
                     theVoteCount.put(dataBlock, tempPhase);
                     if (this.consensusAlgo.isReceivedBlockValid((Block) dataBlock, this.block)) {// 合法块
+                        if(ENABLE_SCHEDULED_PHASE)DEBUGGER_TEXT_FILE.println("Simulation TO:"+this.nodeID+"phase1 end Time :" + (getCurrentTime()-LeaderRaiseTime));
                         makeFastPath(((PBFTVoteBlockTask) message).getBlock(),2, (PBFTVoteBlockTask)message);
                     }else{// 应该没有合法块
                         theVoteCount.remove(dataBlock);

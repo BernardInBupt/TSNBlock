@@ -43,7 +43,7 @@ public class Simulator {
   public static final ArrayList<Node> SIMULATED_NODES = new ArrayList<>();//抽象类不能实例化，但是可以作为对象数组的元素
   public static final ArrayList<End> SIMULATED_ENDS = new ArrayList<>();
   public static final ArrayList<NetDev> SIMULATED_NET_DEVS = new ArrayList<>();
-  public static final Map<Integer,Node> SIMULATED_NODES_MAP = new HashMap<>();
+  // public static final Map<Integer,Node> SIMULATED_NODES_MAP = new HashMap<>();//请用NODE_MAP
 
   private static int SIMULATED_SENDMES_TIMES = 0;
   private static int SIMULATED_RESENDMES_TIMES = 0;
@@ -133,16 +133,16 @@ public class Simulator {
     SIMULATED_NET_DEVS.add(netDev);
     addNode(netDev);
   }
-  /**
-   * initNodeMap.
-   */
-  public static void initNodeMap() {
-    if (!SIMULATED_NODES.isEmpty()) {
-      for (Node node : SIMULATED_NODES) {
-        SIMULATED_NODES_MAP.put(node.getNodeID(), node);
-      }
-    }
-  }
+  // /**
+  //  * initNodeMap.
+  //  */
+  // public static void initNodeMap() {
+  //   if (!SIMULATED_NODES.isEmpty()) {
+  //     for (Node node : SIMULATED_NODES) {
+  //       SIMULATED_NODES_MAP.put(node.getNodeID(), node);
+  //     }
+  //   }
+  // }
 
 
   /**
@@ -175,7 +175,7 @@ public class Simulator {
     SIMULATED_NODES.clear();
     SIMULATED_ENDS.clear();
     SIMULATED_NET_DEVS.clear();
-    SIMULATED_NODES_MAP.clear();
+    // SIMULATED_NODES_MAP.clear();
     NODE_MAP.clear();
   }
   // public static void clearEnd() {

@@ -104,7 +104,7 @@ def process_pre_file(file_path):
 titles = ['(a)CQF DN', '(b)STA-BS']
 colors = ['blue', 'black']
 linestyles = ['-.', '-']
-labels = ['Max Consensus Time', 'CC']
+labels = ['Max Consensus Time', 'CD']
 
 for i, file_path in enumerate(file_paths):
     MaxList, MeanList, MinList = process_file(file_path)

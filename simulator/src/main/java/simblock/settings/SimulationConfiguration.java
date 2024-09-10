@@ -143,7 +143,22 @@ public class SimulationConfiguration {
     public static final int DATA_SIZE_PP = 1024*1024;//1MB
     public static final int DATA_SIZE_P = 1*1024;//1KB
     public static final int DATA_SIZE_C = 1*1024;//1KB
-
+    // 置信区间
+    public static final double ConfidenceInterval = 0.9973;
+    // 概率精度：置信水平，低于该概率的情况被忽略
+    // 0.997823135288
+    // public static final double ConfidenceLevel = 0.0000001;
+    // public static final int SlotDuration = 20;// 时间段10mu
+    // 0.990152620243
+    // public static final double ConfidenceLevel = 0.000001;
+    // public static final int SlotDuration = 20;// 时间段10mu
+    // 0.95664840981435
+    // public static final double ConfidenceLevel = 0.00001;
+    // public static final int SlotDuration = 20;// 时间段10mu
+    public static final double ConfidenceLevel = 0.0000001;
+    public static final int SlotDuration = 50;// 时间段10mu
+    public static final double mu = 0.5;//服务率 5次10mu
+    public static final double Lambda = mu;
 
 
     public static final String PROPAGATIONPROTOCAL = "Stream";

@@ -21,7 +21,7 @@ public class SMR3Scheduling {
     private static final int MaxDelay = INF;   //
     private static final int PROCESSCYCLE = NETDEVPROCESSDURATION;
     private static final int RESERVED_BANDWIDTH = BANDWIDTH;//125*1024*1024;
-    private static final int startTime = 0;
+    public static final int startTime = 0;// 起始时间戳
     private static int MAXQUEUESHIFT = 0 ;
     private static int RequestNum = 0 ;
     private static int QUEUESHIFTLIMIT = 200;
@@ -44,8 +44,14 @@ public class SMR3Scheduling {
         public int startTime;
         public int completeTime;
         public int delay;
+        public End from;
+        public End to;
+        public int phase;
         public ScheduledRequest scheduledRequest;
-        public Request(int dataSize, int startTime, Integer completeTime, int delay, ScheduledRequest scheduledRequest) {
+        public Request(End from, End to, int phase,int dataSize, int startTime, Integer completeTime, int delay, ScheduledRequest scheduledRequest) {
+            this.from = from;
+            this.to = to;
+            this.phase = phase;
             this.dataSize = dataSize;
             this.startTime = startTime;
             this.completeTime = completeTime;
@@ -198,7 +204,7 @@ public class SMR3Scheduling {
         PriorityQueue<Request> pRequestQueue = new PriorityQueue<>();
         PriorityQueue<Request> cRequestQueue = new PriorityQueue<>();
         for(int j = 1; j < NUM_OF_NODES; j++) {
-            ppRequestQueue.add(new Request(DATA_SIZE_PP,startTime + 0, -1, distanceGraph[L][j],
+            ppRequestQueue.add(new Request(((End) NODE_MAP.get(L+1)),((End) NODE_MAP.get(j+1)),1,DATA_SIZE_PP,startTime + 0, -1, distanceGraph[L][j],
                     new ScheduledRequest(((End) NODE_MAP.get(L+1)),((End) NODE_MAP.get(j+1)),1,-1)));
         }
         boolean Circular = true;
@@ -224,7 +230,7 @@ public class SMR3Scheduling {
                 clearMap();
                 initialMap();
                 for(int j = 1; j < NUM_OF_NODES; j++) {
-                    ppRequestQueue.add(new Request(DATA_SIZE_PP,startTime + 0, -1, distanceGraph[L][j],
+                    ppRequestQueue.add(new Request(((End) NODE_MAP.get(L+1)),((End) NODE_MAP.get(j+1)),1,DATA_SIZE_PP,startTime + 0, -1, distanceGraph[L][j],
                             new ScheduledRequest(((End) NODE_MAP.get(L+1)),((End) NODE_MAP.get(j+1)),1,-1)));
                 }
             }
@@ -263,7 +269,7 @@ public class SMR3Scheduling {
         PriorityQueue<Request> pRequestQueue = new PriorityQueue<>();
         PriorityQueue<Request> cRequestQueue = new PriorityQueue<>();
         for(int j = 1; j < NUM_OF_NODES; j++) {
-            ppRequestQueue.add(new Request(DATA_SIZE_PP,startTime + 0, -1, distanceGraph[L][j],
+            ppRequestQueue.add(new Request(((End) NODE_MAP.get(L+1)),((End) NODE_MAP.get(j+1)),1,DATA_SIZE_PP,startTime + 0, -1, distanceGraph[L][j],
                     new ScheduledRequest(((End) NODE_MAP.get(L+1)),((End) NODE_MAP.get(j+1)),1,-1)));
         }
         DeterminePhaseWithoutSchedule(ppRequestQueue, pRequestQueue, MAXTIME, 1);
@@ -449,37 +455,40 @@ public class SMR3Scheduling {
                     if(phase == 1){
                         for(End neighbor:r.scheduledRequest.to.getPeers()){
                             ScheduledRequest NewSCHEDULEDREQUEST = new ScheduledRequest((r.scheduledRequest.to), neighbor, 2, -1);
-                            NextPhaseQueue.add(new Request(DATA_SIZE_P, r.completeTime , -1, distanceGraph_Node(r.scheduledRequest.to, neighbor),
+                            NextPhaseQueue.add(new Request((r.scheduledRequest.to), neighbor, 2, DATA_SIZE_P, r.completeTime , -1, distanceGraph_Node(r.scheduledRequest.to, neighbor),
                                     NewSCHEDULEDREQUEST));
                             RequestNum++;
                         }
-                    }else if(phase == 2){// TODO 不是顺序三分之二
+                    }else if(phase == 2){
                         VoteCountP.put(r.scheduledRequest.to.getNodeID(), VoteCountP.get(r.scheduledRequest.to.getNodeID())+1 );
                         VoteP.get(r.scheduledRequest.to.getNodeID()).add(r.completeTime);
-                        if(VoteCountP.get(r.scheduledRequest.to.getNodeID()) == NUM_OF_NODES - 2){
+                        if(VoteCountP.get(r.scheduledRequest.to.getNodeID()) == NUM_OF_NODES - 2){// TODO 无法仿真总节点小于等于4的情况，因为没考虑主节点收够
                             Collections.sort(VoteP.get(r.scheduledRequest.to.getNodeID()));
-                            int StartTime = VoteP.get(r.scheduledRequest.to.getNodeID()).get(((int)Math.floor(((NUM_OF_NODES-1)/3.0))*2-1)-1);
+                            int StartTime = VoteP.get(r.scheduledRequest.to.getNodeID()).get(((int)Math.floor(((NUM_OF_NODES-1)/3.0))*2-1)-1);//VoteP的值是list所以要减一才能获得对应索引的值 收到2f-1个即可
+                            int L = 1;
+                            if(r.scheduledRequest.to.getNodeID() == L){
+                                StartTime = VoteP.get(r.scheduledRequest.to.getNodeID()).get(((int)Math.floor(((NUM_OF_NODES-1)/3.0))*2)-1);//主节点收到2f个
+                            }
                             // System.out.println(StartTime);
                             // System.out.println(VoteP.get(r.scheduledRequest.to.getNodeID()));
                             for(End neighbor:r.scheduledRequest.to.getPeers()){
-                                NextPhaseQueue.add(new Request(DATA_SIZE_C,StartTime, -1, distanceGraph_Node(r.scheduledRequest.to, neighbor),
+                                NextPhaseQueue.add(new Request((r.scheduledRequest.to), neighbor, 3,DATA_SIZE_C,StartTime, -1, distanceGraph_Node(r.scheduledRequest.to, neighbor),
                                         new ScheduledRequest((r.scheduledRequest.to), neighbor, 3, -1)));
                                 RequestNum++;
                             }
                         }
                     }else if(phase == 3){
-                        // TODO 2/3
                         VoteCountC.put(r.scheduledRequest.to.getNodeID(), VoteCountC.get(r.scheduledRequest.to.getNodeID())+1 );
                         VoteC.get(r.scheduledRequest.to.getNodeID()).add(r.completeTime);
 
                         if(VoteCountC.get(r.scheduledRequest.to.getNodeID()) == NUM_OF_NODES - 1){
                             Collections.sort(VoteC.get(r.scheduledRequest.to.getNodeID()));
-                            int PreTime = VoteC.get(r.scheduledRequest.to.getNodeID()).get(((int)Math.floor(((NUM_OF_NODES-1)/3.0))*2)-1);
+                            int PreTime = VoteC.get(r.scheduledRequest.to.getNodeID()).get(((int)Math.floor(((NUM_OF_NODES-1)/3.0))*2)-1);// 收到2f个即可
                             CONSENSUS_PRE_TEXT_FILE.println("consensus Time Predicted:" + PreTime);
                             BlockPreTimeList.add(PreTime);
                             if(BlockPreTimeList.size() == NUM_OF_NODES){
                                 Collections.sort(BlockPreTimeList);
-                                int BlockPreTime = BlockPreTimeList.get(((int)Math.floor(((NUM_OF_NODES-1)/3.0))+1)-1);
+                                int BlockPreTime = BlockPreTimeList.get(((int)Math.floor(((NUM_OF_NODES-1)/3.0))+1)-1);// 收到f+1个即可
                                 CONSENSUS_PRE_TEXT_FILE.println("Block consensus Time Predicted:" + BlockPreTime);
                                 CONSENSUS_PRE_TEXT_FILE.flush();
                             }
@@ -564,7 +573,7 @@ public class SMR3Scheduling {
             if(phase == 1){
                 for(End neighbor:r.scheduledRequest.to.getPeers()){
                     ScheduledRequest NewSCHEDULEDREQUEST = new ScheduledRequest((r.scheduledRequest.to), neighbor, 2, -1);
-                    NextPhaseQueue.add(new Request(DATA_SIZE_P, r.completeTime , -1, distanceGraph_Node(r.scheduledRequest.to, neighbor),
+                    NextPhaseQueue.add(new Request((r.scheduledRequest.to), neighbor, 2,DATA_SIZE_P, r.completeTime , -1, distanceGraph_Node(r.scheduledRequest.to, neighbor),
                             NewSCHEDULEDREQUEST));
                     RequestNum++;
                 }
@@ -579,7 +588,7 @@ public class SMR3Scheduling {
                     // System.out.println(StartTime);
                     // System.out.println(VoteP.get(r.scheduledRequest.to.getNodeID()));
                     for(End neighbor:r.scheduledRequest.to.getPeers()){
-                        NextPhaseQueue.add(new Request(DATA_SIZE_C,StartTime, -1, distanceGraph_Node(r.scheduledRequest.to, neighbor),
+                        NextPhaseQueue.add(new Request((r.scheduledRequest.to), neighbor, 3,DATA_SIZE_C,StartTime, -1, distanceGraph_Node(r.scheduledRequest.to, neighbor),
                                 new ScheduledRequest((r.scheduledRequest.to), neighbor, 3, -1)));
                         RequestNum++;
                     }

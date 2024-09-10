@@ -21,7 +21,7 @@ import static simblock.node.routing.AbstractRoutingTable.*;
 import static simblock.settings.NetworkConfiguration.LINKDELAY_DISTRIBUTION;
 import static simblock.settings.SimulationConfiguration.ENABLE_HOP_MEASURE;
 import static simblock.simulator.Main.generateLinkDelay;
-import static simblock.simulator.Simulator.SIMULATED_NODES_MAP;
+// import static simblock.simulator.Simulator.SIMULATED_NODES_MAP;
 import static simblock.simulator.Simulator.addSimulatedSendMesTimes;
 import static simblock.simulator.Timer.getCurrentTime;
 import static simblock.simulator.Main.DEBUGGER_TEXT_FILE;

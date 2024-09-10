@@ -35,7 +35,7 @@ for i, (path, phrase, title) in enumerate(systems):
 # Add line and text to third subplot for special annotation
 axs[2].axhline(y=171100, color='red', linewidth=2)
 # Draw a horizontal line
-axs[2].text(s='CC', x=axs[2].get_xlim()[1]*0.95, y=147300, color='red', verticalalignment='top', horizontalalignment='right')
+axs[2].text(s='CD', x=axs[2].get_xlim()[1]*1.05, y=171100, color='red', verticalalignment='top', horizontalalignment='right')
 
 
 # Enable grid for all subplots

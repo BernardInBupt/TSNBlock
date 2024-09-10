@@ -157,11 +157,15 @@ public abstract class AbstractRoutingTable {
   }
 
   public abstract Set<End>  getPeers();
-  public static long getDistance(Node from, Node to) {
+  public static int getDistance(Node from, Node to) {
     // long latency = getLatency(this.from.getRegionID(), this.to.getRegionID());
     // Add 10 milliseconds here, why?
     // NodeID 以1开始
     return distanceGraph[from.getNodeID()-1][to.getNodeID()-1];
+  }
+  // 得到下一跳节点的ID
+  public static int getIdOfNext(int from, int to) {
+    return next[from - 1][to - 1] + 1;
   }
   /**
    * Create distanceGraph,next.

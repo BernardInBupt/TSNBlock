@@ -1,0 +1,238 @@
+package simblock.math;
+
+import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import static simblock.math.PoissonProbability.poissonProbability;
+import static simblock.math.Situation.RelayingMessage;
+
+import static simblock.node.routing.AbstractRoutingTable.getIdOfNext;
+import static simblock.settings.SimulationConfiguration.*;
+
+public class Scenario {
+    public static final Set<Situation> scenario = new HashSet<Situation>();
+
+    public Scenario(Situation startSituation) {
+        scenario.add(startSituation);
+    }
+    // 计算当前情况覆盖总事件率
+    public static double SumSituation(){
+        double sumProbability = 0.0;
+        for (Situation situation : scenario) {
+            sumProbability += situation.SituationProbability;
+        }
+        return sumProbability;
+    }
+
+    // 计算当前情况覆盖总事件率
+    public static double SumSituationUnderCondition(){
+        double sumProbability = 0.0;
+        for (Situation situation : scenario) {
+            if(true){
+                sumProbability += situation.SituationProbability;
+            }
+        }
+        return sumProbability;
+    }
+
+    // 计算下一个时刻的情况
+    public static void NetSlotSituation(Situation situation, Set<Situation>  FinishSituations){
+
+        // 网络设备的队长 先寄存
+        // NetDevId - QueueLength
+        Map<Integer, Integer> NetDevQueueLength = new HashMap<Integer, Integer>();
+        for (Integer NetDev : situation.NetDevsQueue.keySet()) {
+            NetDevQueueLength.put(NetDev, situation.NetDevsQueue.get(NetDev).size());
+        }
+
+        if(!EnQueue(situation, FinishSituations)){// 未完成共识，继续考虑
+            Set<Situation> situationsAfterServe = DeQueue(situation, NetDevQueueLength);
+            scenario.addAll(situationsAfterServe);
+        }
+        else{
+            scenario.remove(situation);
+        }
+
+
+    }
+
+    private static Set<Situation> DeQueue(Situation OriginSituation, Map<Integer, Integer> NetDevQueueLength) {
+        Set<Situation> NewSituations = new HashSet<Situation>();
+        NewSituations.add(OriginSituation);
+        scenario.remove(OriginSituation);
+        // 加速读写
+        //// 没做克隆保护
+        Map<Integer, Queue<RelayingMessage>> NetDevsQueue = OriginSituation.NetDevsQueue;
+        // 生成所有队列状态
+        int OriginTime = OriginSituation.Time;
+        for (Integer NetDevId : NetDevQueueLength.keySet()) {
+            // 复制以保护一下
+            Set<Situation> TempSituations = new HashSet<Situation>(NewSituations);
+            // 每个交换机服务情况开分裂情况，分裂后旧情况就作废了
+            NewSituations.clear();
+            // 计算在这个交换机会分裂多少情况
+            for (Situation situation : TempSituations) {
+                // Set<Situation> ReturnSituations = new HashSet<Situation>();
+                // ReturnSituations.addAll(findDeQueueStates(NetDevQueueLength, NetDevsQueue, NetDevId, situation, OriginTime));
+                // if (!ReturnSituations.isEmpty()) {
+                //     NewSituations.addAll(ReturnSituations);
+                // }
+                NewSituations.addAll(findDeQueueStates(NetDevQueueLength, NetDevsQueue, NetDevId, situation, OriginTime));
+            }
+            // 直到所有情况都分裂完成
+        }
+        //
+        return NewSituations;
+    }
+
+    public static Set<Situation> findDeQueueStates(Map<Integer, Integer> NetDevQueueLength,Map<Integer, Queue<RelayingMessage>> NetDevsQueue, int NetDevId ,Situation situation, int OriginTime) {
+        Set<Situation> NewSituations = new HashSet<Situation>();
+        int currentQueueLength = NetDevQueueLength.get(NetDevId);
+        boolean ServeFlag = false;
+        for (int k = 0; k <= currentQueueLength; k++) {
+            // 恰好完成k个服务的概率
+            double SituationProbability = poissonProbability(Lambda,k,SlotDuration);
+            if(k == currentQueueLength){
+                //// 完成所有的服务的概率是1减去其他情况
+                double ClearQueueProbability = 1.0;
+                for (int a = 0; a < currentQueueLength; a++) {
+                    ClearQueueProbability -= poissonProbability(Lambda,a,SlotDuration);
+                }
+                SituationProbability = ClearQueueProbability;
+            }
+            // 生成出队后情况，完成分裂
+            if(SituationProbability < ConfidenceLevel){
+                continue;
+            }
+            // 申请出队后队列的内存
+            Map<Integer, Queue<RelayingMessage>> newNetDevsQueue = new HashMap<Integer, Queue<RelayingMessage>>();
+            for (Map.Entry<Integer, Queue<RelayingMessage>> entry : NetDevsQueue.entrySet()) {
+                Integer key = entry.getKey();
+                Queue<RelayingMessage> originalQueue = entry.getValue();
+
+                // 深拷贝队列中的每个元素
+                Queue<RelayingMessage> copiedQueue = new LinkedList<>(originalQueue);
+
+                newNetDevsQueue.put(key, copiedQueue);
+            }
+            //// 出队的消息队列
+            Queue<RelayingMessage> DeQueueMessageQueue = new LinkedList<RelayingMessage>();
+            for (int i = 0; i <= k; i++) {
+                if(i != 0){
+                    // System.out.println("Size" + newNetDevsQueue.get(NetDevId).size());
+                    DeQueueMessageQueue.add(newNetDevsQueue.get(NetDevId).remove());
+                }
+            }
+
+            Situation newSituation = situation.CloneIntoNewSituation(SituationProbability, newNetDevsQueue, DeQueueMessageQueue, NetDevId ,OriginTime);
+            if(newSituation != null){
+                NewSituations.add(situation.CloneIntoNewSituation(SituationProbability, newNetDevsQueue, DeQueueMessageQueue, NetDevId ,OriginTime));
+            }
+        }
+        return NewSituations;
+    }
+    private static boolean EnQueue(Situation situation, Set<Situation>  FinishSituation) {
+        Set<RelayingMessage> Messages = new HashSet<RelayingMessage>(situation.MessageProbability.keySet());
+        for(RelayingMessage Message : Messages){
+            if(situation.MessageProbability.get(Message).time < situation.Time + SlotDuration){// 消息抵达 开始结算
+                int IdOfNext = getIdOfNext(situation.MessageProbability.get(Message).lastId, Message.to.getNodeID());
+                // 抵达终点
+                if(Message.to.getNodeID() == IdOfNext){
+                    if(situation.ArrivedMessage(Message)){
+                        FinishSituation.add(situation);
+                        situation.MessageProbability.remove(Message);
+                        return true;
+                    }
+                    else {
+                        situation.MessageProbability.remove(Message);
+                    }
+                }
+                // 进入队列
+                else{
+                    situation.NetDevsQueue.get(IdOfNext).add(Message);
+                    situation.MessageProbability.remove(Message);
+                }
+            }
+        }
+        return false;
+    }
+    // 根据 MessageProbability、NetDevsQueue 和 ArrivedMessages 分组并合并 SituationProbability
+    public static void mergeSituations() {
+        Set<Situation> situations = Scenario.scenario;
+        // 分组条件
+        Function<Situation, String> groupingFunction = s -> {
+            return s.MessageProbability.toString() + "|" +
+                    s.NetDevsQueue.toString() + "|" +
+                    s.ArrivedMessages.toString();
+        };
+
+        // 测试分组函数
+        String result = groupingFunction.apply(situations.iterator().next());
+        // System.out.println("Function result: " + result);
+
+        // 按分组条件分组
+        Map<String, List<Situation>> groupedSituations = situations.stream()
+                .collect(Collectors.groupingBy(groupingFunction));
+
+        // 合并每组的 Situation
+        Set<Situation> mergedSituations = new HashSet<>();
+
+        for (Map.Entry<String, List<Situation>> entry : groupedSituations.entrySet()) {
+            String key = entry.getKey();
+            List<Situation> group = entry.getValue();
+
+            // 初始化合并后的数据结构
+            Map<RelayingMessage, Situation.Transmission> mergedMessageProbability = new HashMap<>();
+            Map<Integer, Queue<RelayingMessage>> mergedNetDevsQueue = new HashMap<>();
+            Map<Integer, Map<Integer, List<RelayingMessage>>> mergedArrivedMessages = new HashMap<>();
+            double totalProbability = 0.0;
+
+            for (Situation situation : group) {
+                // 累加 SituationProbability
+                totalProbability += situation.SituationProbability;
+
+                // 合并 MessageProbability
+                mergedMessageProbability.putAll(situation.MessageProbability);
+
+                // 合并 NetDevsQueue
+                for (Map.Entry<Integer, Queue<RelayingMessage>> queueEntry : situation.NetDevsQueue.entrySet()) {
+                    mergedNetDevsQueue.merge(queueEntry.getKey(),
+                            new LinkedList<>(queueEntry.getValue()), // 深拷贝 Queue
+                            (oldQueue, newQueue) -> {
+                                oldQueue.addAll(newQueue);
+                                return oldQueue;
+                            });
+                }
+
+                // 合并 ArrivedMessages
+                for (Map.Entry<Integer, Map<Integer, List<RelayingMessage>>> arrivedEntry : situation.ArrivedMessages.entrySet()) {
+                    mergedArrivedMessages.merge(arrivedEntry.getKey(),
+                            new HashMap<>(arrivedEntry.getValue()), // 深拷贝 Map
+                            (oldMap, newMap) -> {
+                                for (Map.Entry<Integer, List<RelayingMessage>> innerEntry : newMap.entrySet()) {
+                                    oldMap.merge(innerEntry.getKey(),
+                                            new ArrayList<>(innerEntry.getValue()), // 深拷贝 Set
+                                            (oldSet, newSet) -> {
+                                                oldSet.addAll(newSet);
+                                                return oldSet;
+                                            });
+                                }
+                                return oldMap;
+                            });
+                }
+            }
+            // 创建合并后的 Situation 对象
+            Situation mergedSituation = new Situation(group.iterator().next().Time, mergedMessageProbability, totalProbability, mergedNetDevsQueue, mergedArrivedMessages);
+
+
+
+            // 添加到结果列表中
+            mergedSituations.add(mergedSituation);
+        }
+        Scenario.scenario.clear();
+        Scenario.scenario.addAll(mergedSituations);
+    }
+
+
+}

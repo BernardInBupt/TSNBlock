@@ -62,7 +62,7 @@ public class BENetDev extends NetDev {
      * @param message the message
      */
     public void receiveMessage(AbstractMessageTask message) {
-        // TODO slice
+        // TODO slice MTU
         // int SliceNum = (int)Math.ceil((double) length / MTU);
         // 1接收延迟
         // DEBUGGER_TEXT_FILE.println("NODEID:" + this.getNodeID()+"selfNode:" + message.getSelfNode().getNodeID() + "next ID:" + (next[message.getSelfNode().getNodeID() - 1][message.to.getNodeID() - 1]+1));
@@ -205,8 +205,10 @@ public class BENetDev extends NetDev {
             DEBUGGER_TEXT_FILE.println("selfNode:" + message.getSelfNode().getNodeID() + "next ID:" + (next[message.getSelfNode().getNodeID() - 1][message.to.getNodeID() - 1]+1));
         }
         int length = message.getLength();
-        int ReceptionDelay = (int) Math.round((double) length / BandWidth * TIMECONSTANT + 1);
-        super.sendMessage(message, ReceptionDelay);
+
+        // 接受时延
+        int TransmissionDelay = (int) Math.round((double) length / BandWidth * TIMECONSTANT + 1);
+        super.sendMessage(message, TransmissionDelay);
     }
 
     /**

@@ -28,6 +28,7 @@ package simblock.simulator;
 //import net.sf.json.JSONObject;
 //import org.json.JSONObject;
 
+import simblock.math.QueueingLengthPrediction;
 import simblock.node.SMR3Scheduling;
 import simblock.node.node.*;
 import simblock.node.structure.Block;
@@ -264,7 +265,19 @@ public class Main {
                 // Setup network
                 // constructPoWNetworkWithAllNodes(NUM_OF_NODES);
                 constructPBFTNetworkWithAllNodes(NUM_OF_NODES);
-                initNodeMap();
+                // for (int i = 0; i <= 1; i++) {
+                //     System.out.println("+i:" + i);
+                //
+                //     if(i != 0){
+                //         System.out.println("i:" + i);
+                //     }
+                // }
+                // +i:0
+                // +i:1
+                // i:1
+                QueueingLengthPrediction.main();
+                scheduleProcess();
+                // initNodeMap();
                 //************************************//
                 //-       PropagationMain主函数       -//
                 //************************************//
@@ -908,6 +921,9 @@ public class Main {
             }
         }
         initRoutingTable();
+    }
+
+    public static void scheduleProcess(){
         if(MESSAGESCHEDULEDMODE){// 调度的嵌套矩阵初始化
             Map<Integer, Map<Integer, Map<Integer, Integer>>> hafromMap = new HashMap<Integer, Map<Integer, Map<Integer, Integer>>>();
             messageScheduled.put(1,hafromMap);
@@ -978,6 +994,7 @@ public class Main {
         }
         // Designates a random node (nodes in list are randomized) to mint the genesis block
     }
+
     public static int generateLinkDelay(double[] distribution){
         double rand = random.nextDouble(); // 生成0到1之间的随机数
         return mapToCDF(rand, distribution); // 根据CDF映射随机值

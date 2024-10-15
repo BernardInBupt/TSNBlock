@@ -17,7 +17,7 @@ import static simblock.simulator.Timer.*;
 public abstract class End extends Node {
 
     /**
-     * 应用层消息调度 Phase - FromNodeID - ToNodeID - Node - ScheduledTime
+     * 应用层消息调度 Phase - FromNodeID - ToNodeID - Node冗余，就是FromNodeID待改进 - ScheduledTime
      */
     public final static Map<Integer,Map<Integer, Map<Integer, Map<Integer, Integer>>>>messageScheduled = new HashMap<Integer,Map<Integer, Map<Integer, Map<Integer, Integer>>>>();
 

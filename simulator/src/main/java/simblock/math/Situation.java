@@ -15,14 +15,19 @@ import static simblock.node.routing.AbstractRoutingTable.distanceGraph_Node;
 import static simblock.settings.SimulationConfiguration.*;
 import static simblock.settings.SimulationConfiguration.NUM_OF_NODES;
 import static simblock.simulator.Main.CONSENSUS_PRE_TEXT_FILE;
+import static simblock.simulator.Timer.getCurrentTime;
 
 public class Situation {
     public final double SituationProbability;
     public final int Time;
+    public boolean TimeOdd;// 奇数周期 有点冒险，可以设置为final
     public static double AbandonSituationProbability = 0.0;
+    public static TreeMap<Integer, Double> ConsensusTimeDistribution = new TreeMap<>();
+
     // 消息对应消息抵达的时间
     public final Map<RelayingMessage, Transmission> MessageProbability = new HashMap<RelayingMessage, Transmission>();
     public final Map<Integer, Queue<RelayingMessage>> NetDevsQueue;
+    public final Map<Integer, Queue<RelayingMessage>> CQFQueue;
     public final Map<Integer, Map<Integer, List<RelayingMessage>>> ArrivedMessages = new HashMap<Integer, Map<Integer, List<RelayingMessage>>>();
     public static class Transmission {
         public int time; // 传输时延
@@ -42,7 +47,7 @@ public class Situation {
 
     public static class RelayingMessage extends Request { //RelayingMessage
         // public int lastNodeId;
-        public RelayingMessage(End from, End to, int phase, int dataSize, int startTime, Integer completeTime, int delay, SMR3Scheduling.ScheduledRequest scheduledRequest) {
+        public RelayingMessage(End from, End to, int phase, int dataSize, int startTime, Integer completeTime, int delay, ScheduledRequest scheduledRequest) {
             super(from, to, phase, dataSize, startTime, completeTime, delay, scheduledRequest);
             // this.lastNodeId = lastNodeId;
         }
@@ -59,10 +64,13 @@ public class Situation {
         this.SituationProbability = SituationProbability;
         this.MessageProbability.putAll(MessageProbability);
         this.NetDevsQueue = new HashMap<Integer, Queue<RelayingMessage>>();
+        this.CQFQueue = new HashMap<Integer, Queue<RelayingMessage>>();
         this.Time = 0;
+        this.TimeOdd = true;
         // 使用增强的 for 循环遍历 Set
         for (int NetDevID : NetDevSet) {
             this.NetDevsQueue.put(NetDevID, new LinkedList<RelayingMessage>());
+            this.CQFQueue.put(NetDevID, new LinkedList<RelayingMessage>());
         }
         for(int j = 1; j <= NUM_OF_NODES; j++) {
             Map<Integer, List<RelayingMessage>> Phase_Message = new HashMap<Integer, List<RelayingMessage>>();
@@ -74,8 +82,10 @@ public class Situation {
         this.ArrivedMessages.get(L).put(4,new ArrayList<>());// 特殊用法，记录多少个节点完成了共识
     }
     // 下一时间的情况
-    public Situation(Map<RelayingMessage, Transmission> MessageProbability, Double SituationProbability, Map<Integer, Queue<RelayingMessage>> NetDevsQueue,Map<Integer, Map<Integer, List<RelayingMessage>>> ArrivedMessages, int time) {
+    public Situation(Map<RelayingMessage, Transmission> MessageProbability, Double SituationProbability, Map<Integer, Queue<RelayingMessage>> NetDevsQueue,Map<Integer, Map<Integer, List<RelayingMessage>>> ArrivedMessages, int time, Map<Integer, Queue<RelayingMessage>> CQFQueue, boolean TimeOdd) {
         this.SituationProbability = SituationProbability;
+        this.TimeOdd = TimeOdd;
+
         // 遍历原 Map 的每个条目
         for (Map.Entry<RelayingMessage, Transmission> entry : MessageProbability.entrySet()) {
             // 对每个键进行浅拷贝
@@ -90,12 +100,15 @@ public class Situation {
             this.MessageProbability.put(copyKey, copyValue);
         }
         this.NetDevsQueue = NetDevsQueue;
+        this.CQFQueue = CQFQueue;
+
         this.Time = time + SlotDuration;
         this.ArrivedMessages.putAll(ArrivedMessages);
     }
     // 确定时间的情况
-    public Situation(int time, Map<RelayingMessage, Transmission> MessageProbability, Double SituationProbability, Map<Integer, Queue<RelayingMessage>> NetDevsQueue,Map<Integer, Map<Integer, List<RelayingMessage>>> ArrivedMessages) {
+    public Situation(int time, Map<RelayingMessage, Transmission> MessageProbability, Double SituationProbability, Map<Integer, Queue<RelayingMessage>> NetDevsQueue,Map<Integer, Map<Integer, List<RelayingMessage>>> ArrivedMessages, Map<Integer, Queue<RelayingMessage>> CQFQueue, boolean TimeOdd) {
         this.SituationProbability = SituationProbability;
+        this.TimeOdd = TimeOdd;
         // 遍历原 Map 的每个条目
         for (Map.Entry<RelayingMessage, Transmission> entry : MessageProbability.entrySet()) {
             // 对每个键进行浅拷贝
@@ -110,11 +123,12 @@ public class Situation {
             this.MessageProbability.put(copyKey, copyValue);
         }
         this.NetDevsQueue = NetDevsQueue;
+        this.CQFQueue = CQFQueue;
         this.Time = time;
         this.ArrivedMessages.putAll(ArrivedMessages);
     }
     // 情况分裂
-    public Situation CloneIntoNewSituation(double probability, Map<Integer, Queue<RelayingMessage>> NetDevsQueueAfterDeQueue, Queue<RelayingMessage> DeQueueMessageQueue, int NetDevId, int OriginTime) {
+    public Situation CloneIntoNewSituation(double probability, Map<Integer, Queue<RelayingMessage>> NetDevsQueueAfterDeQueue, Queue<RelayingMessage> DeQueueMessageQueue, int NetDevId, int OriginTime, Map<Integer, Queue<RelayingMessage>> CQFQueue) {
         if(this.SituationProbability * probability < (ConfidenceLevel)) {
             AbandonSituationProbability +=this.SituationProbability * probability;
             return null;// 低于置信水平 忽略
@@ -134,11 +148,12 @@ public class Situation {
             NewArrivedMessages.get(L).put(4,new ArrayList<>());
             NewArrivedMessages.get(L).get(4).addAll(this.ArrivedMessages.get(L).get(4));
 
-            Situation NewSituation = new Situation(this.MessageProbability , this.SituationProbability * probability, NetDevsQueueAfterDeQueue, NewArrivedMessages, OriginTime);
+            Situation NewSituation = new Situation(this.MessageProbability , this.SituationProbability * probability, NetDevsQueueAfterDeQueue, NewArrivedMessages, OriginTime, CQFQueue, this.TimeOdd);
             // 计算该情况下消息抵达时间
-            for (RelayingMessage Message : DeQueueMessageQueue) {
-                NewSituation.MessageProbability.put(Message, new Transmission(this.Time  + SlotDuration +  getDistance(NODE_MAP.get(NetDevId),NODE_MAP.get(getIdOfNext(NetDevId, Message.to.getNodeID()))), NetDevId));
-            }
+            // for (RelayingMessage Message : DeQueueMessageQueue) {
+            //     NewSituation.MessageProbability.put(Message, new Transmission(this.Time  + SlotDuration +  getDistance(NODE_MAP.get(NetDevId),NODE_MAP.get(getIdOfNext(NetDevId, Message.to.getNodeID()))), NetDevId));
+            // }
+
             return NewSituation;
         }
     }
@@ -190,6 +205,11 @@ public class Situation {
             if (this.ArrivedMessages.get(L).get(4).size() == ((int) Math.floor(((NUM_OF_NODES - 1) / 3.0)) + 1)) {// f + 1
                 int PreTime = this.Time + SlotDuration;
                 System.out.println("consensus Time Predicted:" + PreTime);
+                if(ConsensusTimeDistribution.containsKey(PreTime)){
+                    ConsensusTimeDistribution.put(PreTime, ConsensusTimeDistribution.get(PreTime)+this.SituationProbability);
+                }else{
+                    ConsensusTimeDistribution.put(PreTime, this.SituationProbability);
+                }
             }
             // System.out.println("L4 Size:" + this.ArrivedMessages.get(L).get(4).size());
             if (this.ArrivedMessages.get(L).get(4).size() == NUM_OF_NODES) {// n
@@ -198,6 +218,10 @@ public class Situation {
             }
         }
         return false;
+    }
+    public static void printConsensusTimeDistribution(){
+        ConsensusTimeDistribution.forEach((key, value) ->
+                System.out.printf("x = %d, P(x) = %.5f\n", key, value));
     }
 }
 

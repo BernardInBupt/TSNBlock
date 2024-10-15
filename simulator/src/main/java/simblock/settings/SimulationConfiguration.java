@@ -20,31 +20,30 @@ package simblock.settings;
  * The type Simulation configuration allows for specific simulation instance configuration.
  */
 public class SimulationConfiguration {
-    public static final int TIMECONSTANT = 1000;// 1 means millisecond, 1000 means microsecond
+    public static final int TIMECONSTANT = 1000;// 时间基数，注意该常数是个冗余设计，在当前时间基数下1表示microsecond
     public static final int MAKEVOTEPROCESSDURATION = 0;
     public static final int NETDEVPROCESSDURATION = 10;
     public static final int NETDEVOUTPUTDELAY = 20;//为了防止下跳处理溢出，加入该值。相当于模拟门控电路的最小时隙。
-    public static final int INF = 99999 * TIMECONSTANT;
-    public static int CYCLE = 10 * TIMECONSTANT;
-    // public static final int RTT = 60 * TIMECONSTANT;// 拥塞重传时间
-    public static final int RTT = CYCLE * 10;// 拥塞重传时间 应当是6CYCLE，但是由于排队延长
+    public static final int INF = 999999 * TIMECONSTANT;// 无穷的常数
+    public static int CYCLE = 10 * TIMECONSTANT;// CQF Cycle
+    public static final int RTT = CYCLE * 10;// 拥塞重传时间 应当是3条X2=6CYCLE，但是由于排队延长设为10个
 
     /**
      * The expected value of block generation interval. The difficulty of mining is automatically
      * adjusted by this value and the sum of mining power. (unit: depend on TIMECONSTANT)
      */
-    public static final long INTERVAL = 1000 * 60 * TIMECONSTANT;//出块间隔1000*60;//1000*30*5;//1000*60*10;
-    public static final long  PBFTBLOCKINTERVAL = 1000 * TIMECONSTANT;
+    public static final long INTERVAL = 1000 * 60 * TIMECONSTANT;// PoW出块间隔 1000*60;//1000*30*5;//1000*60*10;
+    public static final long  PBFTBLOCKINTERVAL = 1000 * TIMECONSTANT;// PBFT出块间隔
 
 
     /**
      * MESSAGESCHEDULEDMODE     MESSAGESCHEDULEDMODE = true 代表启动应用层调度。
      */
-    public static final boolean MESSAGESCHEDULEDMODE = true;
-    public static final boolean KNOWNDNNETDEVMODE = false;// 启动后，DNNETDEV会根据下一个节点是否有队列发送数据包。 开发中
-    public static final boolean TORRENTNETDEVMODE = true;// 启动后，DNNETDEV会根据发送量决定输出队列延迟时间。不过输出队列的延迟时间并不符合实际。相当于模拟门控电路的最小时隙。
+    public static final boolean MESSAGESCHEDULEDMODE = true;// 启动后，广播前会执行STA调度算法
+    public static final boolean KNOWNDNNETDEVMODE = false;// 启动后，DNNETDEV会根据下一个节点是否有队列发送数据包。 已经搁置
+    public static final boolean TORRENTNETDEVMODE = true;// 启动后，DNNETDEV会根据发送量决定输出队列延迟时间。不过输出队列的延迟时间并不符合实际。相当于模拟门控电路的最小时隙。仅在处理时延大于传输时延是有用
 
-    /**
+    /** 以下为PoW部分暂时没用
      * PRINTOUT       Maybe flow-block
      * PRINTADDBLOCK  add-block  node's add-block event.Not for Network
      * PRINTGRAPH     Graph from nodes Network ,print to visualize,false can save storage
@@ -68,7 +67,9 @@ public class SimulationConfiguration {
     public static final boolean INSISTNOTPROUD = true;//true as default,case not chaos
     //TODO adopt AllUncle
     public static final boolean GHOSTRELAYINV = false;//false as default,RELAY cost more resource
-
+    /** 以下调试信息打印情况，设为true则打印信息
+     *
+     */
     public static final boolean ENABLE_DEBBUGER_LOG = false;// 拥塞警告
     public static final boolean ENABLE_CONGESTION_WARNING = false;// 拥塞警告
     public static final boolean ENABLE_RUNTASK_DEBUGGERLOG = false;// 执行任务
@@ -132,7 +133,7 @@ public class SimulationConfiguration {
      * The block height when a simulation ends.
      */
     //TODO revert
-    public static final int END_BLOCK_HEIGHT = 1000;//00;
+    public static final int END_BLOCK_HEIGHT = 10000;//00;
     //10k 10000
 
     /**
@@ -146,21 +147,23 @@ public class SimulationConfiguration {
     // 置信区间
     public static final double ConfidenceInterval = 0.9973;
     // 概率精度：置信水平，低于该概率的情况被忽略
-    // 0.997823135288
-    // public static final double ConfidenceLevel = 0.0000001;
-    // public static final int SlotDuration = 20;// 时间段10mu
-    // 0.990152620243
-    // public static final double ConfidenceLevel = 0.000001;
-    // public static final int SlotDuration = 20;// 时间段10mu
-    // 0.95664840981435
-    // public static final double ConfidenceLevel = 0.00001;
-    // public static final int SlotDuration = 20;// 时间段10mu
-    public static final double ConfidenceLevel = 0.0000001;
-    public static final int SlotDuration = 50;// 时间段10mu
-    public static final double mu = 0.5;//服务率 5次10mu
+    // public static final int SlotDuration = 100
+    // 0.0000001-50-0.5-30 fail 11600
+    // 0.0000001-10-1-20 fail 11230
+    // 0.0000001-20-1-20 fail 15380
+    // 0.0000001-30-1-20 MaxUsed: cost:3129373
+    // 0.0000001-30-1-30 fail 23490
+    // 0.00000001置信概率-30时间段-1服务率-20节点数 99.3367% MaxUsed:27837 MB cost:33538125
+    // 0.00000001-5-1-10 fail 9025
+    // 0.00000001-20-1-10 fail 15250
+    // 0.00000001-10-1-10-CQF fail 22220
+    public static double ConfidenceLevel = 0.00000001;
+    public static final int SlotDuration = 10;// 时间段10mu
+    public static final double mu = 1;//服务率 5次10mu 10 Mpps 的包转发速率大约需要 100 纳秒处理时间。
     public static final double Lambda = mu;
+    public static final int  ScheduleConvergence = 100;
 
-
+    // 广播方式 暂时没用
     public static final String PROPAGATIONPROTOCAL = "Stream";
     // "Legacy"
     // "ValidBoost"

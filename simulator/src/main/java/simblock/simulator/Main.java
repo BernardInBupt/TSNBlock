@@ -265,18 +265,11 @@ public class Main {
                 // Setup network
                 // constructPoWNetworkWithAllNodes(NUM_OF_NODES);
                 constructPBFTNetworkWithAllNodes(NUM_OF_NODES);
-                // for (int i = 0; i <= 1; i++) {
-                //     System.out.println("+i:" + i);
-                //
-                //     if(i != 0){
-                //         System.out.println("i:" + i);
-                //     }
-                // }
-                // +i:0
-                // +i:1
-                // i:1
-                QueueingLengthPrediction.main();
+                long scheduleStart = System.currentTimeMillis();
                 scheduleProcess();
+                long End = System.currentTimeMillis();
+                System.out.println("NodeNumber: " + NUM_OF_NODES + "The " + SimulationEpoch + " Epoch schedule finished,End timestamp:"+ End + " cost:" + (End-scheduleStart));
+
                 // initNodeMap();
                 //************************************//
                 //-       PropagationMain主函数       -//
@@ -311,7 +304,7 @@ public class Main {
                     RETRANSMISSION_TEXT_FILE.println("SimulatedSendMes Times: " + getSimulatedSendMesTimes() );
                     RETRANSMISSION_TEXT_FILE.println("SimulatedResendMes Times: " + getSimulatedResendMesTimes() );
                     RETRANSMISSION_TEXT_FILE.println("ReSend Rate: " + (double)getSimulatedResendMesTimes()/getSimulatedSendMesTimes() );
-                    RETRANSMISSION_TEXT_FILE.println("OverTimeTimes:" + ElectEnd.OverTimeTimes);
+                    RETRANSMISSION_TEXT_FILE.println("OverTimeTimes:" + OverTimeTimes);
                     RETRANSMISSION_TEXT_FILE.println("MAXCQFQueueLength:" + DNNetDev.MAXCQFQueueLength);
                     RETRANSMISSION_TEXT_FILE.println("MAXOutputQueueTime:" + DNNetDev.MAXOutputQueueTime);
                     RETRANSMISSION_TEXT_FILE.println("MAXInputQueueDelay:" + BENetDev.MAXInputQueueDelay);
@@ -327,18 +320,19 @@ public class Main {
                 // Schedule
                 messageScheduled.clear();//constructPBFTNetworkWithAllNodes()会初始化
                 LeaderRaiseTime = 0;
-                ElectEnd.OverTimeTimes = 0;
+                OverTimeTimes = 0;
                 DNNetDev.MAXCQFQueueLength = 0;
                 DNNetDev.MAXOutputQueueTime = 0;
                 BENetDev.MAXInputQueueDelay = 0;
                 resetSimulatedSendMesTimes();
                 resetSimulatedResendMesTimes();
-                long End = System.currentTimeMillis();
+                End = System.currentTimeMillis();
                 System.out.println("NodeNumber: " + NUM_OF_NODES + "The " + SimulationEpoch + " Epoch finished,End timestamp:"+ End + " cost:" + (End-start));
                 DEBUGGER_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + " Epoch finished,End timestamp:"+ End + " cost:" + (End-start));
                 SimulationEpoch ++;
             }
             NUM_OF_NODES ++;
+            break;
         }
         OUT_JSON_FILE.print("]");
         OUT_JSON_FILE.flush();
@@ -924,6 +918,7 @@ public class Main {
     }
 
     public static void scheduleProcess(){
+
         if(MESSAGESCHEDULEDMODE){// 调度的嵌套矩阵初始化
             Map<Integer, Map<Integer, Map<Integer, Integer>>> hafromMap = new HashMap<Integer, Map<Integer, Map<Integer, Integer>>>();
             messageScheduled.put(1,hafromMap);
@@ -958,6 +953,49 @@ public class Main {
             SMR3Scheduling.main((int) PBFTBLOCKINTERVAL, true);
             long endSchedulingTime = System.currentTimeMillis();
             System.out.println("Total time taken: " + (endSchedulingTime - startSchduTime));
+            Map<Integer,Map<Integer, Map<Integer, Map<Integer, Integer>>>> oldMessageScheduled = messageScheduled;
+            boolean flag = false;// 第一次必须进入循环 TODO 待开发
+            while(false && (flag == false || ConditionConvergence(messageScheduled, oldMessageScheduled))){
+                flag = true;
+                oldMessageScheduled = messageScheduled;
+                long predictionStart = System.currentTimeMillis();
+                QueueingLengthPrediction.main();
+                long End = System.currentTimeMillis();
+                System.out.println("NodeNumber: " + NUM_OF_NODES + "The " + SimulationEpoch + " Epoch Prediction finished,End timestamp:"+ End + " cost:" + (End-predictionStart));
+                hafromMap = new HashMap<Integer, Map<Integer, Map<Integer, Integer>>>();
+                messageScheduled.put(1,hafromMap);
+                hafromMap = new HashMap<Integer, Map<Integer, Map<Integer, Integer>>>();
+                messageScheduled.put(2,hafromMap);
+                hafromMap = new HashMap<Integer, Map<Integer, Map<Integer, Integer>>>();
+                messageScheduled.put(3,hafromMap);
+                ptimeMap = new HashMap<Integer, Map<Integer, Integer>>();
+                for (End neighbor: NODE_MAP.get(1).getRoutingTable().getPeers()) {
+                    Map<Integer, Integer> patimeMap = new HashMap<Integer, Integer>();
+                    ptimeMap.put(neighbor.getNodeID(), patimeMap);
+                }
+                messageScheduled.get(1).put(NODE_MAP.get(1).getNodeID(),ptimeMap);
+                for (End from: NODE_MAP.get(1).getRoutingTable().getPeers()) {
+                    Map<Integer, Map<Integer, Integer>> timeMap = new HashMap<Integer, Map<Integer, Integer>>();
+                    for (End to: SIMULATED_ENDS) {
+                        Map<Integer, Integer> atimeMap = new HashMap<Integer, Integer>();
+                        timeMap.put(to.getNodeID(), atimeMap);
+                    }
+                    messageScheduled.get(2).put(from.getNodeID(),timeMap);
+
+                }
+                for (End from: SIMULATED_ENDS) {
+                    Map<Integer, Map<Integer, Integer>> timeMap = new HashMap<Integer, Map<Integer, Integer>>();
+                    for (End to: SIMULATED_ENDS) {
+                        Map<Integer, Integer> atimeMap = new HashMap<Integer, Integer>();
+                        timeMap.put(to.getNodeID(), atimeMap);
+                    }
+                    messageScheduled.get(3).put(from.getNodeID(),timeMap);
+                }
+                startSchduTime = System.currentTimeMillis();
+                SMR3Scheduling.main((int) PBFTBLOCKINTERVAL, true);
+                endSchedulingTime = System.currentTimeMillis();
+                System.out.println("Total time taken: " + (endSchedulingTime - startSchduTime));
+            }
         }else{
             if(NETDEV == "simblock.node.node.DNNetDev"){
                 Map<Integer, Map<Integer, Map<Integer, Integer>>> hafromMap = new HashMap<Integer, Map<Integer, Map<Integer, Integer>>>();
@@ -993,6 +1031,36 @@ public class Main {
             }
         }
         // Designates a random node (nodes in list are randomized) to mint the genesis block
+    }
+    // 收敛条件,True表示未收敛
+    public static boolean ConditionConvergence(Map<Integer, Map<Integer, Map<Integer, Map<Integer, Integer>>>> newMessageScheduled, Map<Integer, Map<Integer, Map<Integer, Map<Integer, Integer>>>> oldMessageScheduled){
+        double totalDifference = 0;
+        int count = 0;
+        // 平均变化不小于 ScheduleConvergence值
+        for (Integer key1 : newMessageScheduled.keySet()) {
+            Map<Integer, Map<Integer, Map<Integer, Integer>>> newLevel2 = newMessageScheduled.get(key1);
+            for (Integer key2 : newLevel2.keySet()) {
+                Map<Integer, Map<Integer, Integer>> newLevel3 = newLevel2.get(key2);
+                for (Integer key3 : newLevel3.keySet()) {
+                    Map<Integer, Integer> newLevel4 = newLevel3.get(key3);
+                    for (Integer key4 : newLevel4.keySet()) {
+                        Integer newValue = newLevel4.get(key4);
+                        Integer oldValue = oldMessageScheduled.get(key1).get(key2).get(key3).get(key4);
+
+                        if (oldValue != null) {
+                            totalDifference += Math.abs(newValue - oldValue);
+                            count++;
+                        }
+                    }
+                }
+            }
+        }
+
+        if (count == 0) return true; // 防止除以0的情况
+        double averageDifference = totalDifference / count;
+        System.out.println("Average difference: " + averageDifference);
+
+        return averageDifference > ScheduleConvergence;// 如果变化较大则不收敛返回true
     }
 
     public static int generateLinkDelay(double[] distribution){

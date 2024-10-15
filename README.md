@@ -19,11 +19,9 @@ SimBlock is licensed under the Apache License, Version2.0.
 
 E-mail: dsg-titech at googlegroups.com
 
-#New Features Developed From Bernard
+### New Features Developed From Bernard
 
-BUPT
-
-E-mail: a1696179007@163.com
+BUPT E-mail: a1696179007@163.com
 ## start In linux
 
 >生成
@@ -34,4 +32,16 @@ E-mail: a1696179007@163.com
 
 >查看
 >>jobs -l
-## 20210719 Blocks Size (Developing)
+# 支持两种共识模式
+## PoW 共识 暂时无法使用 MiningEnd
+## PBFT 共识 ElectEnd 
+# 支持两种交换设备
+## BENetDev 尽力而为转发的网络设备
+## DNNetDev 确定性网络设备
+# 开发说明
+## 请仔细查看继承关系，比如node.class是该文件夹下所有的父类
+## SimulationConfiguration 是仿真中重要参数的配置
+## NetworkConfiguration 是交换网络的配置
+## simulator/build/classes/java/main是输出文件的地址
+## SMR3Scheduling是实现调度的代码
+## 调试任务时请另辟蹊径去找Timer中runTask函数

@@ -10,7 +10,6 @@ import simblock.node.task.EthMiningTask;
 
 import java.math.BigInteger;
 
-import static simblock.settings.SimulationConfiguration.INTERVAL;
 import static simblock.simulator.Main.random;
 
 /**

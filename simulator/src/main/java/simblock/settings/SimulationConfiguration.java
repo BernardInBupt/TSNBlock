@@ -158,7 +158,8 @@ public class SimulationConfiguration {
     // 0.00000001-20-1-10 fail 15250
     // 0.00000001-10-1-10-CQF fail 22220
     public static double ConfidenceLevel = 0.00000001;
-    public static final int SlotDuration = 10;// 时间段10mu
+    public static final double QueuingConfidenceLevel = 0.00001;// 3sigma 99.57%
+    public static final int SlotDuration = 50;// 时间段10mu
     public static final double mu = 1;//服务率 5次10mu 10 Mpps 的包转发速率大约需要 100 纳秒处理时间。
     public static final double Lambda = mu;
     public static final int  ScheduleConvergence = 100;

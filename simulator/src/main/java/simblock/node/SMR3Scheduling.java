@@ -8,6 +8,7 @@ import simblock.node.routing.NetDevCoreTable;
 import java.io.*;
 import java.util.*;
 
+import static simblock.math.QueueingLengthPrediction.QUEUEMESSAGESCHEDULED;
 import static simblock.node.node.End.messageScheduled;
 import static simblock.node.node.Node.NODE_MAP;
 import static simblock.node.routing.AbstractRoutingTable.*;
@@ -22,9 +23,11 @@ public class SMR3Scheduling {
     private static final int PROCESSCYCLE = NETDEVPROCESSDURATION;
     private static final int RESERVED_BANDWIDTH = BANDWIDTH;//125*1024*1024;
     public static final int startTime = 0;// 起始时间戳
+    public static int PreDictTime = 0;
     private static int MAXQUEUESHIFT = 0 ;
     private static int RequestNum = 0 ;
     private static int QUEUESHIFTLIMIT = 200;
+    public static boolean FirstFlag = true;
 
 
     private static Map<Integer, Map<Integer, Map<Integer, Integer>>> NetDevProcessCapacity = new HashMap<Integer, Map<Integer, Map<Integer, Integer>>>();// 网络设备队列长度的时间分布ID-Port-Cycle-Length
@@ -370,7 +373,9 @@ public class SMR3Scheduling {
                         if(occupationCycle == -1){
                             System.out.println("Error: occupationCycle not valid");
                         }else{
-
+                            if(!FirstFlag){// 首次运行不适用
+                                InputQueueDelay = QUEUEMESSAGESCHEDULED.get(r.phase).get(r.from.getNodeID()).get(r.to.getNodeID()).get(nextNextDevID).toNumber();
+                            }
                             if(NetDevNum == 0){firstHopDDL = getNextCycleTime(InputQueueDelay + occupationCycle*PROCESSCYCLE);}
                             NetDevNum ++;
                             prevNextDevID = nextNextDevID;
@@ -490,6 +495,7 @@ public class SMR3Scheduling {
                                 Collections.sort(BlockPreTimeList);
                                 int BlockPreTime = BlockPreTimeList.get(((int)Math.floor(((NUM_OF_NODES-1)/3.0))+1)-1);// 收到f+1个即可
                                 CONSENSUS_PRE_TEXT_FILE.println("Block consensus Time Predicted:" + BlockPreTime);
+                                PreDictTime = BlockPreTime;
                                 CONSENSUS_PRE_TEXT_FILE.flush();
                             }
 
@@ -558,6 +564,8 @@ public class SMR3Scheduling {
                 r.scheduledRequest.NetDevScheduleCycle.put(nextNextDevID,theCycleProcess);
                 prevNextDevID = nextNextDevID;
                 nextNextDevID = next[prevNextDevID - 1][r.scheduledRequest.to.getNodeID() - 1] + 1;
+                //TODO InputQueueDelay 局部变量化
+                InputQueueDelay = QUEUEMESSAGESCHEDULED.get(r.phase).get(r.from.getNodeID()).get(r.to.getNodeID()).get(nextNextDevID).toNumber();
                 //  NETDEVOUTPUTDELAY
                 preDDL = getNextCycleTime(InputQueueDelay) + (r.dataSize / RESERVED_BANDWIDTH)+ OutputQueueDelay + distanceGraph[prevNextDevID -1][nextNextDevID -1] + (r.dataSize / RESERVED_BANDWIDTH);
                 theCycleProcess = getProcessCycle(preDDL);

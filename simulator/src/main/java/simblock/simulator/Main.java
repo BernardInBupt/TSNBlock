@@ -41,6 +41,8 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.*;
 
+import static simblock.math.Situation.ConsensusTimeDistribution;
+import static simblock.node.SMR3Scheduling.PreDictTime;
 import static simblock.node.node.ElectEnd.*;
 import static simblock.node.node.End.messageScheduled;
 import static simblock.node.node.Node.NODE_MAP;
@@ -266,7 +268,7 @@ public class Main {
                 // constructPoWNetworkWithAllNodes(NUM_OF_NODES);
                 constructPBFTNetworkWithAllNodes(NUM_OF_NODES);
                 long scheduleStart = System.currentTimeMillis();
-                scheduleProcess();
+                scheduleProcess();// TODO 预测分布的内存未能及时释放
                 long End = System.currentTimeMillis();
                 System.out.println("NodeNumber: " + NUM_OF_NODES + "The " + SimulationEpoch + " Epoch schedule finished,End timestamp:"+ End + " cost:" + (End-scheduleStart));
 
@@ -915,6 +917,8 @@ public class Main {
             }
         }
         initRoutingTable();
+
+        QueueingLengthPrediction obj = new QueueingLengthPrediction();// 初始化
     }
 
     public static void scheduleProcess(){
@@ -951,15 +955,16 @@ public class Main {
             }
             long startSchduTime = System.currentTimeMillis();
             SMR3Scheduling.main((int) PBFTBLOCKINTERVAL, true);
+            SMR3Scheduling.FirstFlag = false;
             long endSchedulingTime = System.currentTimeMillis();
             System.out.println("Total time taken: " + (endSchedulingTime - startSchduTime));
             Map<Integer,Map<Integer, Map<Integer, Map<Integer, Integer>>>> oldMessageScheduled = messageScheduled;
-            boolean flag = false;// 第一次必须进入循环 TODO 待开发
-            while(false && (flag == false || ConditionConvergence(messageScheduled, oldMessageScheduled))){
-                flag = true;
+            boolean flag = true;// 第一次必须进入循环 TODO 待开发
+            while(flag || ConditionConvergence(PreDictTime, ConsensusTimeDistribution)){
+                flag = false;
                 oldMessageScheduled = messageScheduled;
                 long predictionStart = System.currentTimeMillis();
-                QueueingLengthPrediction.main();
+                QueueingLengthPrediction.main(oldMessageScheduled);
                 long End = System.currentTimeMillis();
                 System.out.println("NodeNumber: " + NUM_OF_NODES + "The " + SimulationEpoch + " Epoch Prediction finished,End timestamp:"+ End + " cost:" + (End-predictionStart));
                 hafromMap = new HashMap<Integer, Map<Integer, Map<Integer, Integer>>>();
@@ -1033,34 +1038,55 @@ public class Main {
         // Designates a random node (nodes in list are randomized) to mint the genesis block
     }
     // 收敛条件,True表示未收敛
-    public static boolean ConditionConvergence(Map<Integer, Map<Integer, Map<Integer, Map<Integer, Integer>>>> newMessageScheduled, Map<Integer, Map<Integer, Map<Integer, Map<Integer, Integer>>>> oldMessageScheduled){
-        double totalDifference = 0;
-        int count = 0;
-        // 平均变化不小于 ScheduleConvergence值
-        for (Integer key1 : newMessageScheduled.keySet()) {
-            Map<Integer, Map<Integer, Map<Integer, Integer>>> newLevel2 = newMessageScheduled.get(key1);
-            for (Integer key2 : newLevel2.keySet()) {
-                Map<Integer, Map<Integer, Integer>> newLevel3 = newLevel2.get(key2);
-                for (Integer key3 : newLevel3.keySet()) {
-                    Map<Integer, Integer> newLevel4 = newLevel3.get(key3);
-                    for (Integer key4 : newLevel4.keySet()) {
-                        Integer newValue = newLevel4.get(key4);
-                        Integer oldValue = oldMessageScheduled.get(key1).get(key2).get(key3).get(key4);
+    public static boolean ConditionConvergence(int PreDictTime, TreeMap<Integer, Double>ConsensusTimeDistribution){
+        double sumOfWeights = 0.0;
+        double weightedSumSquaredDeviation = 0.0;
 
-                        if (oldValue != null) {
-                            totalDifference += Math.abs(newValue - oldValue);
-                            count++;
-                        }
-                    }
-                }
-            }
+        for (Map.Entry<Integer, Double> entry : ConsensusTimeDistribution.entrySet()) {
+            int time = entry.getKey();
+            double weight = entry.getValue();
+
+            // 计算时间差的平方
+            double deviation = time - PreDictTime;
+            weightedSumSquaredDeviation += weight * deviation * deviation;
+
+            // 累加权重
+            sumOfWeights += weight;
         }
 
-        if (count == 0) return true; // 防止除以0的情况
-        double averageDifference = totalDifference / count;
-        System.out.println("Average difference: " + averageDifference);
+        // 加权均方差
+        double weightedMeanSquaredDeviation = weightedSumSquaredDeviation / sumOfWeights;
 
-        return averageDifference > ScheduleConvergence;// 如果变化较大则不收敛返回true
+        // 判断是否小于500
+        return weightedMeanSquaredDeviation > 500;
+        // input oldMessageScheduled、newMessageScheduled
+        // double totalDifference = 0;
+        // int count = 0;
+        // // 平均变化不小于 ScheduleConvergence值
+        // for (Integer key1 : newMessageScheduled.keySet()) {
+        //     Map<Integer, Map<Integer, Map<Integer, Integer>>> newLevel2 = newMessageScheduled.get(key1);
+        //     for (Integer key2 : newLevel2.keySet()) {
+        //         Map<Integer, Map<Integer, Integer>> newLevel3 = newLevel2.get(key2);
+        //         for (Integer key3 : newLevel3.keySet()) {
+        //             Map<Integer, Integer> newLevel4 = newLevel3.get(key3);
+        //             for (Integer key4 : newLevel4.keySet()) {
+        //                 Integer newValue = newLevel4.get(key4);
+        //                 Integer oldValue = oldMessageScheduled.get(key1).get(key2).get(key3).get(key4);
+        //
+        //                 if (oldValue != null) {
+        //                     totalDifference += Math.abs(newValue - oldValue);
+        //                     count++;
+        //                 }
+        //             }
+        //         }
+        //     }
+        // }
+        //
+        // if (count == 0) return true; // 防止除以0的情况
+        // double averageDifference = totalDifference / count;
+        // System.out.println("Average difference: " + averageDifference);
+        //
+        // return averageDifference > ScheduleConvergence;// 如果变化较大则不收敛返回true
     }
 
     public static int generateLinkDelay(double[] distribution){

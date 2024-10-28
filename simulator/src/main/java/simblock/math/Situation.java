@@ -1,14 +1,13 @@
 package simblock.math;
 
-import simblock.node.SMR3Scheduling;
 import simblock.node.SMR3Scheduling.Request;
 import simblock.node.SMR3Scheduling.ScheduledRequest;
 
 import simblock.node.node.End;
-import simblock.node.node.NetDev;
 
 import java.util.*;
 
+import static simblock.math.QueueingLengthPrediction.OLDMESSAGESCHEDULED;
 import static simblock.node.node.Node.NODE_MAP;
 import static simblock.node.routing.AbstractRoutingTable.*;
 import static simblock.node.routing.AbstractRoutingTable.distanceGraph_Node;
@@ -60,13 +59,15 @@ public class Situation {
         }
     }
     public Situation(Map<RelayingMessage, Transmission> MessageProbability, Double SituationProbability, Set<Integer> NetDevSet) {
-        int L = 1;
+        AbandonSituationProbability = 0.0;
+        ConsensusTimeDistribution = new TreeMap<>();
         this.SituationProbability = SituationProbability;
         this.MessageProbability.putAll(MessageProbability);
         this.NetDevsQueue = new HashMap<Integer, Queue<RelayingMessage>>();
         this.CQFQueue = new HashMap<Integer, Queue<RelayingMessage>>();
         this.Time = 0;
         this.TimeOdd = true;
+        int L = 1;
         // 使用增强的 for 循环遍历 Set
         for (int NetDevID : NetDevSet) {
             this.NetDevsQueue.put(NetDevID, new LinkedList<RelayingMessage>());
@@ -167,8 +168,13 @@ public class Situation {
                 ScheduledRequest NewSCHEDULEDREQUEST = new ScheduledRequest((Message.to), neighbor, 2, -1);
                 // 下一跳耗时
                 int nextHopDelay = distanceGraph_Node(Message.to, NODE_MAP.get(getIdOfNext(Message.to.getNodeID(), neighbor.getNodeID())));
-                Transmission transmission = new Transmission(this.Time + SlotDuration + nextHopDelay, Message.to.getNodeID());
-                this.MessageProbability.put(new RelayingMessage((Message.to), neighbor, 2, DATA_SIZE_P, this.Time + SlotDuration, -1, distanceGraph_Node(Message.to, neighbor),
+                int startTime = OLDMESSAGESCHEDULED.get(2).get(Message.to.getNodeID()).get(neighbor.getNodeID()).get(Message.to.getNodeID());
+                if(startTime < this.Time + SlotDuration){
+                    startTime = this.Time + SlotDuration;
+                    System.out.println("ReStarting at " + startTime);
+                }
+                Transmission transmission = new Transmission(startTime+ nextHopDelay, Message.to.getNodeID());
+                this.MessageProbability.put(new RelayingMessage((Message.to), neighbor, 2, DATA_SIZE_P, startTime, -1, distanceGraph_Node(Message.to, neighbor),
                         NewSCHEDULEDREQUEST), transmission);
             }
         }
@@ -178,10 +184,17 @@ public class Situation {
                 if (this.ArrivedMessages.get(Message.to.getNodeID()).get(Message.phase).size() == (((int) Math.floor(((NUM_OF_NODES - 1) / 3.0)) * 2) - 1)) {// 2f - 1
                     for (End neighbor : Message.to.getPeers()) {
                         ScheduledRequest NewSCHEDULEDREQUEST = new ScheduledRequest((Message.to), neighbor, 3, -1);
+                        int startTime = OLDMESSAGESCHEDULED.get(3).get(Message.to.getNodeID()).get(neighbor.getNodeID()).get(Message.to.getNodeID());
+                        if(startTime < this.Time + SlotDuration){
+                            if((this.Time - startTime)>0){
+                                System.out.println("ReStarting at " + startTime + "Diff" + ((this.Time + SlotDuration) - startTime));
+                            }
+                            startTime = this.Time + SlotDuration;
+                        }
                         // 下一跳耗时
                         int nextHopDelay = distanceGraph_Node(Message.to, NODE_MAP.get(getIdOfNext(Message.to.getNodeID(), neighbor.getNodeID())));
-                        Transmission transmission = new Transmission(this.Time + SlotDuration + nextHopDelay, Message.to.getNodeID());
-                        this.MessageProbability.put(new RelayingMessage((Message.to), neighbor, 3, DATA_SIZE_C, this.Time + SlotDuration, -1, distanceGraph_Node(Message.to, neighbor),
+                        Transmission transmission = new Transmission(startTime + nextHopDelay, Message.to.getNodeID());
+                        this.MessageProbability.put(new RelayingMessage((Message.to), neighbor, 3, DATA_SIZE_C, startTime, -1, distanceGraph_Node(Message.to, neighbor),
                                 NewSCHEDULEDREQUEST), transmission);
                     }
                 }
@@ -189,10 +202,17 @@ public class Situation {
                 if (this.ArrivedMessages.get(Message.to.getNodeID()).get(Message.phase).size() == ((int) Math.floor(((NUM_OF_NODES - 1) / 3.0)) * 2)) {// 2f
                     for (End neighbor : Message.to.getPeers()) {
                         ScheduledRequest NewSCHEDULEDREQUEST = new ScheduledRequest((Message.to), neighbor, 3, -1);
+                        int startTime = OLDMESSAGESCHEDULED.get(3).get(Message.to.getNodeID()).get(neighbor.getNodeID()).get(Message.to.getNodeID());
+                        if(startTime < this.Time + SlotDuration){
+                            if((this.Time - startTime)>0){
+                                System.out.println("ReStarting at " + startTime + "Diff" + ((this.Time + SlotDuration) - startTime));
+                            }
+                            startTime = this.Time + SlotDuration;
+                        }
                         // 下一跳耗时
                         int nextHopDelay = distanceGraph_Node(Message.to, NODE_MAP.get(getIdOfNext(Message.to.getNodeID(), neighbor.getNodeID())));
-                        Transmission transmission = new Transmission(this.Time + SlotDuration + nextHopDelay, Message.to.getNodeID());
-                        this.MessageProbability.put(new RelayingMessage((Message.to), neighbor, 3, DATA_SIZE_C, this.Time + SlotDuration, -1, distanceGraph_Node(Message.to, neighbor),
+                        Transmission transmission = new Transmission(startTime + nextHopDelay, Message.to.getNodeID());
+                        this.MessageProbability.put(new RelayingMessage((Message.to), neighbor, 3, DATA_SIZE_C, startTime, -1, distanceGraph_Node(Message.to, neighbor),
                                 NewSCHEDULEDREQUEST), transmission);
                     }
                 }

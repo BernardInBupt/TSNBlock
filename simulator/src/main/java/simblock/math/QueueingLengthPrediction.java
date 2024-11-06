@@ -78,6 +78,11 @@ public class QueueingLengthPrediction {
                 System.out.println("EndQueueTime Error" );
                 return 0;
             }
+
+            if(StartQueueTime > EndQueueTime){
+                System.out.println("QueueTime Error" );
+                return 0;
+            }
             return (int) (EndQueueTime - StartQueueTime);
         }
     }
@@ -86,19 +91,16 @@ public class QueueingLengthPrediction {
         for (Integer rootKey : OLDmessageScheduled.keySet()) {
             // 获取根节点的值，即 Map<Integer, Map<Integer, Map<Integer, Integer>>> Phase
             Map<Integer, Map<Integer, Map<Integer, Integer>>> level1Map = OLDmessageScheduled.get(rootKey);
-            System.out.println("Root Key: " + rootKey);
 
             // 遍历第一层 Map From
             for (Integer level1Key : level1Map.keySet()) {
                 // 获取第二层 Map 的值，即 Map<Integer, Map<Integer, Integer>>
                 Map<Integer, Map<Integer, Integer>> level2Map = level1Map.get(level1Key);
-                System.out.println("  Level 1 Key: " + level1Key);
 
                 // 遍历第二层 Map To
                 for (Integer level2Key : level2Map.keySet()) {
                     // 获取第三层 Map 的值，即 Map<Integer, Integer>
                     Map<Integer, Integer> level3Map = level2Map.get(level2Key);
-                    System.out.println("    Level 2 Key: " + level2Key);
 
                     // 遍历第三层 Map Node
                     for (Integer level3Key : level3Map.keySet()) {
@@ -158,30 +160,35 @@ public class QueueingLengthPrediction {
             else{
                 break;
             }
+            if(ENABLE_PREDICTION_CONFIDENCE){
+                System.out.println("Total Propability:" + Scenario.SumSituation() + " Time:" + SampleSituation.Time + "Total Abandon:" + AbandonSituationProbability+ "Total :" + (AbandonSituationProbability+ Scenario.SumSituation()));
+            }
+            if(ENABLE_PREDICTION_MEMORYUSED){
+                MemoryMXBean memoryMXBean = ManagementFactory.getMemoryMXBean();
+                // 获取堆内存的使用情况
+                MemoryUsage heapMemoryUsage = memoryMXBean.getHeapMemoryUsage();
+                System.out.println("Heap Memory Usage:");
+                System.out.println("  Used: " + heapMemoryUsage.getUsed() / 1024 / 1024 + " MB");
+                System.out.println("  Committed: " + heapMemoryUsage.getCommitted() / 1024 / 1024 + " MB");
+                if(heapMemoryUsage.getUsed() / 1024 / 1024 > MaxUsedMemory){
+                    MaxUsedMemory = heapMemoryUsage.getUsed() / 1024 / 1024;
+                }
+                System.out.println("  ConfidenceLevel: " + ConfidenceLevel);
+                // 超过24G裁剪情况
+                if(heapMemoryUsage.getUsed() / 1024 / 1024 > 24000 && Scenario.scenario.size()> 1000000){//1901200 && Scenario.scenario.size()> 1500000
+                    System.out.println("  Scenario.scenario.size: " + Scenario.scenario.size());
+                    ConfidenceLevel = ConfidenceLevel *10;
+                    heapMemoryUsage = memoryMXBean.getHeapMemoryUsage();
+                    System.out.println("  Used: " + heapMemoryUsage.getUsed() / 1024 / 1024 + " MB");
+                    System.out.println("  Committed: " + heapMemoryUsage.getCommitted() / 1024 / 1024 + " MB");
+                    Runtime.getRuntime().gc();
+                    heapMemoryUsage = memoryMXBean.getHeapMemoryUsage();
+                    System.out.println("  Used: " + heapMemoryUsage.getUsed() / 1024 / 1024 + " MB");
+                    System.out.println("  Committed: " + heapMemoryUsage.getCommitted() / 1024 / 1024 + " MB");
+                }
+            }
 
-            MemoryMXBean memoryMXBean = ManagementFactory.getMemoryMXBean();
-            // 获取堆内存的使用情况
-            MemoryUsage heapMemoryUsage = memoryMXBean.getHeapMemoryUsage();
-            System.out.println("Total Propability:" + Scenario.SumSituation() + " Time:" + SampleSituation.Time + "Total Abandon:" + AbandonSituationProbability+ "Total :" + (AbandonSituationProbability+ Scenario.SumSituation()));
-            System.out.println("Heap Memory Usage:");
-            System.out.println("  Used: " + heapMemoryUsage.getUsed() / 1024 / 1024 + " MB");
-            System.out.println("  Committed: " + heapMemoryUsage.getCommitted() / 1024 / 1024 + " MB");
-            if(heapMemoryUsage.getUsed() / 1024 / 1024 > MaxUsedMemory){
-                MaxUsedMemory = heapMemoryUsage.getUsed() / 1024 / 1024;
-            }
-            System.out.println("  ConfidenceLevel: " + ConfidenceLevel);
-            // 超过24G裁剪情况
-            if(heapMemoryUsage.getUsed() / 1024 / 1024 > 24000 && Scenario.scenario.size()> 1000000){//1901200 && Scenario.scenario.size()> 1500000
-                System.out.println("  Scenario.scenario.size: " + Scenario.scenario.size());
-                ConfidenceLevel = ConfidenceLevel *10;
-                heapMemoryUsage = memoryMXBean.getHeapMemoryUsage();
-                System.out.println("  Used: " + heapMemoryUsage.getUsed() / 1024 / 1024 + " MB");
-                System.out.println("  Committed: " + heapMemoryUsage.getCommitted() / 1024 / 1024 + " MB");
-                Runtime.getRuntime().gc();
-                heapMemoryUsage = memoryMXBean.getHeapMemoryUsage();
-                System.out.println("  Used: " + heapMemoryUsage.getUsed() / 1024 / 1024 + " MB");
-                System.out.println("  Committed: " + heapMemoryUsage.getCommitted() / 1024 / 1024 + " MB");
-            }
+
 
         }
         Situation.printConsensusTimeDistribution();

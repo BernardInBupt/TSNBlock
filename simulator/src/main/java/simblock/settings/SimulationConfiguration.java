@@ -78,6 +78,10 @@ public class SimulationConfiguration {
     public static final boolean ENABLE_CQF_WARNING = false;// 提起任务
     public static final boolean ENABLE_HOP_MEASURE = false;// 比较调度和实际时间
     public static final boolean ENABLE_SCHEDULED_PHASE = false;// 调试调度的起始时间
+    public static final boolean ENABLE_PREDICTION_MEMORYUSED = false;// 预测时间的内存估计
+    public static final boolean ENABLE_PREDICTION_CONFIDENCE = false;// 预测时间的概率估计
+
+
 
     /**
      * The kind of routing table.
@@ -133,7 +137,7 @@ public class SimulationConfiguration {
      * The block height when a simulation ends.
      */
     //TODO revert
-    public static final int END_BLOCK_HEIGHT = 10000;//00;
+    public static final int END_BLOCK_HEIGHT = 100;//00;
     //10k 10000
 
     /**

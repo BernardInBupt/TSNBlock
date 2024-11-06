@@ -1,14 +1,12 @@
 package simblock.node.node;
 
 import simblock.node.routing.NetDevCoreTable;
-import simblock.node.task.AbstractMessageTask;
-import simblock.node.task.AbstractScheduledTask;
-import simblock.node.task.DNNetDevPreemptTask;
-import simblock.node.task.ScheduledNetDevdeOutputQueueTask;
+import simblock.node.task.*;
 import simblock.simulator.Simulator;
 
 import java.util.*;
 
+import static simblock.math.QueueingLengthPrediction.QUEUEMESSAGESCHEDULED;
 import static simblock.node.routing.AbstractRoutingTable.next;
 import static simblock.node.task.AbstractMessageTask.getNextRouteNodeID;
 
@@ -48,6 +46,7 @@ public class DNNetDev extends BENetDev {
      * @param message the message
      */
     public void enOutputQueueMessage(AbstractMessageTask message) {
+        Pre_enOutputQueueMessage(message);
         // 进入输出队列
         boolean oddCycleStatus = ((getCurrentTime()/CYCLE)%2 == 0);
         int QueueIndex = ((NetDevCoreTable)this.routingTable).nodeMacPortMap.get(message.sendNode.getNodeID());
@@ -59,7 +58,7 @@ public class DNNetDev extends BENetDev {
                 reTransmission(message);
                 return;
             }
-            // dequeue
+
             outputPortQueue[QueueIndex].add(message);
             if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("ENoutputPortQueue:"+ message + " message Index:" + QueueIndex);
             if(CQFOutputStatus.get(QueueIndex)==false) {

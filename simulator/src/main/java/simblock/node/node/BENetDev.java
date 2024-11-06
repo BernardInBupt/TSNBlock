@@ -6,9 +6,11 @@ import simblock.node.task.*;
 import java.util.LinkedList;
 import java.util.Queue;
 
+import static simblock.math.QueueingLengthPrediction.QUEUEMESSAGESCHEDULED;
 import static simblock.node.node.End.messageScheduled;
 import static simblock.node.routing.AbstractRoutingTable.next;
 import static simblock.settings.SimulationConfiguration.*;
+import static simblock.simulator.Main.MESSAGEQUEUETIME;
 import static simblock.simulator.Simulator.addSimulatedResendMesTimes;
 import static simblock.simulator.Main.DEBUGGER_TEXT_FILE;
 import static simblock.simulator.Timer.*;
@@ -93,6 +95,10 @@ public class BENetDev extends NetDev {
      * @param message the message
      */
     public void enInputQueueMessage(AbstractMessageTask message) {
+        // enQueue
+        if(message instanceof PBFTVoteTask){
+            MESSAGEQUEUETIME.get(((PBFTVoteTask)message).getPhase()).get(message.from.nodeID).get(message.to.nodeID).get(this.nodeID).StartQueueTime = getCurrentTime();
+        }
         // 输入队列延迟
         // Process
         // DEBUGGER_TEXT_FILE.println("Map:" + ((NetDevCoreTable)this.routingTable).nodeMacPortMap.toString());
@@ -187,6 +193,17 @@ public class BENetDev extends NetDev {
         }
     }
     /**
+     * 入出队列的预操作 比如排队实际记录
+     *
+     * @param message the message
+     */
+    public void Pre_enOutputQueueMessage(AbstractMessageTask message) {
+        // dequeue
+        if(message instanceof PBFTVoteTask){
+            MESSAGEQUEUETIME.get(((PBFTVoteTask)message).getPhase()).get(message.from.nodeID).get(message.to.nodeID).get(this.nodeID).EndQueueTime = getCurrentTime();
+        }
+    }
+    /**
      * 排队时间
      *
      * @param message the message
@@ -196,7 +213,7 @@ public class BENetDev extends NetDev {
         // ***<没有排队过程>
         // ***因为处理时间大于最大传输时间，所以每次进入输出队列的包必然直接进入输出接口不需要排队。
         // 离开输出队列
-
+        Pre_enOutputQueueMessage(message);
         putTask(new ScheduledNetDevdeOutputQueueTask(this, 0, getCurrentTime(), message));
     }
     public void doScheduledNetDevdeOutputQueueTask(AbstractScheduledTask task){

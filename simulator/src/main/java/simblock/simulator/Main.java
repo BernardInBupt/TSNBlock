@@ -41,6 +41,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.*;
 
+import static simblock.math.QueueingLengthPrediction.QUEUEMESSAGESCHEDULED;
 import static simblock.math.Situation.ConsensusTimeDistribution;
 import static simblock.node.SMR3Scheduling.PreDictTime;
 import static simblock.node.node.ElectEnd.*;
@@ -63,6 +64,7 @@ public class Main {
      * The constant to be used as the simulation seed.
      */
     public static Random random = new Random();
+    public static Map<Integer,Map<Integer, Map<Integer, Map<Integer, QueueingLengthPrediction.QueueTime>>>> MESSAGEQUEUETIME = new HashMap<>();
 
     /**
      * The initial simulation time.
@@ -252,7 +254,9 @@ public class Main {
     public static void main(String[] args) {
         boolean BitcoinMode = false;
         OutFileInitial(BitcoinMode);
-        while(NUM_OF_NODES<=100){// 从最小个节点数模拟到最大个节点数
+        boolean OnceFlag = true;// 一次性标签
+        while(OnceFlag && NUM_OF_NODES<=100){// 从最小个节点数模拟到最大个节点数
+            OnceFlag = false;
             SimulationEpoch = 1;
             while(SimulationEpoch <= TotalSimulationEpoch){
                 long start = System.currentTimeMillis();
@@ -268,16 +272,35 @@ public class Main {
                 // constructPoWNetworkWithAllNodes(NUM_OF_NODES);
                 constructPBFTNetworkWithAllNodes(NUM_OF_NODES);
                 long scheduleStart = System.currentTimeMillis();
-                scheduleProcess();// TODO 预测分布的内存未能及时释放
                 long End = System.currentTimeMillis();
                 System.out.println("NodeNumber: " + NUM_OF_NODES + "The " + SimulationEpoch + " Epoch schedule finished,End timestamp:"+ End + " cost:" + (End-scheduleStart));
 
                 // initNodeMap();
                 //************************************//
+                //************************************//
+                //************************************//
+                //************************************//
+                //************************************//
+                //************************************//
                 //-       PropagationMain主函数       -//
                 //************************************//
-                PropagationMain();
-                //TODO logger
+                //************************************//
+                //************************************//
+                //************************************//
+                //************************************//
+
+                boolean flagSCHEDULEPROCESS = true; // 首次进入循环
+                messageScheduled_reset(messageScheduled);
+                double Loss = 0;
+                while(flagSCHEDULEPROCESS || Loss > 1000 && (MESSAGESCHEDULEDMODE || NETDEV == "simblock.node.node.DNNetDev")){
+                    flagSCHEDULEPROCESS = false;
+                    scheduleProcess();
+                    MESSAGEQUEUETIME_initQueueTime();
+                    PropagationMain();
+                    Loss = QueueTimeLoss(QUEUEMESSAGESCHEDULED, MESSAGEQUEUETIME);
+                    System.out.println("Loss: " + Loss);
+                }
+
                 DEBUGGER_TEXT_FILE.println("SimulationFinished");
                 //************************************//
                 //-       PoW统计值        汇总        -//
@@ -286,7 +309,11 @@ public class Main {
                     BitcoinLog(start, getCurrentTime());
                 }
                 //************************************//
+                //************************************//
+                //************************************//
                 //-       PBFT统计值        汇总       -//
+                //************************************//
+                //************************************//
                 //************************************//
                 else{
                     NODE_CONSENSUS_TEXT_FILE.println("SimulatedSendMes NodeNumber: " + NUM_OF_NODES);
@@ -347,6 +374,584 @@ public class Main {
             CONSENSUS_PRE_TEXT_FILE.close();
         }
 
+    }
+
+
+    public static void PropagationMain() {
+            switch (ALGO){
+                case "simblock.node.consensus.ProofOfWork":((MiningEnd) getSimulatedEnds().get(0)).genesisBlock();break;
+                case "simblock.node.consensus.ProofOfWorkEth":((MiningEnd) getSimulatedEnds().get(0)).genesisBlock();break;
+                case "simblock.node.consensus.PBFT":((ElectEnd) getSimulatedEnds().get(0)).genesisBlock();break;
+            }
+            // Iterate over tasks and handler
+            try {
+                while (getTask() != null) {
+                    if (getTask() instanceof AbstractMintingTask) {
+                        AbstractMintingTask task = (AbstractMintingTask) getTask();
+                        if (task.getParent().getHeight() == currentBlockHeight) {
+                            currentBlockHeight++;
+                        }
+                        if (currentBlockHeight % 3000 == 0) {
+                            DEBUGGER_TEXT_FILE.println("currentBlockHeight:" + currentBlockHeight);
+                        }
+                        if (currentBlockHeight > END_BLOCK_HEIGHT) {
+                            break;
+                        }
+                        // |Log| every 100 OnChainBlock and at the second block
+                        // TODO use constants here
+
+                        IsMaxChain = ((task.getParent().getHeight() + 1) == currentBlockHeight);
+                        if (!QUIET) {
+                            if (VERBOSE) {
+                                DEBUGGER_TEXT_FILE.println(IsMaxChain + "\tNowHeight:" + (task.getParent().getHeight() + 1) + "\tcurrentBlockHeight:" + currentBlockHeight + "\tParentBlock:" + task.getParent().getId());
+                            } else {
+                                if (currentBlockHeight % 100 == 0 || currentBlockHeight == 2) {
+                                    writeGraph(currentBlockHeight);
+                                    DEBUGGER_TEXT_FILE.println(IsMaxChain + "\tNowHeight:" + (task.getParent().getHeight() + 1) + "\tcurrentBlockHeight:" + currentBlockHeight + "\tParentBlock:" + task.getParent().getId());
+                                }
+                            }
+                        }
+                    }
+                    // Execute task
+                    runTask();
+                }
+            } catch (OutOfMemoryError e) {// 内存不足
+                DEBUGGER_TEXT_FILE.println("OutOfMemoryError...");
+                e.printStackTrace();
+            }
+        };
+
+
+    //TODO　以下の初期生成はシナリオを読み込むようにする予定
+    //ノードを参加させるタスクを作る(ノードの参加と，リンクの貼り始めるタスクは分ける)
+    //シナリオファイルで上の参加タスクをTimer入れていく．
+
+    // TRANSLATED FROM ABOVE STATEMENT
+    // The following initial generation will load the scenario
+    // Create a task to join the node (separate the task of joining the node and the task of
+    // starting to paste the link)
+    // Add the above participating tasks with a timer in the scenario file.
+
+    /**
+     * Populate the list using the distribution.
+     *
+     * @param distribution the distribution
+     * @param facum        whether the distribution is cumulative distribution
+     * @return array list
+     */
+    public static ArrayList<Integer> makeRandomListFollowDistribution(double[] distribution, boolean facum) {
+        ArrayList<Integer> list = new ArrayList<>();
+        int index = 0;
+
+        if (facum) {
+            for (; index < distribution.length; index++) {
+                while (list.size() <= NUM_OF_NODES * distribution[index]) {
+                    list.add(index);
+                }
+            }
+            while (list.size() < NUM_OF_NODES) {
+                list.add(index);
+            }
+        } else {
+            double acumulative = 0.0;
+            for (; index < distribution.length; index++) {
+                acumulative += distribution[index];
+                while (list.size() <= NUM_OF_NODES * acumulative) {
+                    list.add(index);
+                }
+            }
+            while (list.size() < NUM_OF_NODES) {
+                list.add(index);
+            }
+        }
+
+        Collections.shuffle(list, random);// 打乱顺序
+        return list;
+    }
+
+    /**
+     * Populate the list using the distribution.
+     *
+     * @param distribution the distribution
+     * @param facum        whether the distribution is cumulative distribution 真是累积分布函数，非是概率密度函数
+     * @return array list
+     */
+    public static ArrayList<Integer> makeRandomListFollowSizeDistribution(double[] distribution,int nodenum, boolean facum) {
+        ArrayList<Integer> list = new ArrayList<>();
+        int index = 0;
+        Random random = new Random();
+        if (facum) {
+            while (nodenum>0) {
+                double rand = random.nextDouble(); // 生成0到1之间的随机数
+                int mappedValue = mapToCDF(rand, distribution); // 根据CDF映射随机值
+                if( nodenum-mappedValue > 0){
+                    list.add(mappedValue);
+                    nodenum = nodenum - mappedValue;
+                }
+                else {
+                    list.add(nodenum);
+                    nodenum = 0;
+                }
+            }
+        }
+        else {
+            // double acumulative = 0.0;
+            // for (; index < distribution.length; index++) {
+            //     acumulative += distribution[index];
+            //     while (list.size() <= NUM_OF_NODES * acumulative) {
+            //         list.add(index);
+            //     }
+            // }
+            // while (list.size() < NUM_OF_NODES) {
+            //     list.add(index);
+            // }
+        }
+
+        Collections.shuffle(list, random);// 打乱顺序
+        return list;
+    }
+
+    public static int mapToCDF(double randomValue, double[] cdf) {
+        for (int i = 0; i < cdf.length; i++) {
+            if (randomValue <= cdf[i]) {
+                return i+1; // 返回对应的值
+            }
+        }
+        return -1; // 如果未匹配，返回默认值
+    }
+
+    /**
+     * Populate the list using the rate.
+     *
+     * @param rate the rate of true
+     * @return array list
+     */
+    public static ArrayList<Boolean> makeRandomList(float rate){
+        ArrayList<Boolean> list = new ArrayList<>();
+        for(int i=0; i < NUM_OF_NODES; i++){
+            list.add(i < NUM_OF_NODES*rate);
+        }
+        Collections.shuffle(list, random);
+        return list;
+    }
+
+    /**
+     * Generates a random mining power expressed as Hash Rate, and is the number of mining (hash
+     * calculation) executed per millisecond.
+     *
+     * @return the number of hash  calculations executed per millisecond.
+     */
+    public static int genMiningPower() {
+        double r = random.nextGaussian();
+
+        return Math.max((int) (r * STDEV_OF_MINING_POWER + AVERAGE_MINING_POWER), 1);
+    }
+
+
+    /**
+     * Construct network with the provided number of nodes.
+     *
+     * @param numNodes the num nodes
+     */
+    public static void constructPBFTNetworkWithAllNodes(int numNodes) {
+
+        // Random distribution of nodes per region
+        double[] regionSizeDistribution = getRegionSizeDistribution();
+        List<Integer> regionSizeList = makeRandomListFollowSizeDistribution(regionSizeDistribution, numNodes, true);
+        //#随机连接
+
+        int regionID = 1;
+        NetDev newNetDev = null;
+        try {
+            newNetDev = (NetDev) Class.forName(NETDEV).getConstructor(
+                    int.class, int.class, String.class, int.class).newInstance(
+                            numNodes + regionID, regionID , NETDEVTABLE, regionSizeList.get(0));
+            ROUTING_TEXT_FILE.print("{");
+            ROUTING_TEXT_FILE.print("\"kind\":\"" + newNetDev.identify() + "\",");
+            ROUTING_TEXT_FILE.print("\"node-id\":" + newNetDev.getNodeID() + ",");
+            ROUTING_TEXT_FILE.print("\"region-id\":" + regionID);
+            ROUTING_TEXT_FILE.print("},");
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        addHop(newNetDev);
+        for (int id = 1; id <= numNodes; id++) {
+            // Each node
+            ElectEnd end = new ElectEnd(id, numNodes-1 , regionID, TABLE, ALGO);
+            regionSizeList.set(0, regionSizeList.get(0)-1);
+
+            // Add the node to the list of simulated nodes
+            addEnd(end);
+            newNetDev.buildConnection( end, (int) (generateLinkDelay(LINKDELAY_DISTRIBUTION) * TIMECONSTANT * DELAYCOEFFICIENT));
+            ROUTING_TEXT_FILE.print("{");
+            ROUTING_TEXT_FILE.print("\"kind\":\"" + end.identify() + "\",");
+            ROUTING_TEXT_FILE.print("\"node-id\":" + end.getNodeID() + ",");
+            ROUTING_TEXT_FILE.print("\"region-id\":" + regionID);
+            ROUTING_TEXT_FILE.print("},");
+
+            if(regionSizeList.get(0)>0){// 下一个区域Region
+                //Pass
+            }
+            else{
+                regionSizeList.remove(0);
+                if(!regionSizeList.isEmpty()){
+                    regionID++;
+                    try {
+                        newNetDev = (NetDev) Class.forName(NETDEV).getConstructor(
+                                int.class, int.class, String.class, int.class).newInstance(
+                                numNodes + regionID, regionID , NETDEVTABLE, regionSizeList.get(0));
+                        ROUTING_TEXT_FILE.print("{");
+                        ROUTING_TEXT_FILE.print("\"kind\":\"" + newNetDev.identify() + "\",");
+                        ROUTING_TEXT_FILE.print("\"node-id\":" + newNetDev.getNodeID() + ",");
+                        ROUTING_TEXT_FILE.print("\"region-id\":" + regionID);
+                        ROUTING_TEXT_FILE.print("},");
+                    } catch (Exception e) {
+                        e.printStackTrace();
+                    }
+                    for (NetDev netDev : getSimulatedHops()) {
+                        newNetDev.buildConnection(netDev, (int) (generateLinkDelay(NETDEV_LINKDELAY_DISTRIBUTION) * TIMECONSTANT * DELAYCOEFFICIENT * NETDELAYCOEFFICIENT));
+                    }
+                    addHop(newNetDev);
+                }
+                else {
+                    DEBUGGER_TEXT_FILE.println("NodeID:"+id+" RegionID:"+regionID+" RegionSize:"+getSimulatedHops().size()+" NodeNum:"+getSimulatedNodes().size());
+                }
+            }
+        }
+        ROUTING_TEXT_FILE.println("{");
+        ROUTING_TEXT_FILE.print("\"kind\":\"END\"");
+        ROUTING_TEXT_FILE.println("}]");
+        ROUTING_TEXT_FILE.println("}");
+
+        for (End AEnd : getSimulatedEnds()) {
+            for (End BEnd : getSimulatedEnds()) {
+                AEnd.buildContact(BEnd);
+            }
+        }
+        initRoutingTable();
+        // 初始化排队时间Map
+        QueueingLengthPrediction obj = new QueueingLengthPrediction();// 预测排队时间Map
+        MESSAGEQUEUETIME_reset();// 初始化仿真排队时间Map
+    }
+    public static void messageScheduled_init(Map<Integer,Map<Integer, Map<Integer, Map<Integer, Integer>>>> THEmessageScheduled){
+        Map<Integer, Map<Integer, Map<Integer, Integer>>> hafromMap = new HashMap<Integer, Map<Integer, Map<Integer, Integer>>>();
+        THEmessageScheduled.put(1,hafromMap);
+        hafromMap = new HashMap<Integer, Map<Integer, Map<Integer, Integer>>>();
+        THEmessageScheduled.put(2,hafromMap);
+        hafromMap = new HashMap<Integer, Map<Integer, Map<Integer, Integer>>>();
+        THEmessageScheduled.put(3,hafromMap);
+        Map<Integer, Map<Integer, Integer>> ptimeMap = new HashMap<Integer, Map<Integer, Integer>>();
+        for (End neighbor: NODE_MAP.get(1).getRoutingTable().getPeers()) {
+            Map<Integer, Integer> patimeMap = new HashMap<Integer, Integer>();
+            ptimeMap.put(neighbor.getNodeID(), patimeMap);
+        }
+        THEmessageScheduled.get(1).put(NODE_MAP.get(1).getNodeID(),ptimeMap);
+        for (End from: NODE_MAP.get(1).getRoutingTable().getPeers()) {
+            Map<Integer, Map<Integer, Integer>> timeMap = new HashMap<Integer, Map<Integer, Integer>>();
+            for (End to: SIMULATED_ENDS) {
+                Map<Integer, Integer> atimeMap = new HashMap<Integer, Integer>();
+                timeMap.put(to.getNodeID(), atimeMap);
+            }
+            THEmessageScheduled.get(2).put(from.getNodeID(),timeMap);
+
+        }
+        for (End from: SIMULATED_ENDS) {
+            Map<Integer, Map<Integer, Integer>> timeMap = new HashMap<Integer, Map<Integer, Integer>>();
+            for (End to: SIMULATED_ENDS) {
+                Map<Integer, Integer> atimeMap = new HashMap<Integer, Integer>();
+                timeMap.put(to.getNodeID(), atimeMap);
+            }
+            THEmessageScheduled.get(3).put(from.getNodeID(),timeMap);
+        }
+    }
+    public static void messageScheduled_reset(Map<Integer,Map<Integer, Map<Integer, Map<Integer, Integer>>>> THEmessageScheduled){
+        THEmessageScheduled.clear();
+        messageScheduled_init(THEmessageScheduled);
+    }
+    public static void scheduleProcess(){
+
+        if(MESSAGESCHEDULEDMODE){// 调度的嵌套矩阵初始化
+            long startSchduTime = System.currentTimeMillis();
+            SMR3Scheduling.main((int) PBFTBLOCKINTERVAL, true);
+            SMR3Scheduling.FirstFlag = false;
+            long endSchedulingTime = System.currentTimeMillis();
+            System.out.println("Total SMR3Scheduling time taken: " + (endSchedulingTime - startSchduTime));
+            Map<Integer,Map<Integer, Map<Integer, Map<Integer, Integer>>>> oldMessageScheduled = messageScheduled;
+            boolean flag = true;// 第一次必须进入循环 TODO 待开发
+            while(flag || !ConditionConvergence(PreDictTime, ConsensusTimeDistribution)){
+                flag = false;
+                oldMessageScheduled = messageScheduled;
+                startSchduTime = System.currentTimeMillis();
+                QueueingLengthPrediction.main(oldMessageScheduled);
+                endSchedulingTime = System.currentTimeMillis();
+                System.out.println("Total QueueingLengthPrediction time taken: " + (endSchedulingTime - startSchduTime));
+
+                messageScheduled_init(messageScheduled);
+                startSchduTime = System.currentTimeMillis();
+                SMR3Scheduling.main((int) PBFTBLOCKINTERVAL, true);
+                endSchedulingTime = System.currentTimeMillis();
+                System.out.println("Total SMR3Scheduling time taken: " + (endSchedulingTime - startSchduTime));
+            }
+        }else{
+            if(NETDEV == "simblock.node.node.DNNetDev"){
+                long startSchduTime = System.currentTimeMillis();
+                SMR3Scheduling.main((int) PBFTBLOCKINTERVAL, false);
+                long endSchedulingTime = System.currentTimeMillis();
+                System.out.println("Total SMR3Scheduling time taken: " + (endSchedulingTime - startSchduTime));
+            }
+        }
+        // Designates a random node (nodes in list are randomized) to mint the genesis block
+    }
+    // 收敛条件,False表示未收敛
+    public static boolean ConditionConvergence(int PreDictTime, TreeMap<Integer, Double>ConsensusTimeDistribution){
+        double sumOfWeights = 0.0;
+        double weightedSumSquaredDeviation = 0.0;
+
+        for (Map.Entry<Integer, Double> entry : ConsensusTimeDistribution.entrySet()) {
+            int time = entry.getKey();
+            double weight = entry.getValue();
+
+            // 计算时间差的平方
+            double deviation = time - PreDictTime;
+            weightedSumSquaredDeviation += weight * deviation * deviation;
+
+            // 累加权重
+            sumOfWeights += weight;
+        }
+
+        // 加权均方差
+        double weightedMeanSquaredDeviation = weightedSumSquaredDeviation / sumOfWeights;
+
+        // 判断是否小于500
+        return weightedMeanSquaredDeviation > 500;
+        // input oldMessageScheduled、newMessageScheduled
+        // double totalDifference = 0;
+        // int count = 0;
+        // // 平均变化不小于 ScheduleConvergence值
+        // for (Integer key1 : newMessageScheduled.keySet()) {
+        //     Map<Integer, Map<Integer, Map<Integer, Integer>>> newLevel2 = newMessageScheduled.get(key1);
+        //     for (Integer key2 : newLevel2.keySet()) {
+        //         Map<Integer, Map<Integer, Integer>> newLevel3 = newLevel2.get(key2);
+        //         for (Integer key3 : newLevel3.keySet()) {
+        //             Map<Integer, Integer> newLevel4 = newLevel3.get(key3);
+        //             for (Integer key4 : newLevel4.keySet()) {
+        //                 Integer newValue = newLevel4.get(key4);
+        //                 Integer oldValue = oldMessageScheduled.get(key1).get(key2).get(key3).get(key4);
+        //
+        //                 if (oldValue != null) {
+        //                     totalDifference += Math.abs(newValue - oldValue);
+        //                     count++;
+        //                 }
+        //             }
+        //         }
+        //     }
+        // }
+        //
+        // if (count == 0) return true; // 防止除以0的情况
+        // double averageDifference = totalDifference / count;
+        // System.out.println("Average difference: " + averageDifference);
+        //
+        // return averageDifference > ScheduleConvergence;// 如果变化较大则不收敛返回true
+    }
+    public static void MESSAGEQUEUETIME_init() {
+        Map<Integer, Map<Integer, Map<Integer, QueueingLengthPrediction.QueueTime>>> hafromMap;
+        hafromMap = new HashMap<Integer, Map<Integer, Map<Integer, QueueingLengthPrediction.QueueTime>>>();
+        MESSAGEQUEUETIME.put(1,hafromMap);
+        hafromMap = new HashMap<Integer, Map<Integer, Map<Integer, QueueingLengthPrediction.QueueTime>>>();
+        MESSAGEQUEUETIME.put(2,hafromMap);
+        hafromMap = new HashMap<Integer, Map<Integer, Map<Integer, QueueingLengthPrediction.QueueTime>>>();
+        MESSAGEQUEUETIME.put(3,hafromMap);
+        Map<Integer, Map<Integer, QueueingLengthPrediction.QueueTime>> ptimeMap;
+        ptimeMap = new HashMap<Integer, Map<Integer, QueueingLengthPrediction.QueueTime>>();
+        for (End neighbor: NODE_MAP.get(1).getRoutingTable().getPeers()) {
+            Map<Integer, QueueingLengthPrediction.QueueTime> patimeMap = new HashMap<Integer, QueueingLengthPrediction.QueueTime>();
+            ptimeMap.put(neighbor.getNodeID(), patimeMap);
+        }
+        MESSAGEQUEUETIME.get(1).put(NODE_MAP.get(1).getNodeID(),ptimeMap);
+        for (End from: NODE_MAP.get(1).getRoutingTable().getPeers()) {
+            Map<Integer, Map<Integer, QueueingLengthPrediction.QueueTime>> timeMap = new HashMap<Integer, Map<Integer, QueueingLengthPrediction.QueueTime>>();
+            for (End to: SIMULATED_ENDS) {
+                Map<Integer, QueueingLengthPrediction.QueueTime> atimeMap = new HashMap<Integer, QueueingLengthPrediction.QueueTime>();
+                timeMap.put(to.getNodeID(), atimeMap);
+            }
+            MESSAGEQUEUETIME.get(2).put(from.getNodeID(),timeMap);
+        }
+        for (End from: SIMULATED_ENDS) {
+            Map<Integer, Map<Integer, QueueingLengthPrediction.QueueTime>> timeMap = new HashMap<Integer, Map<Integer, QueueingLengthPrediction.QueueTime>>();
+            for (End to: SIMULATED_ENDS) {
+                Map<Integer, QueueingLengthPrediction.QueueTime> atimeMap = new HashMap<Integer, QueueingLengthPrediction.QueueTime>();
+                timeMap.put(to.getNodeID(), atimeMap);
+            }
+            MESSAGEQUEUETIME.get(3).put(from.getNodeID(),timeMap);
+        }
+    }
+    // 初始化排队时间的对象
+    public static void MESSAGEQUEUETIME_initQueueTime() {
+        for (Integer rootKey : messageScheduled.keySet()) {
+            // 获取根节点的值，即 Map<Integer, Map<Integer, Map<Integer, Integer>>> Phase
+            Map<Integer, Map<Integer, Map<Integer, Integer>>> level1Map = messageScheduled.get(rootKey);
+
+            // 遍历第一层 Map From
+            for (Integer level1Key : level1Map.keySet()) {
+                // 获取第二层 Map 的值，即 Map<Integer, Map<Integer, Integer>>
+                Map<Integer, Map<Integer, Integer>> level2Map = level1Map.get(level1Key);
+
+                // 遍历第二层 Map To
+                for (Integer level2Key : level2Map.keySet()) {
+                    // 获取第三层 Map 的值，即 Map<Integer, Integer>
+                    Map<Integer, Integer> level3Map = level2Map.get(level2Key);
+
+                    // 遍历第三层 Map Node
+                    for (Integer level3Key : level3Map.keySet()) {
+                        // 获取最内层的 Integer 值
+                        MESSAGEQUEUETIME.get(rootKey).get(level1Key).get(level2Key).put(level3Key,new QueueingLengthPrediction.QueueTime());
+                    }
+                }
+            }
+        }
+    }
+    public static void MESSAGEQUEUETIME_reset() {
+        MESSAGEQUEUETIME.clear();
+        MESSAGEQUEUETIME_init();
+    }
+    public static int generateLinkDelay(double[] distribution){
+        double rand = random.nextDouble(); // 生成0到1之间的随机数
+        return mapToCDF(rand, distribution); // 根据CDF映射随机值
+    }
+
+    /**
+     * 返回损失值
+     * @param QueueTimePre 预测排队时间
+     * @param QueueTimeSimulate 仿真排队时间
+     * @return
+     */
+    public static double QueueTimeLoss(Map<Integer,Map<Integer, Map<Integer, Map<Integer, QueueingLengthPrediction.QueueTime>>>> QueueTimePre,
+                                       Map<Integer,Map<Integer, Map<Integer, Map<Integer, QueueingLengthPrediction.QueueTime>>>> QueueTimeSimulate) {
+        double loss = 0;
+        for (Integer rootKey : QueueTimePre.keySet()) {
+            // 获取根节点的值，即 Map<Integer, Map<Integer, Map<Integer, QueueingLengthPrediction.QueueTime>>> Phase
+            Map<Integer, Map<Integer, Map<Integer, QueueingLengthPrediction.QueueTime>>> level1Map = QueueTimePre.get(rootKey);
+
+            // 遍历第一层 Map From
+            for (Integer level1Key : level1Map.keySet()) {
+                // 获取第二层 Map 的值，即 Map<Integer, Map<Integer, Integer>>
+                Map<Integer, Map<Integer, QueueingLengthPrediction.QueueTime>> level2Map = level1Map.get(level1Key);
+
+                // 遍历第二层 Map To
+                for (Integer level2Key : level2Map.keySet()) {
+                    // 获取第三层 Map 的值，即 Map<Integer, Integer>
+                    Map<Integer, QueueingLengthPrediction.QueueTime> level3Map = level2Map.get(level2Key);
+
+                    // 遍历第三层 Map Node
+                    for (Integer level3Key : level3Map.keySet()) {
+                        // 获取最内层的 Integer 值
+                        if(NODE_MAP.get(level3Key).identify() == "NetDev"){
+                            loss += (double) positiveDifferenceSquare(QueueTimePre.get(rootKey).get(level1Key).get(level2Key).get(level3Key).toNumber(),
+                                    QueueTimeSimulate.get(rootKey).get(level1Key).get(level2Key).get(level3Key).toNumber());
+
+                        }
+                    }
+                }
+            }
+        }
+        return  loss;
+    }
+
+    /**
+     * 计算两个数的差值，如果差值为正则返回其平方，否则返回0
+     * @param a 被减数
+     * @param b 减数
+     * @return 差值为正时的平方值，否则返回0
+     */
+    public static int positiveDifferenceSquare(int a, int b) {
+        int difference = a - b;
+        return difference > 0 ? difference * difference : 0;
+    }
+
+    /**
+     * Network information when block height is <em>blockHeight</em>, in format:
+     *
+     * <p><em>nodeID_1</em>, <em>nodeID_2</em>
+     *
+     * <p>meaning there is a connection from nodeID_1 to right nodeID_1.
+     *
+     * @param blockHeight the index of the graph and the current block height
+     */
+    //TODO use logger
+    //TODO load Graph
+    public static void writeGraph(int blockHeight) {
+        if(PRINTGRAPH){
+            try {
+                FileWriter fw = new FileWriter(
+                        new File(OUT_FILE_URI.resolve("./output/graph/" + blockHeight + ".txt")), false);
+                PrintWriter pw = new PrintWriter(new BufferedWriter(fw));
+
+                for (int index = 1; index <= getSimulatedEnds().size(); index++) {
+                    End end = getSimulatedEnds().get(index - 1);
+                    for (End neighbor : end.getPeers()) {
+                        pw.println(end.getNodeID() + " " + neighbor.getNodeID());
+                    }
+                }
+                pw.close();
+
+            } catch (IOException ex) {
+                ex.printStackTrace();
+            }
+        }
+    }
+
+    /**
+     * Construct network with the provided number of nodes.
+     *
+     * @param numNodes the num nodes
+     */
+    public static void constructPoWNetworkWithAllNodes(int numNodes) {
+
+        // Random distribution of nodes per region
+        double[] regionDistribution = getRegionDistribution();
+        List<Integer> regionList = makeRandomListFollowDistribution(regionDistribution, false);
+
+        // Random distribution of node degrees
+        double[] degreeDistribution = getDegreeDistribution();
+        List<Integer> degreeList = makeRandomListFollowDistribution(degreeDistribution, true);
+
+        // List of nodes using compact block relay.
+        List<Boolean> useCBRNodes = makeRandomList(CBR_USAGE_RATE);
+
+        // List of churn nodes.
+        List<Boolean> churnNodes = makeRandomList(CHURN_NODE_RATE);
+
+        // List of churn nodes.
+        List<Boolean> insistNodes = makeRandomList(INSIST_NODE_RATE);
+
+        for (int id = 1; id <= numNodes; id++) {
+            // Each node gets assigned a region, its degree, mining power, routing table and
+            // consensus algorithm
+            MiningEnd miningEnd = new MiningEnd(
+                    id, degreeList.get(id - 1) + 1, regionList.get(id - 1), genMiningPower(), TABLE,
+                    ALGO, useCBRNodes.get(id - 1), churnNodes.get(id - 1),insistNodes.get(id - 1)
+            );
+            // Add the node to the list of simulated nodes
+            addEnd(miningEnd);
+
+            OUT_JSON_FILE.print("{");
+            OUT_JSON_FILE.print("\"kind\":\"add-node\",");
+            OUT_JSON_FILE.print("\"content\":{");
+            OUT_JSON_FILE.print("\"timestamp\":0,");
+            OUT_JSON_FILE.print("\"node-id\":" + id + ",");
+            OUT_JSON_FILE.print("\"region-id\":" + regionList.get(id - 1));
+            OUT_JSON_FILE.print("}");
+            OUT_JSON_FILE.print("},");
+            OUT_JSON_FILE.flush();
+
+        }
+
+        // Link newly generated nodes
+        for (End end : getSimulatedEnds()) {
+            end.joinConsensus();
+        }
+
+        // Designates a random node (nodes in list are randomized) to mint the genesis block
     }
 
     public static void BitcoinLog(long start,long startStamp) {
@@ -613,515 +1218,6 @@ public class Main {
         DEBUGGER_TEXT_FILE.close();
     }
 
-    public static void PropagationMain() {
-            switch (ALGO){
-                case "simblock.node.consensus.ProofOfWork":((MiningEnd) getSimulatedEnds().get(0)).genesisBlock();break;
-                case "simblock.node.consensus.ProofOfWorkEth":((MiningEnd) getSimulatedEnds().get(0)).genesisBlock();break;
-                case "simblock.node.consensus.PBFT":((ElectEnd) getSimulatedEnds().get(0)).genesisBlock();break;
-            }
-            // Iterate over tasks and handler
-            try {
-                while (getTask() != null) {
-                    if (getTask() instanceof AbstractMintingTask) {
-                        AbstractMintingTask task = (AbstractMintingTask) getTask();
-                        if (task.getParent().getHeight() == currentBlockHeight) {
-                            currentBlockHeight++;
-                        }
-                        if (currentBlockHeight % 3000 == 0) {
-                            DEBUGGER_TEXT_FILE.println("currentBlockHeight:" + currentBlockHeight);
-                        }
-                        if (currentBlockHeight > END_BLOCK_HEIGHT) {
-                            break;
-                        }
-                        // |Log| every 100 OnChainBlock and at the second block
-                        // TODO use constants here
 
-                        IsMaxChain = ((task.getParent().getHeight() + 1) == currentBlockHeight);
-                        if (!QUIET) {
-                            if (VERBOSE) {
-                                DEBUGGER_TEXT_FILE.println(IsMaxChain + "\tNowHeight:" + (task.getParent().getHeight() + 1) + "\tcurrentBlockHeight:" + currentBlockHeight + "\tParentBlock:" + task.getParent().getId());
-                            } else {
-                                if (currentBlockHeight % 100 == 0 || currentBlockHeight == 2) {
-                                    writeGraph(currentBlockHeight);
-                                    DEBUGGER_TEXT_FILE.println(IsMaxChain + "\tNowHeight:" + (task.getParent().getHeight() + 1) + "\tcurrentBlockHeight:" + currentBlockHeight + "\tParentBlock:" + task.getParent().getId());
-                                }
-                            }
-                        }
-                    }
-                    // Execute task
-                    runTask();
-                }
-            } catch (OutOfMemoryError e) {// 内存不足
-                DEBUGGER_TEXT_FILE.println("OutOfMemoryError...");
-                e.printStackTrace();
-            }
-        };
-
-
-    //TODO　以下の初期生成はシナリオを読み込むようにする予定
-    //ノードを参加させるタスクを作る(ノードの参加と，リンクの貼り始めるタスクは分ける)
-    //シナリオファイルで上の参加タスクをTimer入れていく．
-
-    // TRANSLATED FROM ABOVE STATEMENT
-    // The following initial generation will load the scenario
-    // Create a task to join the node (separate the task of joining the node and the task of
-    // starting to paste the link)
-    // Add the above participating tasks with a timer in the scenario file.
-
-    /**
-     * Populate the list using the distribution.
-     *
-     * @param distribution the distribution
-     * @param facum        whether the distribution is cumulative distribution
-     * @return array list
-     */
-    public static ArrayList<Integer> makeRandomListFollowDistribution(double[] distribution, boolean facum) {
-        ArrayList<Integer> list = new ArrayList<>();
-        int index = 0;
-
-        if (facum) {
-            for (; index < distribution.length; index++) {
-                while (list.size() <= NUM_OF_NODES * distribution[index]) {
-                    list.add(index);
-                }
-            }
-            while (list.size() < NUM_OF_NODES) {
-                list.add(index);
-            }
-        } else {
-            double acumulative = 0.0;
-            for (; index < distribution.length; index++) {
-                acumulative += distribution[index];
-                while (list.size() <= NUM_OF_NODES * acumulative) {
-                    list.add(index);
-                }
-            }
-            while (list.size() < NUM_OF_NODES) {
-                list.add(index);
-            }
-        }
-
-        Collections.shuffle(list, random);// 打乱顺序
-        return list;
-    }
-
-    /**
-     * Populate the list using the distribution.
-     *
-     * @param distribution the distribution
-     * @param facum        whether the distribution is cumulative distribution 真是累积分布函数，非是概率密度函数
-     * @return array list
-     */
-    public static ArrayList<Integer> makeRandomListFollowSizeDistribution(double[] distribution,int nodenum, boolean facum) {
-        ArrayList<Integer> list = new ArrayList<>();
-        int index = 0;
-        Random random = new Random();
-        if (facum) {
-            while (nodenum>0) {
-                double rand = random.nextDouble(); // 生成0到1之间的随机数
-                int mappedValue = mapToCDF(rand, distribution); // 根据CDF映射随机值
-                if( nodenum-mappedValue > 0){
-                    list.add(mappedValue);
-                    nodenum = nodenum - mappedValue;
-                }
-                else {
-                    list.add(nodenum);
-                    nodenum = 0;
-                }
-            }
-        }
-        else {
-            // double acumulative = 0.0;
-            // for (; index < distribution.length; index++) {
-            //     acumulative += distribution[index];
-            //     while (list.size() <= NUM_OF_NODES * acumulative) {
-            //         list.add(index);
-            //     }
-            // }
-            // while (list.size() < NUM_OF_NODES) {
-            //     list.add(index);
-            // }
-        }
-
-        Collections.shuffle(list, random);// 打乱顺序
-        return list;
-    }
-
-    public static int mapToCDF(double randomValue, double[] cdf) {
-        for (int i = 0; i < cdf.length; i++) {
-            if (randomValue <= cdf[i]) {
-                return i+1; // 返回对应的值
-            }
-        }
-        return -1; // 如果未匹配，返回默认值
-    }
-
-    /**
-     * Populate the list using the rate.
-     *
-     * @param rate the rate of true
-     * @return array list
-     */
-    public static ArrayList<Boolean> makeRandomList(float rate){
-        ArrayList<Boolean> list = new ArrayList<>();
-        for(int i=0; i < NUM_OF_NODES; i++){
-            list.add(i < NUM_OF_NODES*rate);
-        }
-        Collections.shuffle(list, random);
-        return list;
-    }
-
-    /**
-     * Generates a random mining power expressed as Hash Rate, and is the number of mining (hash
-     * calculation) executed per millisecond.
-     *
-     * @return the number of hash  calculations executed per millisecond.
-     */
-    public static int genMiningPower() {
-        double r = random.nextGaussian();
-
-        return Math.max((int) (r * STDEV_OF_MINING_POWER + AVERAGE_MINING_POWER), 1);
-    }
-
-    /**
-     * Construct network with the provided number of nodes.
-     *
-     * @param numNodes the num nodes
-     */
-    public static void constructPoWNetworkWithAllNodes(int numNodes) {
-
-        // Random distribution of nodes per region
-        double[] regionDistribution = getRegionDistribution();
-        List<Integer> regionList = makeRandomListFollowDistribution(regionDistribution, false);
-
-        // Random distribution of node degrees
-        double[] degreeDistribution = getDegreeDistribution();
-        List<Integer> degreeList = makeRandomListFollowDistribution(degreeDistribution, true);
-
-        // List of nodes using compact block relay.
-        List<Boolean> useCBRNodes = makeRandomList(CBR_USAGE_RATE);
-
-        // List of churn nodes.
-        List<Boolean> churnNodes = makeRandomList(CHURN_NODE_RATE);
-
-        // List of churn nodes.
-        List<Boolean> insistNodes = makeRandomList(INSIST_NODE_RATE);
-
-        for (int id = 1; id <= numNodes; id++) {
-            // Each node gets assigned a region, its degree, mining power, routing table and
-            // consensus algorithm
-            MiningEnd miningEnd = new MiningEnd(
-                    id, degreeList.get(id - 1) + 1, regionList.get(id - 1), genMiningPower(), TABLE,
-                    ALGO, useCBRNodes.get(id - 1), churnNodes.get(id - 1),insistNodes.get(id - 1)
-            );
-            // Add the node to the list of simulated nodes
-            addEnd(miningEnd);
-
-            OUT_JSON_FILE.print("{");
-            OUT_JSON_FILE.print("\"kind\":\"add-node\",");
-            OUT_JSON_FILE.print("\"content\":{");
-            OUT_JSON_FILE.print("\"timestamp\":0,");
-            OUT_JSON_FILE.print("\"node-id\":" + id + ",");
-            OUT_JSON_FILE.print("\"region-id\":" + regionList.get(id - 1));
-            OUT_JSON_FILE.print("}");
-            OUT_JSON_FILE.print("},");
-            OUT_JSON_FILE.flush();
-
-        }
-
-        // Link newly generated nodes
-        for (End end : getSimulatedEnds()) {
-            end.joinConsensus();
-        }
-
-        // Designates a random node (nodes in list are randomized) to mint the genesis block
-    }
-    /**
-     * Construct network with the provided number of nodes.
-     *
-     * @param numNodes the num nodes
-     */
-    public static void constructPBFTNetworkWithAllNodes(int numNodes) {
-
-        // Random distribution of nodes per region
-        double[] regionSizeDistribution = getRegionSizeDistribution();
-        List<Integer> regionSizeList = makeRandomListFollowSizeDistribution(regionSizeDistribution, numNodes, true);
-        //#随机连接
-
-        int regionID = 1;
-        NetDev newNetDev = null;
-        try {
-            newNetDev = (NetDev) Class.forName(NETDEV).getConstructor(
-                    int.class, int.class, String.class, int.class).newInstance(
-                            numNodes + regionID, regionID , NETDEVTABLE, regionSizeList.get(0));
-            ROUTING_TEXT_FILE.print("{");
-            ROUTING_TEXT_FILE.print("\"kind\":\"" + newNetDev.identify() + "\",");
-            ROUTING_TEXT_FILE.print("\"node-id\":" + newNetDev.getNodeID() + ",");
-            ROUTING_TEXT_FILE.print("\"region-id\":" + regionID);
-            ROUTING_TEXT_FILE.print("},");
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-        addHop(newNetDev);
-        for (int id = 1; id <= numNodes; id++) {
-            // Each node
-            ElectEnd end = new ElectEnd(id, numNodes-1 , regionID, TABLE, ALGO);
-            regionSizeList.set(0, regionSizeList.get(0)-1);
-
-            // Add the node to the list of simulated nodes
-            addEnd(end);
-            newNetDev.buildConnection( end, (int) (generateLinkDelay(LINKDELAY_DISTRIBUTION) * TIMECONSTANT * DELAYCOEFFICIENT));
-            ROUTING_TEXT_FILE.print("{");
-            ROUTING_TEXT_FILE.print("\"kind\":\"" + end.identify() + "\",");
-            ROUTING_TEXT_FILE.print("\"node-id\":" + end.getNodeID() + ",");
-            ROUTING_TEXT_FILE.print("\"region-id\":" + regionID);
-            ROUTING_TEXT_FILE.print("},");
-
-            if(regionSizeList.get(0)>0){// 下一个区域Region
-                //Pass
-            }
-            else{
-                regionSizeList.remove(0);
-                if(!regionSizeList.isEmpty()){
-                    regionID++;
-                    try {
-                        newNetDev = (NetDev) Class.forName(NETDEV).getConstructor(
-                                int.class, int.class, String.class, int.class).newInstance(
-                                numNodes + regionID, regionID , NETDEVTABLE, regionSizeList.get(0));
-                        ROUTING_TEXT_FILE.print("{");
-                        ROUTING_TEXT_FILE.print("\"kind\":\"" + newNetDev.identify() + "\",");
-                        ROUTING_TEXT_FILE.print("\"node-id\":" + newNetDev.getNodeID() + ",");
-                        ROUTING_TEXT_FILE.print("\"region-id\":" + regionID);
-                        ROUTING_TEXT_FILE.print("},");
-                    } catch (Exception e) {
-                        e.printStackTrace();
-                    }
-                    for (NetDev netDev : getSimulatedHops()) {
-                        newNetDev.buildConnection(netDev, (int) (generateLinkDelay(NETDEV_LINKDELAY_DISTRIBUTION) * TIMECONSTANT * DELAYCOEFFICIENT * NETDELAYCOEFFICIENT));
-                    }
-                    addHop(newNetDev);
-                }
-                else {
-                    DEBUGGER_TEXT_FILE.println("NodeID:"+id+" RegionID:"+regionID+" RegionSize:"+getSimulatedHops().size()+" NodeNum:"+getSimulatedNodes().size());
-                }
-            }
-        }
-        ROUTING_TEXT_FILE.println("{");
-        ROUTING_TEXT_FILE.print("\"kind\":\"END\"");
-        ROUTING_TEXT_FILE.println("}]");
-        ROUTING_TEXT_FILE.println("}");
-
-        for (End AEnd : getSimulatedEnds()) {
-            for (End BEnd : getSimulatedEnds()) {
-                AEnd.buildContact(BEnd);
-            }
-        }
-        initRoutingTable();
-
-        QueueingLengthPrediction obj = new QueueingLengthPrediction();// 初始化
-    }
-
-    public static void scheduleProcess(){
-
-        if(MESSAGESCHEDULEDMODE){// 调度的嵌套矩阵初始化
-            Map<Integer, Map<Integer, Map<Integer, Integer>>> hafromMap = new HashMap<Integer, Map<Integer, Map<Integer, Integer>>>();
-            messageScheduled.put(1,hafromMap);
-            hafromMap = new HashMap<Integer, Map<Integer, Map<Integer, Integer>>>();
-            messageScheduled.put(2,hafromMap);
-            hafromMap = new HashMap<Integer, Map<Integer, Map<Integer, Integer>>>();
-            messageScheduled.put(3,hafromMap);
-            Map<Integer, Map<Integer, Integer>> ptimeMap = new HashMap<Integer, Map<Integer, Integer>>();
-            for (End neighbor: NODE_MAP.get(1).getRoutingTable().getPeers()) {
-                Map<Integer, Integer> patimeMap = new HashMap<Integer, Integer>();
-                ptimeMap.put(neighbor.getNodeID(), patimeMap);
-            }
-            messageScheduled.get(1).put(NODE_MAP.get(1).getNodeID(),ptimeMap);
-            for (End from: NODE_MAP.get(1).getRoutingTable().getPeers()) {
-                Map<Integer, Map<Integer, Integer>> timeMap = new HashMap<Integer, Map<Integer, Integer>>();
-                for (End to: SIMULATED_ENDS) {
-                    Map<Integer, Integer> atimeMap = new HashMap<Integer, Integer>();
-                    timeMap.put(to.getNodeID(), atimeMap);
-                }
-                messageScheduled.get(2).put(from.getNodeID(),timeMap);
-
-            }
-            for (End from: SIMULATED_ENDS) {
-                Map<Integer, Map<Integer, Integer>> timeMap = new HashMap<Integer, Map<Integer, Integer>>();
-                for (End to: SIMULATED_ENDS) {
-                    Map<Integer, Integer> atimeMap = new HashMap<Integer, Integer>();
-                    timeMap.put(to.getNodeID(), atimeMap);
-                }
-                messageScheduled.get(3).put(from.getNodeID(),timeMap);
-            }
-            long startSchduTime = System.currentTimeMillis();
-            SMR3Scheduling.main((int) PBFTBLOCKINTERVAL, true);
-            SMR3Scheduling.FirstFlag = false;
-            long endSchedulingTime = System.currentTimeMillis();
-            System.out.println("Total time taken: " + (endSchedulingTime - startSchduTime));
-            Map<Integer,Map<Integer, Map<Integer, Map<Integer, Integer>>>> oldMessageScheduled = messageScheduled;
-            boolean flag = true;// 第一次必须进入循环 TODO 待开发
-            while(flag || ConditionConvergence(PreDictTime, ConsensusTimeDistribution)){
-                flag = false;
-                oldMessageScheduled = messageScheduled;
-                long predictionStart = System.currentTimeMillis();
-                QueueingLengthPrediction.main(oldMessageScheduled);
-                long End = System.currentTimeMillis();
-                System.out.println("NodeNumber: " + NUM_OF_NODES + "The " + SimulationEpoch + " Epoch Prediction finished,End timestamp:"+ End + " cost:" + (End-predictionStart));
-                hafromMap = new HashMap<Integer, Map<Integer, Map<Integer, Integer>>>();
-                messageScheduled.put(1,hafromMap);
-                hafromMap = new HashMap<Integer, Map<Integer, Map<Integer, Integer>>>();
-                messageScheduled.put(2,hafromMap);
-                hafromMap = new HashMap<Integer, Map<Integer, Map<Integer, Integer>>>();
-                messageScheduled.put(3,hafromMap);
-                ptimeMap = new HashMap<Integer, Map<Integer, Integer>>();
-                for (End neighbor: NODE_MAP.get(1).getRoutingTable().getPeers()) {
-                    Map<Integer, Integer> patimeMap = new HashMap<Integer, Integer>();
-                    ptimeMap.put(neighbor.getNodeID(), patimeMap);
-                }
-                messageScheduled.get(1).put(NODE_MAP.get(1).getNodeID(),ptimeMap);
-                for (End from: NODE_MAP.get(1).getRoutingTable().getPeers()) {
-                    Map<Integer, Map<Integer, Integer>> timeMap = new HashMap<Integer, Map<Integer, Integer>>();
-                    for (End to: SIMULATED_ENDS) {
-                        Map<Integer, Integer> atimeMap = new HashMap<Integer, Integer>();
-                        timeMap.put(to.getNodeID(), atimeMap);
-                    }
-                    messageScheduled.get(2).put(from.getNodeID(),timeMap);
-
-                }
-                for (End from: SIMULATED_ENDS) {
-                    Map<Integer, Map<Integer, Integer>> timeMap = new HashMap<Integer, Map<Integer, Integer>>();
-                    for (End to: SIMULATED_ENDS) {
-                        Map<Integer, Integer> atimeMap = new HashMap<Integer, Integer>();
-                        timeMap.put(to.getNodeID(), atimeMap);
-                    }
-                    messageScheduled.get(3).put(from.getNodeID(),timeMap);
-                }
-                startSchduTime = System.currentTimeMillis();
-                SMR3Scheduling.main((int) PBFTBLOCKINTERVAL, true);
-                endSchedulingTime = System.currentTimeMillis();
-                System.out.println("Total time taken: " + (endSchedulingTime - startSchduTime));
-            }
-        }else{
-            if(NETDEV == "simblock.node.node.DNNetDev"){
-                Map<Integer, Map<Integer, Map<Integer, Integer>>> hafromMap = new HashMap<Integer, Map<Integer, Map<Integer, Integer>>>();
-                messageScheduled.put(1,hafromMap);
-                hafromMap = new HashMap<Integer, Map<Integer, Map<Integer, Integer>>>();
-                messageScheduled.put(2,hafromMap);
-                hafromMap = new HashMap<Integer, Map<Integer, Map<Integer, Integer>>>();
-                messageScheduled.put(3,hafromMap);
-                Map<Integer, Map<Integer, Integer>> ptimeMap = new HashMap<Integer, Map<Integer, Integer>>();
-                for (End neighbor: NODE_MAP.get(1).getRoutingTable().getPeers()) {
-                    Map<Integer, Integer> patimeMap = new HashMap<Integer, Integer>();
-                    ptimeMap.put(neighbor.getNodeID(), patimeMap);
-                }
-                messageScheduled.get(1).put(NODE_MAP.get(1).getNodeID(),ptimeMap);
-                for (End from: NODE_MAP.get(1).getRoutingTable().getPeers()) {
-                    Map<Integer, Map<Integer, Integer>> timeMap = new HashMap<Integer, Map<Integer, Integer>>();
-                    for (End to: SIMULATED_ENDS) {
-                        Map<Integer, Integer> atimeMap = new HashMap<Integer, Integer>();
-                        timeMap.put(to.getNodeID(), atimeMap);
-                    }
-                    messageScheduled.get(2).put(from.getNodeID(),timeMap);
-
-                }
-                for (End from: SIMULATED_ENDS) {
-                    Map<Integer, Map<Integer, Integer>> timeMap = new HashMap<Integer, Map<Integer, Integer>>();
-                    for (End to: SIMULATED_ENDS) {
-                        Map<Integer, Integer> atimeMap = new HashMap<Integer, Integer>();
-                        timeMap.put(to.getNodeID(), atimeMap);
-                    }
-                    messageScheduled.get(3).put(from.getNodeID(),timeMap);
-                }
-                SMR3Scheduling.main((int) PBFTBLOCKINTERVAL, false);
-            }
-        }
-        // Designates a random node (nodes in list are randomized) to mint the genesis block
-    }
-    // 收敛条件,True表示未收敛
-    public static boolean ConditionConvergence(int PreDictTime, TreeMap<Integer, Double>ConsensusTimeDistribution){
-        double sumOfWeights = 0.0;
-        double weightedSumSquaredDeviation = 0.0;
-
-        for (Map.Entry<Integer, Double> entry : ConsensusTimeDistribution.entrySet()) {
-            int time = entry.getKey();
-            double weight = entry.getValue();
-
-            // 计算时间差的平方
-            double deviation = time - PreDictTime;
-            weightedSumSquaredDeviation += weight * deviation * deviation;
-
-            // 累加权重
-            sumOfWeights += weight;
-        }
-
-        // 加权均方差
-        double weightedMeanSquaredDeviation = weightedSumSquaredDeviation / sumOfWeights;
-
-        // 判断是否小于500
-        return weightedMeanSquaredDeviation > 500;
-        // input oldMessageScheduled、newMessageScheduled
-        // double totalDifference = 0;
-        // int count = 0;
-        // // 平均变化不小于 ScheduleConvergence值
-        // for (Integer key1 : newMessageScheduled.keySet()) {
-        //     Map<Integer, Map<Integer, Map<Integer, Integer>>> newLevel2 = newMessageScheduled.get(key1);
-        //     for (Integer key2 : newLevel2.keySet()) {
-        //         Map<Integer, Map<Integer, Integer>> newLevel3 = newLevel2.get(key2);
-        //         for (Integer key3 : newLevel3.keySet()) {
-        //             Map<Integer, Integer> newLevel4 = newLevel3.get(key3);
-        //             for (Integer key4 : newLevel4.keySet()) {
-        //                 Integer newValue = newLevel4.get(key4);
-        //                 Integer oldValue = oldMessageScheduled.get(key1).get(key2).get(key3).get(key4);
-        //
-        //                 if (oldValue != null) {
-        //                     totalDifference += Math.abs(newValue - oldValue);
-        //                     count++;
-        //                 }
-        //             }
-        //         }
-        //     }
-        // }
-        //
-        // if (count == 0) return true; // 防止除以0的情况
-        // double averageDifference = totalDifference / count;
-        // System.out.println("Average difference: " + averageDifference);
-        //
-        // return averageDifference > ScheduleConvergence;// 如果变化较大则不收敛返回true
-    }
-
-    public static int generateLinkDelay(double[] distribution){
-        double rand = random.nextDouble(); // 生成0到1之间的随机数
-        return mapToCDF(rand, distribution); // 根据CDF映射随机值
-    }
-    /**
-     * Network information when block height is <em>blockHeight</em>, in format:
-     *
-     * <p><em>nodeID_1</em>, <em>nodeID_2</em>
-     *
-     * <p>meaning there is a connection from nodeID_1 to right nodeID_1.
-     *
-     * @param blockHeight the index of the graph and the current block height
-     */
-    //TODO use logger
-    public static void writeGraph(int blockHeight) {
-        if(PRINTGRAPH){
-            try {
-                FileWriter fw = new FileWriter(
-                        new File(OUT_FILE_URI.resolve("./output/graph/" + blockHeight + ".txt")), false);
-                PrintWriter pw = new PrintWriter(new BufferedWriter(fw));
-
-                for (int index = 1; index <= getSimulatedEnds().size(); index++) {
-                    End end = getSimulatedEnds().get(index - 1);
-                    for (End neighbor : end.getPeers()) {
-                        pw.println(end.getNodeID() + " " + neighbor.getNodeID());
-                    }
-                }
-                pw.close();
-
-            } catch (IOException ex) {
-                ex.printStackTrace();
-            }
-        }
-    }
 
 }

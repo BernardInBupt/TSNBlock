@@ -28,6 +28,7 @@ package simblock.simulator;
 //import net.sf.json.JSONObject;
 //import org.json.JSONObject;
 
+import simblock.math.HeuristicAlgorithms.SimulatedAnnealing;
 import simblock.math.QueueingLengthPrediction;
 import simblock.node.SMR3Scheduling;
 import simblock.node.node.*;
@@ -41,6 +42,8 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.*;
 
+import static simblock.math.HeuristicAlgorithms.SimulatedAnnealing.simulatedAnnealing;
+import static simblock.math.HeuristicAlgorithms.SimulatedAnnealing.solution;
 import static simblock.math.QueueingLengthPrediction.QUEUEMESSAGESCHEDULED;
 import static simblock.math.Situation.ConsensusTimeDistribution;
 import static simblock.node.SMR3Scheduling.PreDictTime;
@@ -292,14 +295,19 @@ public class Main {
                 boolean flagSCHEDULEPROCESS = true; // 首次进入循环
                 messageScheduled_reset(messageScheduled);
                 double Loss = 0;
-                while(flagSCHEDULEPROCESS || Loss > 1000 && (MESSAGESCHEDULEDMODE || NETDEV == "simblock.node.node.DNNetDev")){
-                    flagSCHEDULEPROCESS = false;
-                    scheduleProcess();
-                    MESSAGEQUEUETIME_initQueueTime();
-                    PropagationMain();
-                    Loss = QueueTimeLoss(QUEUEMESSAGESCHEDULED, MESSAGEQUEUETIME);
-                    System.out.println("Loss: " + Loss);
+
+                // 运行模拟退火算法
+                if((MESSAGESCHEDULEDMODE || NETDEV == "simblock.node.node.DNNetDev")){
+                    double initialTemperature = 10000;    // 初始温度
+                    double coolingRate = 0.98;            // 降温速率
+                    int maxIterations = 1000;             // 最大迭代次数
+                    solution bestSolution = simulatedAnnealing(initialTemperature, coolingRate, maxIterations);
                 }
+                scheduleProcess();
+                MESSAGEQUEUETIME_initQueueTime();
+                PropagationMain();
+                Loss = QueueTimeLoss(QUEUEMESSAGESCHEDULED, MESSAGEQUEUETIME);
+                System.out.println("Loss: " + Loss);
 
                 DEBUGGER_TEXT_FILE.println("SimulationFinished");
                 //************************************//

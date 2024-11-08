@@ -1,6 +1,7 @@
 package simblock.node;
 
 import com.sun.source.tree.IfTree;
+import simblock.math.HeuristicAlgorithms.SimulatedAnnealing;
 import simblock.node.node.End;
 import simblock.node.node.NetDev;
 import simblock.node.routing.NetDevCoreTable;
@@ -8,6 +9,7 @@ import simblock.node.routing.NetDevCoreTable;
 import java.io.*;
 import java.util.*;
 
+import static simblock.math.HeuristicAlgorithms.SimulatedAnnealing.bestSolution;
 import static simblock.math.QueueingLengthPrediction.QUEUEMESSAGESCHEDULED;
 import static simblock.node.node.End.messageScheduled;
 import static simblock.node.node.Node.NODE_MAP;
@@ -50,6 +52,7 @@ public class SMR3Scheduling {
         public End from;
         public End to;
         public int phase;
+        public int priority = INF;
         public ScheduledRequest scheduledRequest;
         public Request(End from, End to, int phase,int dataSize, int startTime, Integer completeTime, int delay, ScheduledRequest scheduledRequest) {
             this.from = from;
@@ -60,6 +63,17 @@ public class SMR3Scheduling {
             this.completeTime = completeTime;
             this.delay = delay;
             this.scheduledRequest = scheduledRequest;
+        }
+        public Request(End from, End to, int phase,int dataSize, int startTime, Integer completeTime, int delay, ScheduledRequest scheduledRequest, int priority) {
+            this.from = from;
+            this.to = to;
+            this.phase = phase;
+            this.dataSize = dataSize;
+            this.startTime = startTime;
+            this.completeTime = completeTime;
+            this.delay = delay;
+            this.scheduledRequest = scheduledRequest;
+            this.priority = priority;
         }
         // 值作为接收者 值语义
         public int GetRequestLength(){
@@ -78,7 +92,8 @@ public class SMR3Scheduling {
          */
         @Override
         public int compareTo(Request o) {
-            return (this.startTime - o.startTime);
+            if(this.priority == INF && o.priority == INF)return (this.startTime - o.startTime);
+            else return (this.priority - o.priority);
         }
     }
 
@@ -207,10 +222,11 @@ public class SMR3Scheduling {
         PriorityQueue<Request> pRequestQueue = new PriorityQueue<>();
         PriorityQueue<Request> cRequestQueue = new PriorityQueue<>();
         for(int j = 1; j < NUM_OF_NODES; j++) {
+            int priority = bestSolution.MessageList.indexOf(new SimulatedAnnealing.messageFlow(L+1, j+1, 1));
             ppRequestQueue.add(new Request(((End) NODE_MAP.get(L+1)),((End) NODE_MAP.get(j+1)),1,DATA_SIZE_PP,startTime + 0, -1, distanceGraph[L][j],
-                    new ScheduledRequest(((End) NODE_MAP.get(L+1)),((End) NODE_MAP.get(j+1)),1,-1)));
+                    new ScheduledRequest(((End) NODE_MAP.get(L+1)),((End) NODE_MAP.get(j+1)),1,-1), priority));
         }
-        boolean Circular = true;
+        boolean Circular = true;// 进入第一次循环
         while (Circular){
             Circular = false;
             if(Circular||!DeterminePhase(ppRequestQueue, pRequestQueue, MAXTIME, 1)){
@@ -233,8 +249,9 @@ public class SMR3Scheduling {
                 clearMap();
                 initialMap();
                 for(int j = 1; j < NUM_OF_NODES; j++) {
+                    int priority = bestSolution.MessageList.indexOf(new SimulatedAnnealing.messageFlow(L+1, j+1, 1));
                     ppRequestQueue.add(new Request(((End) NODE_MAP.get(L+1)),((End) NODE_MAP.get(j+1)),1,DATA_SIZE_PP,startTime + 0, -1, distanceGraph[L][j],
-                            new ScheduledRequest(((End) NODE_MAP.get(L+1)),((End) NODE_MAP.get(j+1)),1,-1)));
+                            new ScheduledRequest(((End) NODE_MAP.get(L+1)),((End) NODE_MAP.get(j+1)),1,-1), priority));
                 }
             }
         };
@@ -246,6 +263,7 @@ public class SMR3Scheduling {
         //     System.out.println(ScheduledRequestQueue.remove());
         // }
         printNetDevProcessCapacity();
+        // 给调度指令赋值
         for (ScheduledRequest Sr: ScheduledRequestQueue) {
             // System.out.println("phase "+r.phase+"from "+r.from.getNodeID()+"to "+r.to.getNodeID());
             messageScheduled.get(Sr.phase).get(Sr.from.getNodeID()).get(Sr.to.getNodeID()).put(Sr.from.getNodeID(), Sr.schduledTime);
@@ -459,9 +477,10 @@ public class SMR3Scheduling {
                     // }
                     if(phase == 1){
                         for(End neighbor:r.scheduledRequest.to.getPeers()){
+                            int priority = bestSolution.MessageList.indexOf(new SimulatedAnnealing.messageFlow(r.scheduledRequest.to.getNodeID(), neighbor.getNodeID(), 2));
                             ScheduledRequest NewSCHEDULEDREQUEST = new ScheduledRequest((r.scheduledRequest.to), neighbor, 2, -1);
                             NextPhaseQueue.add(new Request((r.scheduledRequest.to), neighbor, 2, DATA_SIZE_P, r.completeTime , -1, distanceGraph_Node(r.scheduledRequest.to, neighbor),
-                                    NewSCHEDULEDREQUEST));
+                                    NewSCHEDULEDREQUEST,priority));
                             RequestNum++;
                         }
                     }else if(phase == 2){
@@ -477,8 +496,9 @@ public class SMR3Scheduling {
                             // System.out.println(StartTime);
                             // System.out.println(VoteP.get(r.scheduledRequest.to.getNodeID()));
                             for(End neighbor:r.scheduledRequest.to.getPeers()){
+                                int priority = bestSolution.MessageList.indexOf(new SimulatedAnnealing.messageFlow(r.scheduledRequest.to.getNodeID(), neighbor.getNodeID(), 3));
                                 NextPhaseQueue.add(new Request((r.scheduledRequest.to), neighbor, 3,DATA_SIZE_C,StartTime, -1, distanceGraph_Node(r.scheduledRequest.to, neighbor),
-                                        new ScheduledRequest((r.scheduledRequest.to), neighbor, 3, -1)));
+                                        new ScheduledRequest((r.scheduledRequest.to), neighbor, 3, -1), priority));
                                 RequestNum++;
                             }
                         }

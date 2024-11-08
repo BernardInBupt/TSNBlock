@@ -1,0 +1,163 @@
+package simblock.math.HeuristicAlgorithms;
+
+import simblock.node.node.End;
+
+import java.util.*;
+
+import static simblock.math.QueueingLengthPrediction.QUEUEMESSAGESCHEDULED;
+import static simblock.node.node.Node.NODE_MAP;
+import static simblock.settings.SimulationConfiguration.L;
+import static simblock.simulator.Main.*;
+import static simblock.simulator.Simulator.SIMULATED_ENDS;
+
+public class SimulatedAnnealing {
+    public static solution bestSolution;
+    public static class messageFlow{
+        public int FromNodeId;
+        public int ToNodeId;
+        public int Phase;
+        public messageFlow(int fromNodeId, int toNodeId, int phase) {
+            this.FromNodeId = fromNodeId;
+            this.ToNodeId = toNodeId;
+            this.Phase = phase;
+        }
+        // 重写 equals 方法
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (obj == null || getClass() != obj.getClass()) return false;
+            messageFlow MESSAGEFLOW = (messageFlow) obj;
+            return Phase == MESSAGEFLOW.Phase && (FromNodeId == MESSAGEFLOW.FromNodeId) && (ToNodeId == MESSAGEFLOW.ToNodeId);
+        }
+        // 自定义深拷贝方法
+        public messageFlow deepCopy() {
+            return new messageFlow(this.FromNodeId, this.ToNodeId, this.Phase);
+        }
+    }
+    // 函数f(x) = x^2 作为我们要最小化的目标函数
+    public static double objectiveFunction(double x) {
+        return x * x;
+    }
+
+    public static class solution{
+        // TODO 相同的对象
+
+        public List<messageFlow> MessageList = new ArrayList<>();// 消息调度优先级
+        public solution() {
+            for (End neighbor: NODE_MAP.get(1).getRoutingTable().getPeers()) {
+                this.MessageList.add(new messageFlow(L, neighbor.getNodeID(), 1));
+            }
+            for (End from: NODE_MAP.get(1).getRoutingTable().getPeers()) {
+                for (End to: SIMULATED_ENDS) {
+                    this.MessageList.add(new messageFlow(from.getNodeID(), to.getNodeID(), 2));
+                }
+            }
+            for (End from: SIMULATED_ENDS) {
+                for (End to: SIMULATED_ENDS) {
+                    this.MessageList.add(new messageFlow(from.getNodeID(), to.getNodeID(), 3));
+                }
+            }
+            Collections.shuffle(this.MessageList);
+        }
+        public solution(List<messageFlow> sMessageList) {// 进行一定程度的打乱
+            this.MessageList = partialShuffleWithRandomSelection(sMessageList , 0.3);
+
+        }
+        public solution nextSolution() {
+            List<messageFlow> deepCopiedList = new ArrayList<>();
+            for (messageFlow MESSAGEFLOW : this.MessageList) {
+                deepCopiedList.add(MESSAGEFLOW.deepCopy());
+            }
+            return new solution(deepCopiedList);
+        }
+        public static <T> List<T> partialShuffleWithRandomSelection(List<T> list, double shuffleRatio) {
+            int shuffleCount = (int) (list.size() * shuffleRatio);
+            List<T> retainedPart = new ArrayList<>(list);  // 创建原始列表的副本
+            List<T> shufflePart = new ArrayList<>();
+
+            Random random = new Random();
+
+            // 随机选择元素添加到 shufflePart 并从 retainedPart 中移除
+            for (int i = 0; i < shuffleCount; i++) {
+                int index = random.nextInt(retainedPart.size());
+                shufflePart.add(retainedPart.remove(index));
+            }
+
+            // 打乱选择的 30% 元素
+            Collections.shuffle(shufflePart);
+
+            // 将打乱的元素随机插入到保留部分
+            for (T element : shufflePart) {
+                int insertPosition = random.nextInt(retainedPart.size() + 1);  // 随机插入位置
+                retainedPart.add(insertPosition, element);
+            }
+
+            return retainedPart;
+        }
+
+    }
+
+    // 退火算法主函数
+    public static solution simulatedAnnealing(double initialTemperature, double coolingRate, int maxIterations) {
+        Random random = new Random();
+
+        // 初始化当前解（随机生成一个初始解）
+        solution currentSolution = new solution(); // 范围 [-50, 50]
+        bestSolution = currentSolution;
+
+        // 初始温度
+        double temperature = initialTemperature;
+        scheduleProcess();
+        MESSAGEQUEUETIME_initQueueTime();
+        PropagationMain();
+        double BestLoss = QueueTimeLoss(QUEUEMESSAGESCHEDULED, MESSAGEQUEUETIME);
+        double currentEnergy = BestLoss;
+
+        for (int i = 0; i < maxIterations; i++) {
+            // 生成新解：在当前解附近随机产生一个新解
+            // TODO 优先级作为solution
+            // TODO SlotDuration也作为solution
+
+            solution newSolution = currentSolution.nextSolution();
+            scheduleProcess();
+
+            // 如果新解比当前解好，则直接接受新解
+            // TODO Loss的相反数就是Energy
+            PropagationMain();
+            double newLoss = QueueTimeLoss(QUEUEMESSAGESCHEDULED, MESSAGEQUEUETIME);
+            double newEnergy = newLoss;
+
+            if (newEnergy < currentEnergy) {
+                currentSolution = newSolution;
+            } else {
+                // 如果新解比当前解差，以一定概率接受该解
+                double acceptanceProbability = Math.exp((currentEnergy - newEnergy) / temperature);
+                if (acceptanceProbability > random.nextDouble()) {
+                    currentSolution = newSolution;
+                }
+            }
+
+            // 更新最佳解
+            if (newLoss < BestLoss) {
+                bestSolution = currentSolution;
+            }
+
+            // 降温
+            temperature *= coolingRate;
+        }
+
+        return bestSolution;
+    }
+
+    // public static void main(String[] args) {
+    //     double initialTemperature = 10000;    // 初始温度
+    //     double coolingRate = 0.98;            // 降温速率
+    //     int maxIterations = 1000;             // 最大迭代次数
+    //
+    //     // 运行模拟退火算法
+    //     solution bestSolution = simulatedAnnealing(initialTemperature, coolingRate, maxIterations);
+    //
+    //     System.out.println("Best solution found: x = " + bestSolution);
+    //     System.out.println("Objective function value at best solution: f(x) = " + objectiveFunction(bestSolution));
+    // }
+}

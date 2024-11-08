@@ -131,6 +131,7 @@ public class SimulationConfiguration {
      */
     //TODO revert
     public static int NUM_OF_NODES = 10;//00;//600;//800;//6000;
+    public static int L = 1;//主节点序号
     // public static final int NUM_OF_NODES = 600;//600;//800;//6000;
 
     /**

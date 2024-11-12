@@ -156,9 +156,30 @@ public class Scenario {
                     newCQFQueue.get(NetDevId).add(Message);
                     double endQueueTime = QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).EndQueueTime;
                     if(endQueueTime < 1.0){
-                        endQueueTime = endQueueTime + situation.SituationProbability;
+                        endQueueTime = endQueueTime + situation.SituationProbability;// 不断积累达到概率，直到超过阈值
                         if(endQueueTime > (1.0 - QueuingConfidenceLevel)){
                             QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).EndQueueTime = situation.Time + SlotDuration;
+                        }
+                        else{
+                            QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).EndQueueTime = endQueueTime;
+                        }
+                        // if((situation.Time - QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).StartQueueTime > 100)){
+                        //     // TODO 丢弃情况太多
+                        //     if(endQueueTime>0.5){
+                        //         System.out.println(endQueueTime);
+                        //     }
+                        // }
+                        // 超时还确定不了什么时候能按照概率发完，千万不要出现这种情况，如果出现就减少QueuingConfidenceLevel，不能高于0.5
+                        // 此外还可以
+                        // 1000数值太大
+                        if(QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).StartQueueTime > 1){
+                            if((situation.Time - QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).StartQueueTime > 300)){
+                                if(QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).StartQueueTime!=0){
+                                    QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).EndQueueTime = situation.Time + SlotDuration;
+                                    System.out.println("Error QueuingConfidenceLevel is too small");
+                                }
+                                // System.out.println(QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).StartQueueTime);
+                            }
                         }
                     }
                 }
@@ -209,6 +230,9 @@ public class Scenario {
                         startQueueTime = startQueueTime + situation.SituationProbability;
                         if(startQueueTime > QueuingConfidenceLevel){
                             QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(IdOfNext).StartQueueTime = situation.Time + SlotDuration;
+                        }
+                        else{
+                            QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(IdOfNext).StartQueueTime = startQueueTime;
                         }
                     }
                     // System.out.println("Queue:" + situation.NetDevsQueue.get(IdOfNext).size());

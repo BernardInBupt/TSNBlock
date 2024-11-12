@@ -22,8 +22,8 @@ package simblock.settings;
 public class SimulationConfiguration {
     public static final int TIMECONSTANT = 1000;// 时间基数，注意该常数是个冗余设计，在当前时间基数下1表示microsecond
     public static final int MAKEVOTEPROCESSDURATION = 0;
-    public static final int NETDEVPROCESSDURATION = 10;
-    public static final int NETDEVOUTPUTDELAY = 20;//为了防止下跳处理溢出，加入该值。相当于模拟门控电路的最小时隙。
+    public static final int NETDEVPROCESSDURATION = 1;
+    public static final int NETDEVOUTPUTDELAY = 2;//为了防止下跳处理溢出，加入该值。相当于模拟门控电路的最小时隙。一般为NETDEVPROCESSDURATION两倍。10 20
     public static final int INF = 999999 * TIMECONSTANT;// 无穷的常数
     public static int CYCLE = 10 * TIMECONSTANT;// CQF Cycle
     public static final int RTT = CYCLE * 10;// 拥塞重传时间 应当是3条X2=6CYCLE，但是由于排队延长设为10个
@@ -39,11 +39,12 @@ public class SimulationConfiguration {
     /**
      * MESSAGESCHEDULEDMODE     MESSAGESCHEDULEDMODE = true 代表启动应用层调度。
      */
-    public static final boolean MESSAGESCHEDULEDMODE = true;// 启动后，广播前会执行STA调度算法
+    public static final boolean MESSAGESCHEDULEDMODE = true;// 启动后，广播前会执行STA调度算法 当前版本下如果需要改动该值为false请联系黄文伟
+    public static final boolean QUEUEPREDICTMODE = true;// 启动后，执行STA调度算法前会预测排队时间分布，并基于该时间分布进行调度
     public static final boolean KNOWNDNNETDEVMODE = false;// 启动后，DNNETDEV会根据下一个节点是否有队列发送数据包。 已经搁置
-    public static final boolean TORRENTNETDEVMODE = true;// 启动后，DNNETDEV会根据发送量决定输出队列延迟时间。不过输出队列的延迟时间并不符合实际。相当于模拟门控电路的最小时隙。仅在处理时延大于传输时延是有用
+    public static final boolean TORRENTNETDEVMODE = false;// 启动后，DNNETDEV会根据发送量决定输出队列延迟时间。不过输出队列的延迟时间并不符合实际。相当于模拟门控电路的最小时隙。仅在处理时延大于传输时延时有用
 
-    /** 以下为PoW部分暂时没用
+    /** 以下为PoW部分 暂时没用
      * PRINTOUT       Maybe flow-block
      * PRINTADDBLOCK  add-block  node's add-block event.Not for Network
      * PRINTGRAPH     Graph from nodes Network ,print to visualize,false can save storage
@@ -67,6 +68,7 @@ public class SimulationConfiguration {
     public static final boolean INSISTNOTPROUD = true;//true as default,case not chaos
     //TODO adopt AllUncle
     public static final boolean GHOSTRELAYINV = false;//false as default,RELAY cost more resource
+
     /** 以下调试信息打印情况，设为true则打印信息
      *
      */
@@ -80,7 +82,7 @@ public class SimulationConfiguration {
     public static final boolean ENABLE_SCHEDULED_PHASE = false;// 调试调度的起始时间
     public static final boolean ENABLE_PREDICTION_MEMORYUSED = false;// 预测时间的内存估计
     public static final boolean ENABLE_PREDICTION_CONFIDENCE = false;// 预测时间的概率估计
-
+    public static final boolean ENABLE_preDDL_Alert = false;// CQF无法再一个周期内完成传输的超时提醒
 
 
     /**
@@ -122,15 +124,16 @@ public class SimulationConfiguration {
     }
     public static final int BANDWIDTH = 1000 * 1000000 / 8;//千兆带宽 最小帧长度64字节
     public static final int PORTQUEUESIZE = 16;// 参考H3C H3C IE4320-10S L2工业以太网交换机主机 8
-    public static final int PORTQUEUELENGTHLIMIT = 50;// 没有参考
+    public static final int PORTQUEUELENGTHLIMIT = 100;// 没有参考
     public static final boolean ENABLE_OUTPUTPORT_CONGESTION = false;// 是否考虑输出队列拥塞
     public static final boolean ENABLE_INPUTPORT_CONGESTION = true;// 是否考虑输入队列拥塞
     public final int MTU = 1500 ;//1500字节 https://info.support.huawei.com/info-finder/encyclopedia/zh/MTU.html
+
     /**
      * The number of nodes participating in the blockchain network.
      */
     //TODO revert
-    public static int NUM_OF_NODES = 10;//00;//600;//800;//6000;
+    public static int NUM_OF_NODES = 20;//00;//600;//800;//6000;
     public static int L = 1;//主节点序号
     // public static final int NUM_OF_NODES = 600;//600;//800;//6000;
 
@@ -163,11 +166,16 @@ public class SimulationConfiguration {
     // 0.00000001-20-1-10 fail 15250
     // 0.00000001-10-1-10-CQF fail 22220
     public static double ConfidenceLevel = 0.00000001;
-    public static final double QueuingConfidenceLevel = 0.00001;// 3sigma 99.57%
-    public static final int SlotDuration = 50;// 时间段10mu
+    // public static final double QueuingConfidenceLevel = 0.00001;// 3sigma 99.57%
+    public static final double QueuingConfidenceLevel = 0.1;// 3sigma 99%
+
+    public static final int SlotDuration = 100;// 时间段10mu
     public static final double mu = 1;//服务率 5次10mu 10 Mpps 的包转发速率大约需要 100 纳秒处理时间。
     public static final double Lambda = mu;
     public static final int  ScheduleConvergence = 100;
+
+    public static double SHUFFLERATIO = 0.5;//模拟退火算法打乱的比例
+
 
     // 广播方式 暂时没用
     public static final String PROPAGATIONPROTOCAL = "Stream";

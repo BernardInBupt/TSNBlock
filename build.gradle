@@ -51,12 +51,12 @@ subprojects {
         }
     }
 
-    //For reading files when run from gradle.
+    // For reading files when run from gradle.
     run.doFirst {
         classpath += files(confDir)
     }
 
-    //For reading files when run from scripts.
+    // For reading files when run from scripts.
     startScripts {
         classpath += files(confDir)
         doLast {
@@ -66,13 +66,25 @@ subprojects {
             unixScriptFile.text = unixScriptFile.text.replace('$APP_HOME/lib/conf', '$APP_HOME/conf')
         }
     }
+    dependencies {
+        implementation 'org.jfree:jfreechart:1.5.5'
+    }
 }
 
 allprojects {
+    // 下载到用户文件夹去了C:\Users\Bernard\.gradle\caches\modules-2\files-2.1\org.jfree\jfreechart\1.5.5\
+    //gradle.projectsEvaluated {
+    //    gradle.userHomeDir = file("${rootProject.projectDir}/.gradle")
+    //}
+    repositories {
+        mavenCentral()
+    }
+
     def defaultEncoding = 'UTF-8'
     tasks.withType(AbstractCompile)*.options*.encoding = defaultEncoding
     tasks.withType(GroovyCompile)*.groovyOptions*.encoding = defaultEncoding
 }
+
 
 project(':simulator') {
     mainClassName = 'simblock.simulator.Main'

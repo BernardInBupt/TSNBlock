@@ -9,7 +9,7 @@ import simblock.node.routing.NetDevCoreTable;
 import java.io.*;
 import java.util.*;
 
-import static simblock.math.HeuristicAlgorithms.SimulatedAnnealing.bestSolution;
+import static simblock.math.HeuristicAlgorithms.SimulatedAnnealing.newSolution;
 import static simblock.math.QueueingLengthPrediction.QUEUEMESSAGESCHEDULED;
 import static simblock.node.node.End.messageScheduled;
 import static simblock.node.node.Node.NODE_MAP;
@@ -222,7 +222,10 @@ public class SMR3Scheduling {
         PriorityQueue<Request> pRequestQueue = new PriorityQueue<>();
         PriorityQueue<Request> cRequestQueue = new PriorityQueue<>();
         for(int j = 1; j < NUM_OF_NODES; j++) {
-            int priority = bestSolution.MessageList.indexOf(new SimulatedAnnealing.messageFlow(L+1, j+1, 1));
+            int priority = INF;
+            if(QUEUEPREDICTMODE){
+                priority = newSolution.MessageList.indexOf(new SimulatedAnnealing.messageFlow(L+1, j+1, 1));
+            }
             ppRequestQueue.add(new Request(((End) NODE_MAP.get(L+1)),((End) NODE_MAP.get(j+1)),1,DATA_SIZE_PP,startTime + 0, -1, distanceGraph[L][j],
                     new ScheduledRequest(((End) NODE_MAP.get(L+1)),((End) NODE_MAP.get(j+1)),1,-1), priority));
         }
@@ -249,7 +252,10 @@ public class SMR3Scheduling {
                 clearMap();
                 initialMap();
                 for(int j = 1; j < NUM_OF_NODES; j++) {
-                    int priority = bestSolution.MessageList.indexOf(new SimulatedAnnealing.messageFlow(L+1, j+1, 1));
+                    int priority = INF;
+                    if(QUEUEPREDICTMODE){
+                        priority = newSolution.MessageList.indexOf(new SimulatedAnnealing.messageFlow(L+1, j+1, 1));
+                    }
                     ppRequestQueue.add(new Request(((End) NODE_MAP.get(L+1)),((End) NODE_MAP.get(j+1)),1,DATA_SIZE_PP,startTime + 0, -1, distanceGraph[L][j],
                             new ScheduledRequest(((End) NODE_MAP.get(L+1)),((End) NODE_MAP.get(j+1)),1,-1), priority));
                 }
@@ -281,7 +287,7 @@ public class SMR3Scheduling {
         // }
         System.out.println("RequestNum:" + RequestNum);
         System.out.println("MAXQUEUESHIFT:" + MAXQUEUESHIFT);
-        System.out.println("DeterminePBFTRequest Finished");
+        // System.out.println("DeterminePBFTRequest Finished");
     }
     // TODO 优化N方的遍历方法
     public static void DeterminePBFTRequestWithoutSchedule(int MAXTIME) {
@@ -310,7 +316,7 @@ public class SMR3Scheduling {
         }
         System.out.println("RequestNum:" + RequestNum);
         System.out.println("MAXQUEUESHIFT:" + MAXQUEUESHIFT);
-        System.out.println("DeterminePBFTRequest Finished");
+        // System.out.println("DeterminePBFTRequest Finished");
     }
     public static int getNextCycleTime(int time){
         return getCycle(time)*CYCLE;
@@ -391,7 +397,7 @@ public class SMR3Scheduling {
                         if(occupationCycle == -1){
                             System.out.println("Error: occupationCycle not valid");
                         }else{
-                            if(!FirstFlag){// 首次运行不适用
+                            if(!FirstFlag && QUEUEPREDICTMODE){// 首次运行不适用
                                 InputQueueDelay = QUEUEMESSAGESCHEDULED.get(r.phase).get(r.from.getNodeID()).get(r.to.getNodeID()).get(nextNextDevID).toNumber();
                             }
                             if(NetDevNum == 0){firstHopDDL = getNextCycleTime(InputQueueDelay + occupationCycle*PROCESSCYCLE);}
@@ -411,7 +417,7 @@ public class SMR3Scheduling {
                             if(firstHopDDL + NetDevNum*CYCLE < preDDL + InputQueueDelay){//如果无法安全在一个周期内传输，则报警
                                 preDDL = firstHopDDL + NetDevNum*CYCLE - InputQueueDelay;
                                 LargeTimes ++ ;
-                                System.out.println("Warn: preDDL too large");
+                                if(ENABLE_preDDL_Alert)System.out.println("Error: preDDL too large");
                                 if(NUM_OF_NODES < 10){
                                     if(LargeTimes > 0){//NUM_OF_NODES*NUM_OF_NODES
                                         return false;
@@ -477,7 +483,10 @@ public class SMR3Scheduling {
                     // }
                     if(phase == 1){
                         for(End neighbor:r.scheduledRequest.to.getPeers()){
-                            int priority = bestSolution.MessageList.indexOf(new SimulatedAnnealing.messageFlow(r.scheduledRequest.to.getNodeID(), neighbor.getNodeID(), 2));
+                            int priority = INF;
+                            if(QUEUEPREDICTMODE){
+                                priority = newSolution.MessageList.indexOf(new SimulatedAnnealing.messageFlow(r.scheduledRequest.to.getNodeID(), neighbor.getNodeID(), 2));
+                            }
                             ScheduledRequest NewSCHEDULEDREQUEST = new ScheduledRequest((r.scheduledRequest.to), neighbor, 2, -1);
                             NextPhaseQueue.add(new Request((r.scheduledRequest.to), neighbor, 2, DATA_SIZE_P, r.completeTime , -1, distanceGraph_Node(r.scheduledRequest.to, neighbor),
                                     NewSCHEDULEDREQUEST,priority));
@@ -496,7 +505,10 @@ public class SMR3Scheduling {
                             // System.out.println(StartTime);
                             // System.out.println(VoteP.get(r.scheduledRequest.to.getNodeID()));
                             for(End neighbor:r.scheduledRequest.to.getPeers()){
-                                int priority = bestSolution.MessageList.indexOf(new SimulatedAnnealing.messageFlow(r.scheduledRequest.to.getNodeID(), neighbor.getNodeID(), 3));
+                                int priority = INF;
+                                if(QUEUEPREDICTMODE){
+                                    priority = newSolution.MessageList.indexOf(new SimulatedAnnealing.messageFlow(r.scheduledRequest.to.getNodeID(), neighbor.getNodeID(), 3));
+                                }
                                 NextPhaseQueue.add(new Request((r.scheduledRequest.to), neighbor, 3,DATA_SIZE_C,StartTime, -1, distanceGraph_Node(r.scheduledRequest.to, neighbor),
                                         new ScheduledRequest((r.scheduledRequest.to), neighbor, 3, -1), priority));
                                 RequestNum++;
@@ -584,8 +596,8 @@ public class SMR3Scheduling {
                 r.scheduledRequest.NetDevScheduleCycle.put(nextNextDevID,theCycleProcess);
                 prevNextDevID = nextNextDevID;
                 nextNextDevID = next[prevNextDevID - 1][r.scheduledRequest.to.getNodeID() - 1] + 1;
-                //TODO InputQueueDelay 局部变量化
-                InputQueueDelay = QUEUEMESSAGESCHEDULED.get(r.phase).get(r.from.getNodeID()).get(r.to.getNodeID()).get(nextNextDevID).toNumber();
+                // //TODO InputQueueDelay 局部变量化
+                // InputQueueDelay = QUEUEMESSAGESCHEDULED.get(r.phase).get(r.from.getNodeID()).get(r.to.getNodeID()).get(nextNextDevID).toNumber();
                 //  NETDEVOUTPUTDELAY
                 preDDL = getNextCycleTime(InputQueueDelay) + (r.dataSize / RESERVED_BANDWIDTH)+ OutputQueueDelay + distanceGraph[prevNextDevID -1][nextNextDevID -1] + (r.dataSize / RESERVED_BANDWIDTH);
                 theCycleProcess = getProcessCycle(preDDL);

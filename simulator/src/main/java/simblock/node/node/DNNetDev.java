@@ -118,32 +118,35 @@ public class DNNetDev extends BENetDev {
                 }
             }
         }
-        if(TORRENTNETDEVMODE){
-            if(getCurrentTime()%CYCLE <=100){
-                TransmissionDelay = 30;
-            }
-            else{
-                if(getCurrentTime()%CYCLE <=300){
-                    TransmissionDelay = 30;
+        if(TransmissionDelay < NETDEVOUTPUTDELAY){
+            if(TORRENTNETDEVMODE){
+                if(getCurrentTime()%CYCLE <=100){
+                    TransmissionDelay = 3*NETDEVPROCESSDURATION;
                 }
                 else{
-                    if(getCurrentTime()%CYCLE <1000){
-                        TransmissionDelay = 20;
+                    if(getCurrentTime()%CYCLE <=300){
+                        TransmissionDelay = 3*NETDEVPROCESSDURATION;
                     }
                     else{
-                        if(getCurrentTime()%CYCLE <2000){
-                            TransmissionDelay = 15;
+                        if(getCurrentTime()%CYCLE <1000){
+                            TransmissionDelay = 2*NETDEVPROCESSDURATION;
                         }
                         else{
-                            TransmissionDelay = 10;
+                            if(getCurrentTime()%CYCLE <2000){
+                                TransmissionDelay = (int) (1.5*NETDEVPROCESSDURATION);
+                            }
+                            else{
+                                TransmissionDelay = NETDEVPROCESSDURATION;
+                            }
                         }
                     }
                 }
-            }
-            if(NUM_OF_NODES < 40){
-                TransmissionDelay = 10;
+                if(NUM_OF_NODES < 40){
+                    TransmissionDelay = NETDEVPROCESSDURATION;
+                }
             }
         }
+
         if(getCurrentTime()%CYCLE > MAXOutputQueueTime){
             MAXOutputQueueTime = (int) (getCurrentTime()%CYCLE);
         }

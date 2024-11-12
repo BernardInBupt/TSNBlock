@@ -30,6 +30,7 @@ package simblock.simulator;
 
 import simblock.math.HeuristicAlgorithms.SimulatedAnnealing;
 import simblock.math.QueueingLengthPrediction;
+import simblock.math.RealTimeLineChart;
 import simblock.node.SMR3Scheduling;
 import simblock.node.node.*;
 import simblock.node.structure.Block;
@@ -37,15 +38,16 @@ import simblock.node.structure.PoW_GHOSTBlock;
 import simblock.node.task.AbstractMintingTask;
 
 
+import javax.swing.*;
 import java.io.*;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.*;
 
-import static simblock.math.HeuristicAlgorithms.SimulatedAnnealing.simulatedAnnealing;
-import static simblock.math.HeuristicAlgorithms.SimulatedAnnealing.solution;
+import static simblock.math.HeuristicAlgorithms.SimulatedAnnealing.*;
 import static simblock.math.QueueingLengthPrediction.QUEUEMESSAGESCHEDULED;
 import static simblock.math.Situation.ConsensusTimeDistribution;
+import static simblock.node.SMR3Scheduling.FirstFlag;
 import static simblock.node.SMR3Scheduling.PreDictTime;
 import static simblock.node.node.ElectEnd.*;
 import static simblock.node.node.End.messageScheduled;
@@ -262,6 +264,7 @@ public class Main {
             OnceFlag = false;
             SimulationEpoch = 1;
             while(SimulationEpoch <= TotalSimulationEpoch){
+                FirstFlag = true;// 第一次预测前 QUEUEMESSAGESCHEDULED为空，要做保护处理
                 long start = System.currentTimeMillis();
                 System.out.println("NodeNumber: " + NUM_OF_NODES + "Epoch: " + SimulationEpoch + "  start,start timestamp:"+start);
                 DEBUGGER_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start,start timestamp:"+start);
@@ -293,21 +296,35 @@ public class Main {
                 //************************************//
 
                 boolean flagSCHEDULEPROCESS = true; // 首次进入循环
-                messageScheduled_reset(messageScheduled);
                 double Loss = 0;
 
                 // 运行模拟退火算法
-                if((MESSAGESCHEDULEDMODE || NETDEV == "simblock.node.node.DNNetDev")){
-                    double initialTemperature = 10000;    // 初始温度
-                    double coolingRate = 0.98;            // 降温速率
-                    int maxIterations = 1000;             // 最大迭代次数
-                    solution bestSolution = simulatedAnnealing(initialTemperature, coolingRate, maxIterations);
+                if(QUEUEPREDICTMODE){
+                    if(MESSAGESCHEDULEDMODE && NETDEV == "simblock.node.node.DNNetDev"){
+                        RealTimeLineChart example = new RealTimeLineChart("Real-Time Line Chart Example");
+                        example.setSize(800, 600);
+                        example.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+                        example.setVisible(true);
+                        example.Annealing();
+                    }
+                    else{
+                        System.out.println("Error Wrong QUEUEPREDICTMODE Setting NETDEV " + NETDEV);
+                    }
+                    newSolution = bestSolution;// 输出迭代最优解
+                    scheduleProcess();
+                    MESSAGEQUEUETIME_reset();// 初始化仿真排队时间Map
+                    PropagationMain();
+                    Loss = QueueTimeLoss(QUEUEMESSAGESCHEDULED, MESSAGEQUEUETIME);
+                    System.out.println("BestLoss: " + Loss);
                 }
-                scheduleProcess();
-                MESSAGEQUEUETIME_initQueueTime();
-                PropagationMain();
-                Loss = QueueTimeLoss(QUEUEMESSAGESCHEDULED, MESSAGEQUEUETIME);
-                System.out.println("Loss: " + Loss);
+                else{
+                    // TODO 当前写法必须要调度，否则传播过程的排队时间寄存器会因为未初始化报错
+                    scheduleProcess();
+                    MESSAGEQUEUETIME_reset();// 初始化仿真排队时间Map
+                    PropagationMain();
+
+                }
+
 
                 DEBUGGER_TEXT_FILE.println("SimulationFinished");
                 //************************************//
@@ -638,8 +655,8 @@ public class Main {
         }
         initRoutingTable();
         // 初始化排队时间Map
+        messageScheduled_reset(messageScheduled);
         QueueingLengthPrediction obj = new QueueingLengthPrediction();// 预测排队时间Map
-        MESSAGEQUEUETIME_reset();// 初始化仿真排队时间Map
     }
     public static void messageScheduled_init(Map<Integer,Map<Integer, Map<Integer, Map<Integer, Integer>>>> THEmessageScheduled){
         Map<Integer, Map<Integer, Map<Integer, Integer>>> hafromMap = new HashMap<Integer, Map<Integer, Map<Integer, Integer>>>();
@@ -676,29 +693,33 @@ public class Main {
         THEmessageScheduled.clear();
         messageScheduled_init(THEmessageScheduled);
     }
+
+    //  predict + schedule
     public static void scheduleProcess(){
 
         if(MESSAGESCHEDULEDMODE){// 调度的嵌套矩阵初始化
             long startSchduTime = System.currentTimeMillis();
-            SMR3Scheduling.main((int) PBFTBLOCKINTERVAL, true);
-            SMR3Scheduling.FirstFlag = false;
+            SMR3Scheduling.main((int) PBFTBLOCKINTERVAL, true);// 带有调度算法的共识时间预测
+            FirstFlag = false;// 首次保护
             long endSchedulingTime = System.currentTimeMillis();
-            System.out.println("Total SMR3Scheduling time taken: " + (endSchedulingTime - startSchduTime));
-            Map<Integer,Map<Integer, Map<Integer, Map<Integer, Integer>>>> oldMessageScheduled = messageScheduled;
-            boolean flag = true;// 第一次必须进入循环 TODO 待开发
-            while(flag || !ConditionConvergence(PreDictTime, ConsensusTimeDistribution)){
-                flag = false;
-                oldMessageScheduled = messageScheduled;
-                startSchduTime = System.currentTimeMillis();
-                QueueingLengthPrediction.main(oldMessageScheduled);
-                endSchedulingTime = System.currentTimeMillis();
-                System.out.println("Total QueueingLengthPrediction time taken: " + (endSchedulingTime - startSchduTime));
+            System.out.println("1Total SMR3Scheduling time taken: " + (endSchedulingTime - startSchduTime));
+            if(QUEUEPREDICTMODE){
+                Map<Integer,Map<Integer, Map<Integer, Map<Integer, Integer>>>> oldMessageScheduled;
+                boolean flag = true;// 第一次必须进入循环 TODO 待开发
+                while(flag || false && !ConditionConvergence(PreDictTime, ConsensusTimeDistribution)){// 如果重新调度后差距太大，则再次预测时间进入循环，但是目前保护收敛暂时不做
+                    flag = false;
+                    oldMessageScheduled = messageScheduled;//使用上一次STA调度进行排队时间预测
+                    startSchduTime = System.currentTimeMillis();
+                    QueueingLengthPrediction.main(oldMessageScheduled);
+                    endSchedulingTime = System.currentTimeMillis();
+                    System.out.println("2Total QueueingLengthPrediction time taken: " + (endSchedulingTime - startSchduTime));
 
-                messageScheduled_init(messageScheduled);
-                startSchduTime = System.currentTimeMillis();
-                SMR3Scheduling.main((int) PBFTBLOCKINTERVAL, true);
-                endSchedulingTime = System.currentTimeMillis();
-                System.out.println("Total SMR3Scheduling time taken: " + (endSchedulingTime - startSchduTime));
+                    messageScheduled_init(messageScheduled);//根据排队时间预测重新完成STA调度
+                    startSchduTime = System.currentTimeMillis();
+                    SMR3Scheduling.main((int) PBFTBLOCKINTERVAL, true);
+                    endSchedulingTime = System.currentTimeMillis();
+                    System.out.println("3Total SMR3Scheduling time taken: " + (endSchedulingTime - startSchduTime));
+                }
             }
         }else{
             if(NETDEV == "simblock.node.node.DNNetDev"){
@@ -792,9 +813,10 @@ public class Main {
             }
             MESSAGEQUEUETIME.get(3).put(from.getNodeID(),timeMap);
         }
+        MESSAGEQUEUETIME_initQueueTime();
     }
-    // 初始化排队时间的对象
-    public static void MESSAGEQUEUETIME_initQueueTime() {
+    // 初始化排队时间的对象 需要先初始化messageScheduled
+    private static void MESSAGEQUEUETIME_initQueueTime() {
         for (Integer rootKey : messageScheduled.keySet()) {
             // 获取根节点的值，即 Map<Integer, Map<Integer, Map<Integer, Integer>>> Phase
             Map<Integer, Map<Integer, Map<Integer, Integer>>> level1Map = messageScheduled.get(rootKey);

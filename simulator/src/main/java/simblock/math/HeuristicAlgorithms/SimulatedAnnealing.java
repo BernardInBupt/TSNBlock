@@ -5,13 +5,18 @@ import simblock.node.node.End;
 import java.util.*;
 
 import static simblock.math.QueueingLengthPrediction.QUEUEMESSAGESCHEDULED;
+import static simblock.math.RealTimeLineChart.updateChart;
 import static simblock.node.node.Node.NODE_MAP;
 import static simblock.settings.SimulationConfiguration.L;
+import static simblock.settings.SimulationConfiguration.SHUFFLERATIO;
 import static simblock.simulator.Main.*;
 import static simblock.simulator.Simulator.SIMULATED_ENDS;
 
 public class SimulatedAnnealing {
     public static solution bestSolution;
+    public static solution currentSolution;
+    public static solution newSolution;
+
     public static class messageFlow{
         public int FromNodeId;
         public int ToNodeId;
@@ -60,7 +65,7 @@ public class SimulatedAnnealing {
             Collections.shuffle(this.MessageList);
         }
         public solution(List<messageFlow> sMessageList) {// 进行一定程度的打乱
-            this.MessageList = partialShuffleWithRandomSelection(sMessageList , 0.3);
+            this.MessageList = partialShuffleWithRandomSelection(sMessageList , SHUFFLERATIO);
 
         }
         public solution nextSolution() {
@@ -83,7 +88,7 @@ public class SimulatedAnnealing {
                 shufflePart.add(retainedPart.remove(index));
             }
 
-            // 打乱选择的 30% 元素
+            // 打乱选择的 一定比例的元素元素
             Collections.shuffle(shufflePart);
 
             // 将打乱的元素随机插入到保留部分
@@ -102,40 +107,49 @@ public class SimulatedAnnealing {
         Random random = new Random();
 
         // 初始化当前解（随机生成一个初始解）
-        solution currentSolution = new solution(); // 范围 [-50, 50]
+        currentSolution = new solution(); // 范围 [-50, 50]
         bestSolution = currentSolution;
+        newSolution = currentSolution;
 
         // 初始温度
         double temperature = initialTemperature;
         scheduleProcess();
-        MESSAGEQUEUETIME_initQueueTime();
+        MESSAGEQUEUETIME_reset();
         PropagationMain();
         double BestLoss = QueueTimeLoss(QUEUEMESSAGESCHEDULED, MESSAGEQUEUETIME);
         double currentEnergy = BestLoss;
+        // 更新图表
+        updateChart(currentEnergy);
 
         for (int i = 0; i < maxIterations; i++) {
             // 生成新解：在当前解附近随机产生一个新解
             // TODO 优先级作为solution
             // TODO SlotDuration也作为solution
 
-            solution newSolution = currentSolution.nextSolution();
-            scheduleProcess();
+            newSolution = currentSolution.nextSolution();
+            scheduleProcess();// QUEUEMESSAGESCHEDULED
 
             // 如果新解比当前解好，则直接接受新解
             // TODO Loss的相反数就是Energy
-            PropagationMain();
+            PropagationMain();// MESSAGEQUEUETIME
             double newLoss = QueueTimeLoss(QUEUEMESSAGESCHEDULED, MESSAGEQUEUETIME);
             double newEnergy = newLoss;
 
             if (newEnergy < currentEnergy) {
+                currentEnergy = newEnergy;
                 currentSolution = newSolution;
+                System.out.println("Accept New Solution");
             } else {
-                // 如果新解比当前解差，以一定概率接受该解
+                // 如果新解比当前解差，以一定概率接受该解 差值的相反数，温度越低接受新解的概率越低
                 double acceptanceProbability = Math.exp((currentEnergy - newEnergy) / temperature);
                 if (acceptanceProbability > random.nextDouble()) {
                     currentSolution = newSolution;
+                    currentEnergy = newEnergy;
+                    System.out.println("Accept New Solution");
                 }
             }
+            // 更新图表
+            updateChart(currentEnergy);
 
             // 更新最佳解
             if (newLoss < BestLoss) {

@@ -224,7 +224,7 @@ public class Situation {
 
             if (this.ArrivedMessages.get(L).get(4).size() == ((int) Math.floor(((NUM_OF_NODES - 1) / 3.0)) + 1)) {// f + 1
                 int PreTime = this.Time + SlotDuration;
-                System.out.println("consensus Time Predicted:" + PreTime);
+                // System.out.println("consensus Time Predicted:" + PreTime);
                 if(ConsensusTimeDistribution.containsKey(PreTime)){
                     ConsensusTimeDistribution.put(PreTime, ConsensusTimeDistribution.get(PreTime)+this.SituationProbability);
                 }else{

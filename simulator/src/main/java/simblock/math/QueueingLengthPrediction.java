@@ -15,10 +15,8 @@ import java.util.Set;
 
 
 // import static simblock.math.Scenario.mergeSituations;
-import static simblock.math.Scenario.scenario;
 import static simblock.math.Situation.AbandonSituationProbability;
 import static simblock.node.SMR3Scheduling.startTime;
-import static simblock.node.node.End.messageScheduled;
 import static simblock.node.node.Node.NODE_MAP;
 import static simblock.node.routing.AbstractRoutingTable.*;
 import static simblock.node.routing.AbstractRoutingTable.distanceGraph_Node;
@@ -60,6 +58,66 @@ public class QueueingLengthPrediction {
                 timeMap.put(to.getNodeID(), atimeMap);
             }
             QUEUEMESSAGESCHEDULED.get(3).put(from.getNodeID(),timeMap);
+        }
+    }
+    public static void CheckQUEUEMESSAGESCHEDULED() {
+
+        for (Integer rootKey : OLDMESSAGESCHEDULED.keySet()) {
+            // 获取根节点的值，即 Map<Integer, Map<Integer, Map<Integer, Integer>>> Phase
+            Map<Integer, Map<Integer, Map<Integer, Integer>>> level1Map = OLDMESSAGESCHEDULED.get(rootKey);
+
+            // 遍历第一层 Map From
+            for (Integer level1Key : level1Map.keySet()) {
+                // 获取第二层 Map 的值，即 Map<Integer, Map<Integer, Integer>>
+                Map<Integer, Map<Integer, Integer>> level2Map = level1Map.get(level1Key);
+
+                // 遍历第二层 Map To
+                for (Integer level2Key : level2Map.keySet()) {
+                    // 获取第三层 Map 的值，即 Map<Integer, Integer>
+                    Map<Integer, Integer> level3Map = level2Map.get(level2Key);
+
+                    // 遍历第三层 Map Node
+                    for (Integer level3Key : level3Map.keySet()) {
+                        // 获取最内层的 Integer 值
+                        if(NODE_MAP.get(level3Key).identify() == "NetDev"){
+                            if(QUEUEMESSAGESCHEDULED.get(rootKey).get(level1Key).get(level2Key).get(level3Key).toNumber()==0){
+                                QueueTime aqueuetime = QUEUEMESSAGESCHEDULED.get(rootKey).get(level1Key).get(level2Key).get(level3Key);
+                                System.out.println("from:" + level1Key+" to:"+level2Key+" at:"+level3Key + "start:" + aqueuetime.StartQueueTime + " end:" + aqueuetime.EndQueueTime);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    public static void anti_CheckQUEUEMESSAGESCHEDULED() {
+
+        for (Integer rootKey : OLDMESSAGESCHEDULED.keySet()) {
+            // 获取根节点的值，即 Map<Integer, Map<Integer, Map<Integer, Integer>>> Phase
+            Map<Integer, Map<Integer, Map<Integer, Integer>>> level1Map = OLDMESSAGESCHEDULED.get(rootKey);
+
+            // 遍历第一层 Map From
+            for (Integer level1Key : level1Map.keySet()) {
+                // 获取第二层 Map 的值，即 Map<Integer, Map<Integer, Integer>>
+                Map<Integer, Map<Integer, Integer>> level2Map = level1Map.get(level1Key);
+
+                // 遍历第二层 Map To
+                for (Integer level2Key : level2Map.keySet()) {
+                    // 获取第三层 Map 的值，即 Map<Integer, Integer>
+                    Map<Integer, Integer> level3Map = level2Map.get(level2Key);
+
+                    // 遍历第三层 Map Node
+                    for (Integer level3Key : level3Map.keySet()) {
+                        // 获取最内层的 Integer 值
+                        if(NODE_MAP.get(level3Key).identify() == "NetDev"){
+                            if(QUEUEMESSAGESCHEDULED.get(rootKey).get(level1Key).get(level2Key).get(level3Key).StartQueueTime!=0){
+                                QueueTime aqueuetime = QUEUEMESSAGESCHEDULED.get(rootKey).get(level1Key).get(level2Key).get(level3Key);
+                                System.out.println("from:" + level1Key+" to:"+level2Key+" at:"+level3Key + "start:" + aqueuetime.StartQueueTime + " end:" + aqueuetime.EndQueueTime);
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
     public static class QueueTime {
@@ -110,6 +168,7 @@ public class QueueingLengthPrediction {
                 }
             }
         }
+        anti_CheckQUEUEMESSAGESCHEDULED();
         Map<Situation.RelayingMessage, Situation.Transmission> PPMessageProbability = new HashMap<Situation.RelayingMessage, Situation.Transmission>();
         int L = 1;
         for(int j = 2; j <= NUM_OF_NODES; j++) {
@@ -187,10 +246,10 @@ public class QueueingLengthPrediction {
                     System.out.println("  Committed: " + heapMemoryUsage.getCommitted() / 1024 / 1024 + " MB");
                 }
             }
-
-
-
         }
+        CheckQUEUEMESSAGESCHEDULED();
+
+
         Situation.printConsensusTimeDistribution();
         System.out.println("  MaxUsedMemory: " + MaxUsedMemory + " MB");
         Scenario.scenario.clear();

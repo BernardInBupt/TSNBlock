@@ -19,6 +19,7 @@ import static simblock.simulator.Timer.getCurrentTime;
 public class Situation {
     public final double SituationProbability;
     public final int Time;
+    public boolean consensusFlag = false;// 标识是否完成共识
     public boolean TimeOdd;// 奇数周期 有点冒险，可以设置为final
     public static double AbandonSituationProbability = 0.0;
     public static TreeMap<Integer, Double> ConsensusTimeDistribution = new TreeMap<>();
@@ -83,7 +84,7 @@ public class Situation {
         this.ArrivedMessages.get(L).put(4,new ArrayList<>());// 特殊用法，记录多少个节点完成了共识
     }
     // 下一时间的情况
-    public Situation(Map<RelayingMessage, Transmission> MessageProbability, Double SituationProbability, Map<Integer, Queue<RelayingMessage>> NetDevsQueue,Map<Integer, Map<Integer, List<RelayingMessage>>> ArrivedMessages, int time, Map<Integer, Queue<RelayingMessage>> CQFQueue, boolean TimeOdd) {
+    public Situation(Map<RelayingMessage, Transmission> MessageProbability, Double SituationProbability, Map<Integer, Queue<RelayingMessage>> NetDevsQueue,Map<Integer, Map<Integer, List<RelayingMessage>>> ArrivedMessages, int time, Map<Integer, Queue<RelayingMessage>> CQFQueue, boolean TimeOdd, boolean consensusFlag) {
         this.SituationProbability = SituationProbability;
         this.TimeOdd = TimeOdd;
 
@@ -105,6 +106,7 @@ public class Situation {
 
         this.Time = time + SlotDuration;
         this.ArrivedMessages.putAll(ArrivedMessages);
+        this.consensusFlag = consensusFlag;
     }
     // 确定时间的情况
     public Situation(int time, Map<RelayingMessage, Transmission> MessageProbability, Double SituationProbability, Map<Integer, Queue<RelayingMessage>> NetDevsQueue,Map<Integer, Map<Integer, List<RelayingMessage>>> ArrivedMessages, Map<Integer, Queue<RelayingMessage>> CQFQueue, boolean TimeOdd) {
@@ -149,7 +151,7 @@ public class Situation {
             NewArrivedMessages.get(L).put(4,new ArrayList<>());
             NewArrivedMessages.get(L).get(4).addAll(this.ArrivedMessages.get(L).get(4));
 
-            Situation NewSituation = new Situation(this.MessageProbability , this.SituationProbability * probability, NetDevsQueueAfterDeQueue, NewArrivedMessages, OriginTime, CQFQueue, this.TimeOdd);
+            Situation NewSituation = new Situation(this.MessageProbability , this.SituationProbability * probability, NetDevsQueueAfterDeQueue, NewArrivedMessages, OriginTime, CQFQueue, this.TimeOdd, this.consensusFlag);
             // 计算该情况下消息抵达时间
             // for (RelayingMessage Message : DeQueueMessageQueue) {
             //     NewSituation.MessageProbability.put(Message, new Transmission(this.Time  + SlotDuration +  getDistance(NODE_MAP.get(NetDevId),NODE_MAP.get(getIdOfNext(NetDevId, Message.to.getNodeID()))), NetDevId));
@@ -224,7 +226,8 @@ public class Situation {
 
             if (this.ArrivedMessages.get(L).get(4).size() == ((int) Math.floor(((NUM_OF_NODES - 1) / 3.0)) + 1)) {// f + 1
                 int PreTime = this.Time + SlotDuration;
-                // System.out.println("consensus Time Predicted:" + PreTime);
+                this.consensusFlag = true;
+                System.out.println("consensus Time Predicted:" + PreTime);
                 if(ConsensusTimeDistribution.containsKey(PreTime)){
                     ConsensusTimeDistribution.put(PreTime, ConsensusTimeDistribution.get(PreTime)+this.SituationProbability);
                 }else{

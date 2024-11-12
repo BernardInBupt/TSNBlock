@@ -43,6 +43,9 @@ public class SimulationConfiguration {
     public static final boolean QUEUEPREDICTMODE = true;// 启动后，执行STA调度算法前会预测排队时间分布，并基于该时间分布进行调度
     public static final boolean KNOWNDNNETDEVMODE = false;// 启动后，DNNETDEV会根据下一个节点是否有队列发送数据包。 已经搁置
     public static final boolean TORRENTNETDEVMODE = false;// 启动后，DNNETDEV会根据发送量决定输出队列延迟时间。不过输出队列的延迟时间并不符合实际。相当于模拟门控电路的最小时隙。仅在处理时延大于传输时延时有用
+    public static final String QUEUENETDEVMODE = "SINGLE";// 网络设备队列模式，"SINGLE"单队列，所有端口共用一个队列"PRIVATE"端口配备私有的队列
+    public static final String MULTIQUEUENETDEV_SCHDECULE_MODE = "POLL";// 网络设备队列调度模式，"POLL"
+
 
     /** 以下为PoW部分 暂时没用
      * PRINTOUT       Maybe flow-block
@@ -82,7 +85,7 @@ public class SimulationConfiguration {
     public static final boolean ENABLE_SCHEDULED_PHASE = false;// 调试调度的起始时间
     public static final boolean ENABLE_PREDICTION_MEMORYUSED = false;// 预测时间的内存估计
     public static final boolean ENABLE_PREDICTION_CONFIDENCE = false;// 预测时间的概率估计
-    public static final boolean ENABLE_preDDL_Alert = false;// CQF无法再一个周期内完成传输的超时提醒
+    public static final boolean ENABLE_preDDL_Alert = false;// CQF无法在一个周期内完成传输的超时提醒
 
 
     /**

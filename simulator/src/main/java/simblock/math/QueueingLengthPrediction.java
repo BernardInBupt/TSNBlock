@@ -82,7 +82,7 @@ public class QueueingLengthPrediction {
                         if(NODE_MAP.get(level3Key).identify() == "NetDev"){
                             if(QUEUEMESSAGESCHEDULED.get(rootKey).get(level1Key).get(level2Key).get(level3Key).toNumber()==0){
                                 QueueTime aqueuetime = QUEUEMESSAGESCHEDULED.get(rootKey).get(level1Key).get(level2Key).get(level3Key);
-                                System.out.println("from:" + level1Key+" to:"+level2Key+" at:"+level3Key + "start:" + aqueuetime.StartQueueTime + " end:" + aqueuetime.EndQueueTime);
+                                System.out.println("Phase:" + rootKey + "from:" + level1Key+" to:"+level2Key+" at:"+level3Key + "start:" + aqueuetime.StartQueueTime + " end:" + aqueuetime.EndQueueTime);
                             }
                         }
                     }
@@ -112,7 +112,7 @@ public class QueueingLengthPrediction {
                         if(NODE_MAP.get(level3Key).identify() == "NetDev"){
                             if(QUEUEMESSAGESCHEDULED.get(rootKey).get(level1Key).get(level2Key).get(level3Key).StartQueueTime!=0){
                                 QueueTime aqueuetime = QUEUEMESSAGESCHEDULED.get(rootKey).get(level1Key).get(level2Key).get(level3Key);
-                                System.out.println("from:" + level1Key+" to:"+level2Key+" at:"+level3Key + "start:" + aqueuetime.StartQueueTime + " end:" + aqueuetime.EndQueueTime);
+                                System.out.println("Phase:" + rootKey+ "from:" + level1Key+" to:"+level2Key+" at:"+level3Key + "start:" + aqueuetime.StartQueueTime + " end:" + aqueuetime.EndQueueTime);
                             }
                         }
                     }

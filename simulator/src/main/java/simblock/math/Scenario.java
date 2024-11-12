@@ -51,27 +51,29 @@ public class Scenario {
 
         // 入队
         ////
-        if(!EnQueue(situation, FinishSituations)){// 未完成共识，继续考虑
-            if((situation.Time/CYCLE%2 == 0)==situation.TimeOdd){
-                situation.TimeOdd = !situation.TimeOdd;
-                // System.out.println("Time: "+situation.Time);
-                for (int NetDevID : situation.CQFQueue.keySet()) {
-                    int outputQueue = 0;
-                    for (RelayingMessage Message : situation.CQFQueue.get(NetDevID)) {
-                        situation.MessageProbability.put(Message, new Situation.Transmission(((situation.Time  + SlotDuration) - ((situation.Time  + SlotDuration)%CYCLE)) + outputQueue +  getDistance(NODE_MAP.get(NetDevID),NODE_MAP.get(getIdOfNext(NetDevID, Message.to.getNodeID()))), NetDevID));
-                        outputQueue++;
-                    }
-                    situation.CQFQueue.get(NetDevID).clear();
+        EnQueue(situation, FinishSituations);
+        if((situation.Time/CYCLE%2 == 0)==situation.TimeOdd){
+            situation.TimeOdd = !situation.TimeOdd;
+            // System.out.println("Time: "+situation.Time);
+            for (int NetDevID : situation.CQFQueue.keySet()) {
+                int outputQueue = 0;
+                for (RelayingMessage Message : situation.CQFQueue.get(NetDevID)) {
+                    situation.MessageProbability.put(Message, new Situation.Transmission(((situation.Time  + SlotDuration) - ((situation.Time  + SlotDuration)%CYCLE)) + outputQueue +  getDistance(NODE_MAP.get(NetDevID),NODE_MAP.get(getIdOfNext(NetDevID, Message.to.getNodeID()))), NetDevID));
+                    outputQueue++;
+                }
+                situation.CQFQueue.get(NetDevID).clear();
+            }
+        }
+        // 出队
+        Set<Situation> situationsAfterServe = DeQueue(situation, NetDevQueueLength);
+        if (situationsAfterServe.iterator().next().consensusFlag){
+            for(Situation situationAfterServe :situationsAfterServe){
+                if(situationAfterServe.MessageProbability.isEmpty()&&situationAfterServe.ArrivedMessages.get(L).get(4).size() == NUM_OF_NODES){
+                    situationsAfterServe.remove(situationAfterServe);
                 }
             }
-            // 出队
-            Set<Situation> situationsAfterServe = DeQueue(situation, NetDevQueueLength);
-            return situationsAfterServe;
         }
-        else{
-            scenario.remove(situation);
-            return new HashSet<>();
-        }
+        return situationsAfterServe;
     }
 
     private static Set<Situation> DeQueue(Situation OriginSituation, Map<Integer, Integer> NetDevQueueLength) {
@@ -200,6 +202,7 @@ public class Scenario {
         }
         return NewSituations;
     }
+    // 完成完整共识返回真值，即加上达成共识值后之后的通讯
     private static boolean EnQueue(Situation situation, Set<Situation>  FinishSituation) {
         Set<RelayingMessage> Messages = new HashSet<RelayingMessage>(situation.MessageProbability.keySet());
         for(RelayingMessage Message : Messages){

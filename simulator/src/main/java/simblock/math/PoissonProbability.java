@@ -10,7 +10,7 @@ public class PoissonProbability {
         double probability = poissonProbability(lambda, k, t);
         System.out.printf("在 %.1f 秒内完成 %d 次服务的概率为: %.6f%n", t, k, probability);
     }
-
+    // lambda是服务率，k是完成次数，t是时间间隔
     public static double poissonProbability(double lambda, int k, double t) {
         double lambdaT = lambda * t; // λ * t 的计算
         return Math.pow(lambdaT, k) * Math.exp(-lambdaT) / factorial(k); // 泊松分布的概率公式

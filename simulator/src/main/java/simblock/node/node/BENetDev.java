@@ -202,10 +202,10 @@ public class BENetDev extends NetDev {
     public void processMessage(AbstractMessageTask message) {
         if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("message DeInputQueue:"+ message + "CurrentTime:" + getCurrentTime());
         double r = Math.random();
-        double aPoissonProbability = poissonProbability(NETDEVPROCESSDURATION,1,1);
+        double aPoissonProbability = poissonProbability(Lambda,1,1);
         int delay = 1;
         // 空处理
-        while(r < poissonProbability(NETDEVPROCESSDURATION,0,1)){
+        while(r < poissonProbability(Lambda,0,1)){
             r = Math.random();
             delay ++;
         }
@@ -213,8 +213,8 @@ public class BENetDev extends NetDev {
         putTask(new ScheduledNetDevProcessTask(this, delay, getCurrentTime()+delay, message));
         // 第二次处理不要链式处理
         int randomProcessNum = 2;//本次处理的量
-        double SumProbability = poissonProbability(NETDEVPROCESSDURATION,0,1) + poissonProbability(NETDEVPROCESSDURATION,1,1) +
-                poissonProbability(NETDEVPROCESSDURATION,2,1);
+        double SumProbability = poissonProbability(Lambda,0,1) + poissonProbability(Lambda,1,1) +
+                poissonProbability(Lambda,2,1);
         if(SumProbability>0 && SumProbability<= 1.0) {
             while(r > SumProbability){
                 AbstractMessageTask scheduleMessage = scheduleMessage();// 下一个处理的数据包
@@ -223,7 +223,7 @@ public class BENetDev extends NetDev {
                 }else{
                     enOutputQueueMessage(scheduleMessage);
                     randomProcessNum++;
-                    SumProbability += poissonProbability(NETDEVPROCESSDURATION,randomProcessNum,1);
+                    SumProbability += poissonProbability(Lambda,randomProcessNum,1);
                 }
             }
         }

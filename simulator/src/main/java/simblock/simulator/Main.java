@@ -29,6 +29,7 @@ package simblock.simulator;
 //import org.json.JSONObject;
 
 import simblock.math.HeuristicAlgorithms.SimulatedAnnealing;
+import simblock.math.HeuristicAlgorithms.SimulatedGeneticAnnealing;
 import simblock.math.QueueingLengthPrediction;
 import simblock.math.RealTimeLineChart;
 import simblock.node.SMR3Scheduling;
@@ -704,17 +705,18 @@ public class Main {
             long endSchedulingTime = System.currentTimeMillis();
             System.out.println("1Total SMR3Scheduling time taken: " + (endSchedulingTime - startSchduTime));
             if(QUEUEPREDICTMODE){
-                Map<Integer,Map<Integer, Map<Integer, Map<Integer, Integer>>>> oldMessageScheduled;
-                boolean flag = true;// 第一次必须进入循环 TODO 待开发
-                while(flag || false && !ConditionConvergence(PreDictTime, ConsensusTimeDistribution)){// 如果重新调度后差距太大，则再次预测时间进入循环，但是目前保护收敛暂时不做
+                Map<Integer,Map<Integer, Map<Integer, Map<Integer, Integer>>>> LASTMessageScheduled;
+                boolean flag = true;// 第一次必须进入循环
+                while(flag || false && !ConditionConvergence(PreDictTime, ConsensusTimeDistribution)){// TODO 如果重新调度后差距太大，则再次进入预测时间循环，但是目前保护收敛暂时不做
                     flag = false;
-                    oldMessageScheduled = messageScheduled;//使用上一次STA调度进行排队时间预测
+                    //*根据初步STA调度进行排队时间预测
+                    LASTMessageScheduled = messageScheduled;//使用最近一次STA调度进行排队时间预测
                     startSchduTime = System.currentTimeMillis();
-                    QueueingLengthPrediction.main(oldMessageScheduled);
+                    QueueingLengthPrediction.main(LASTMessageScheduled);
                     endSchedulingTime = System.currentTimeMillis();
                     System.out.println("2Total QueueingLengthPrediction time taken: " + (endSchedulingTime - startSchduTime));
-
-                    messageScheduled_init(messageScheduled);//根据排队时间预测重新完成STA调度
+                    //*根据排队时间预测重新完成STA调度
+                    messageScheduled_reset(messageScheduled);// TODO 原本是init
                     startSchduTime = System.currentTimeMillis();
                     SMR3Scheduling.main((int) PBFTBLOCKINTERVAL, true);
                     endSchedulingTime = System.currentTimeMillis();
@@ -876,6 +878,8 @@ public class Main {
                     for (Integer level3Key : level3Map.keySet()) {
                         // 获取最内层的 Integer 值
                         if(NODE_MAP.get(level3Key).identify() == "NetDev"){
+                            int Diff = QueueTimePre.get(rootKey).get(level1Key).get(level2Key).get(level3Key).toNumber() - QueueTimeSimulate.get(rootKey).get(level1Key).get(level2Key).get(level3Key).toNumber();
+                            System.out.println("Diff:"+Diff+"Q1:"+QueueTimePre.get(rootKey).get(level1Key).get(level2Key).get(level3Key).toNumber()+"Q2:"+QueueTimeSimulate.get(rootKey).get(level1Key).get(level2Key).get(level3Key).toNumber());
                             loss += (double) positiveDifferenceSquare(QueueTimePre.get(rootKey).get(level1Key).get(level2Key).get(level3Key).toNumber(),
                                     QueueTimeSimulate.get(rootKey).get(level1Key).get(level2Key).get(level3Key).toNumber());
 

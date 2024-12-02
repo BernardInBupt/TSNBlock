@@ -22,7 +22,7 @@ package simblock.settings;
 public class SimulationConfiguration {
     public static final int TIMECONSTANT = 1000;// 时间基数，注意该常数是个冗余设计，在当前时间基数下1表示microsecond
     public static final int MAKEVOTEPROCESSDURATION = 0;
-    public static final int NETDEVPROCESSDURATION = 1;
+    public static final int NETDEVPROCESSDURATION = 3;
     public static final int NETDEVOUTPUTDELAY = 2;//为了防止下跳处理溢出，加入该值。相当于模拟门控电路的最小时隙。一般为NETDEVPROCESSDURATION两倍。10 20
     public static final int INF = 999999 * TIMECONSTANT;// 无穷的常数
     public static int CYCLE = 10 * TIMECONSTANT;// CQF Cycle
@@ -84,7 +84,7 @@ public class SimulationConfiguration {
     public static final boolean ENABLE_HOP_MEASURE = false;// 比较调度和实际时间
     public static final boolean ENABLE_SCHEDULED_PHASE = false;// 调试调度的起始时间
     public static final boolean ENABLE_PREDICTION_MEMORYUSED = false;// 预测时间的内存估计
-    public static final boolean ENABLE_PREDICTION_CONFIDENCE = false;// 预测时间的概率估计
+    public static final boolean ENABLE_PREDICTION_CONFIDENCE = true;// 预测时间的概率估计
     public static final boolean ENABLE_preDDL_Alert = false;// CQF无法在一个周期内完成传输的超时提醒
 
 
@@ -136,7 +136,7 @@ public class SimulationConfiguration {
      * The number of nodes participating in the blockchain network.
      */
     //TODO revert
-    public static int NUM_OF_NODES = 20;//00;//600;//800;//6000;
+    public static int NUM_OF_NODES = 5;//00;//600;//800;//6000;
     public static int L = 1;//主节点序号
     // public static final int NUM_OF_NODES = 600;//600;//800;//6000;
 
@@ -172,9 +172,9 @@ public class SimulationConfiguration {
     // public static final double QueuingConfidenceLevel = 0.00001;// 3sigma 99.57%
     public static final double QueuingConfidenceLevel = 0.1;// 3sigma 99%
 
-    public static final int SlotDuration = 100;// 时间段10mu
-    public static final double mu = 1;//服务率 5次10mu 10 Mpps 的包转发速率大约需要 100 纳秒处理时间。
-    public static final double Lambda = mu;
+    public static final int SlotDuration = 10;// 时间段10mu
+    // public static final double mu = 0.25;//服务率 5次10mu 10 Mpps 的包转发速率大约需要 100 纳秒处理时间。
+    public static final double Lambda = 1.0/NETDEVPROCESSDURATION;//服务率
     public static final int  ScheduleConvergence = 100;
 
     public static double SHUFFLERATIO = 0.5;//模拟退火算法打乱的比例

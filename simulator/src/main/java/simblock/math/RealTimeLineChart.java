@@ -20,7 +20,7 @@ public class RealTimeLineChart extends JFrame {
 
     private static XYSeries series;
     private static int iteration = 0; // 迭代计数
-    private static final int MAXITERATION = 30; // 迭代上限
+    private static final int MAXITERATION = 1000; // 迭代上限
 
 
     public RealTimeLineChart(String title) {

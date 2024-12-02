@@ -8,10 +8,7 @@ import simblock.node.node.NetDev;
 import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryMXBean;
 import java.lang.management.MemoryUsage;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 
 // import static simblock.math.Scenario.mergeSituations;
@@ -192,60 +189,69 @@ public class QueueingLengthPrediction {
         // // 获取 Java 运行时的 Runtime 对象
         // Runtime runtime = Runtime.getRuntime();
 
-
+        // 依次结算情况的分裂情况，但是会记录情况结算的触发时刻，完成一个间隔的结算会进行下一个间隔结算，直到完成结算
         while(!Scenario.scenario.isEmpty()&&(Scenario.SumSituation()>0.1)){
             Set<Situation> NewScenario = new HashSet<Situation>();
             // 将NewScenario 移动到 Scenario.scenario 减少内存开销
-            while(!Scenario.scenario.isEmpty()){
-                NewScenario.addAll(Scenario.NetSlotSituation(Scenario.scenario.iterator().next(), FinishSituations));
-            }
-
-            // 将NewScenario 移动到 Scenario.scenario 减少内存开销
-            if(Scenario.scenario.isEmpty()){
-                while(!NewScenario.isEmpty()){
-                    Situation ASituation = NewScenario.iterator().next();
-                    Scenario.scenario.add(ASituation);
-                    NewScenario.remove(ASituation);
+            if(Scenario.scenario.containsKey(Scenario.scenarioTime)){
+                Set<Situation> currScenario = Scenario.scenario.get(Scenario.scenarioTime);
+                while(!currScenario.isEmpty()){
+                    NewScenario.addAll(Scenario.NetSlotSituation(currScenario.iterator().next(), FinishSituations));
                 }
-            }
-            else {
-                System.out.println("ERROR");
-            }
-
-            Situation SampleSituation = null;
-            if(!Scenario.scenario.isEmpty()){
-                SampleSituation = Scenario.scenario.iterator().next();
-            }
-            else{
-                break;
-            }
-            if(ENABLE_PREDICTION_CONFIDENCE){
-                System.out.println("Total Propability:" + Scenario.SumSituation() + " Time:" + SampleSituation.Time + "Total Abandon:" + AbandonSituationProbability+ "Total :" + (AbandonSituationProbability+ Scenario.SumSituation()));
-            }
-            if(ENABLE_PREDICTION_MEMORYUSED){
-                MemoryMXBean memoryMXBean = ManagementFactory.getMemoryMXBean();
-                // 获取堆内存的使用情况
-                MemoryUsage heapMemoryUsage = memoryMXBean.getHeapMemoryUsage();
-                System.out.println("Heap Memory Usage:");
-                System.out.println("  Used: " + heapMemoryUsage.getUsed() / 1024 / 1024 + " MB");
-                System.out.println("  Committed: " + heapMemoryUsage.getCommitted() / 1024 / 1024 + " MB");
-                if(heapMemoryUsage.getUsed() / 1024 / 1024 > MaxUsedMemory){
-                    MaxUsedMemory = heapMemoryUsage.getUsed() / 1024 / 1024;
+                // 这里应该为空
+                // 放入情况时用触发时间来放
+                if(currScenario.isEmpty()){
+                    while(!NewScenario.isEmpty()){
+                        Situation ASituation = NewScenario.iterator().next();
+                        int InsertTime = getTriggerTime(ASituation);
+                        if(Scenario.scenario.containsKey(InsertTime)){
+                            Scenario.scenario.get(InsertTime).add(ASituation);
+                        }
+                        else{
+                            Scenario.scenario.put(InsertTime, new HashSet<>());
+                            Scenario.scenario.get(InsertTime).add(ASituation);
+                        }
+                        NewScenario.remove(ASituation);
+                    }
                 }
-                System.out.println("  ConfidenceLevel: " + ConfidenceLevel);
-                // 超过24G裁剪情况
-                if(heapMemoryUsage.getUsed() / 1024 / 1024 > 24000 && Scenario.scenario.size()> 1000000){//1901200 && Scenario.scenario.size()> 1500000
-                    System.out.println("  Scenario.scenario.size: " + Scenario.scenario.size());
-                    ConfidenceLevel = ConfidenceLevel *10;
-                    heapMemoryUsage = memoryMXBean.getHeapMemoryUsage();
+                else {
+                    System.out.println("ERROR");
+                }
+                // 将NewScenario 移动到 Scenario.scenario 减少内存开销
+
+                if(Scenario.scenario.isEmpty()){
+                    break;
+                }
+                if(ENABLE_PREDICTION_CONFIDENCE){
+                    System.out.println("Total Propability:" + Scenario.SumSituation() + " Time:" + Scenario.scenarioTime + "Total Abandon:" + AbandonSituationProbability+ "Total :" + (AbandonSituationProbability+ Scenario.SumSituation()));
+                }
+                if(ENABLE_PREDICTION_MEMORYUSED){
+                    MemoryMXBean memoryMXBean = ManagementFactory.getMemoryMXBean();
+                    // 获取堆内存的使用情况
+                    MemoryUsage heapMemoryUsage = memoryMXBean.getHeapMemoryUsage();
+                    System.out.println("Heap Memory Usage:");
                     System.out.println("  Used: " + heapMemoryUsage.getUsed() / 1024 / 1024 + " MB");
                     System.out.println("  Committed: " + heapMemoryUsage.getCommitted() / 1024 / 1024 + " MB");
-                    Runtime.getRuntime().gc();
-                    heapMemoryUsage = memoryMXBean.getHeapMemoryUsage();
-                    System.out.println("  Used: " + heapMemoryUsage.getUsed() / 1024 / 1024 + " MB");
-                    System.out.println("  Committed: " + heapMemoryUsage.getCommitted() / 1024 / 1024 + " MB");
+                    if(heapMemoryUsage.getUsed() / 1024 / 1024 > MaxUsedMemory){
+                        MaxUsedMemory = heapMemoryUsage.getUsed() / 1024 / 1024;
+                    }
+                    System.out.println("  ConfidenceLevel: " + ConfidenceLevel);
+                    // 超过24G裁剪情况
+                    if(heapMemoryUsage.getUsed() / 1024 / 1024 > 24000){// && currScenario.size()> 1000000){//1901200 && Scenario.scenario.size()> 1500000
+                        // System.out.println("  Scenario.scenario.size: " + currScenario.size());
+                        ConfidenceLevel = ConfidenceLevel *10;
+                        heapMemoryUsage = memoryMXBean.getHeapMemoryUsage();
+                        System.out.println("  Used: " + heapMemoryUsage.getUsed() / 1024 / 1024 + " MB");
+                        System.out.println("  Committed: " + heapMemoryUsage.getCommitted() / 1024 / 1024 + " MB");
+                        Runtime.getRuntime().gc();
+                        heapMemoryUsage = memoryMXBean.getHeapMemoryUsage();
+                        System.out.println("  Used: " + heapMemoryUsage.getUsed() / 1024 / 1024 + " MB");
+                        System.out.println("  Committed: " + heapMemoryUsage.getCommitted() / 1024 / 1024 + " MB");
+                    }
                 }
+                Scenario.scenario.remove(Scenario.scenarioTime);//*进入下一个间隔的结算
             }
+            Scenario.scenarioTime += SlotDuration;//*进入下一个间隔的结算
         }
         CheckQUEUEMESSAGESCHEDULED();
 
@@ -256,5 +262,28 @@ public class QueueingLengthPrediction {
         // 注意该条语句十分重要
         Runtime.getRuntime().gc();// 回收预测分析的内存，注意该条语句十分重要
         // 注意该条语句十分重要
+    }
+
+    // 计算情况的触发时间
+    public static int getTriggerTime(Situation situation){
+        int triggerTime = Scenario.scenarioTime + SlotDuration;
+        // 队列有消息则下一间隔触发服务
+        for (Queue<Situation.RelayingMessage> queue : situation.NetDevsQueue.values()) {
+            if(!queue.isEmpty()){
+                return triggerTime;
+            }
+        }
+        // 否则以最近发生的消息传输为触发时间
+        int Message_MIN = Integer.MAX_VALUE;
+        for (Situation.Transmission trans : situation.MessageProbability.values()) {
+            if(trans.time < Message_MIN){
+                Message_MIN = trans.time;
+            }
+        }
+        triggerTime = (int) (Math.ceil((double) Message_MIN / SlotDuration) * SlotDuration);
+        if(triggerTime < Scenario.scenarioTime + SlotDuration || triggerTime == Integer.MAX_VALUE){
+            System.out.println("ErrortriggerTime:" + triggerTime + "scenarioTime:" + Scenario.scenarioTime);
+        }
+        return triggerTime;
     }
 }

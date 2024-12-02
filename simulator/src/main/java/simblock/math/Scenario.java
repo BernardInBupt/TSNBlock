@@ -14,30 +14,31 @@ import static simblock.node.routing.AbstractRoutingTable.getIdOfNext;
 import static simblock.settings.SimulationConfiguration.*;
 
 public class Scenario {
-    public static final Set<Situation> scenario = new HashSet<Situation>();
+    public static int scenarioTime = 0;
+
+    public static final Map<Integer, Set<Situation>> scenario = new HashMap<Integer, Set<Situation>>();
 
     public Scenario(Situation startSituation) {
-        scenario.add(startSituation);
+        scenario.put(0, new HashSet<>());
+        scenario.get(0).add(startSituation);
     }
     // 计算当前情况覆盖总事件率
-    public static double SumSituation(){
+    public static double SumSituation() {
         double sumProbability = 0.0;
-        for (Situation situation : scenario) {
-            sumProbability += situation.SituationProbability;
-        }
-        return sumProbability;
-    }
 
-    // 计算当前情况覆盖总事件率
-    public static double SumSituationUnderCondition(){
-        double sumProbability = 0.0;
-        for (Situation situation : scenario) {
-            if(true){
-                sumProbability += situation.SituationProbability;
+        // 遍历 Map 中的每个键值对
+        for (Map.Entry<Integer, Set<Situation>> entry : scenario.entrySet()) {
+            Integer key = entry.getKey();           // 获取键
+            Set<Situation> situations = entry.getValue();  // 获取值，即 Set<Situation>
+
+            // 遍历 Set<Situation> 中的每个 Situation
+            for (Situation situation : situations) {
+                sumProbability += situation.SituationProbability;  // 累加 Situation 的概率
             }
         }
         return sumProbability;
     }
+
 
     // 计算下一个时刻的情况
     // 先入队，再出队。但是由于队长记录，不会计算刚入队请求的服务过程。
@@ -66,10 +67,15 @@ public class Scenario {
         }
         // 出队
         Set<Situation> situationsAfterServe = DeQueue(situation, NetDevQueueLength);
-        if (situationsAfterServe.iterator().next().consensusFlag){
-            for(Situation situationAfterServe :situationsAfterServe){
-                if(situationAfterServe.MessageProbability.isEmpty()&&situationAfterServe.ArrivedMessages.get(L).get(4).size() == NUM_OF_NODES){
-                    situationsAfterServe.remove(situationAfterServe);
+        if (!situationsAfterServe.isEmpty()){
+            if (situationsAfterServe.iterator().next().consensusFlag) {
+                // 使用 Iterator 安全删除符合条件的元素
+                Iterator<Situation> iterator = situationsAfterServe.iterator();
+                while (iterator.hasNext()) {
+                    Situation situationAfterServe = iterator.next();
+                    if (situationAfterServe.MessageProbability.isEmpty() && situationAfterServe.ArrivedMessages.get(L).get(4).size() == NUM_OF_NODES) {
+                        iterator.remove();  // 使用 Iterator 的 remove 方法来删除元素
+                    }
                 }
             }
         }
@@ -79,7 +85,7 @@ public class Scenario {
     private static Set<Situation> DeQueue(Situation OriginSituation, Map<Integer, Integer> NetDevQueueLength) {
         Set<Situation> NewSituations = new HashSet<Situation>();
         NewSituations.add(OriginSituation);// 按照每个交换机依次分裂
-        scenario.remove(OriginSituation);
+        scenario.get(scenarioTime).remove(OriginSituation);
         // 生成所有队列状态
         int OriginTime = OriginSituation.Time;
         for (Integer NetDevId : NetDevQueueLength.keySet()) {
@@ -206,7 +212,7 @@ public class Scenario {
     private static boolean EnQueue(Situation situation, Set<Situation>  FinishSituation) {
         Set<RelayingMessage> Messages = new HashSet<RelayingMessage>(situation.MessageProbability.keySet());
         for(RelayingMessage Message : Messages){
-            if(situation.MessageProbability.get(Message).time < situation.Time + SlotDuration){// 消息抵达 开始结算
+            if(situation.MessageProbability.get(Message).time <= situation.Time + SlotDuration){// 消息抵达 开始结算
                 // 接收到信息的节点
                 int IdOfNext = getIdOfNext(situation.MessageProbability.get(Message).lastId, Message.to.getNodeID());
                 // System.out.println("IdOfNext:" + IdOfNext);

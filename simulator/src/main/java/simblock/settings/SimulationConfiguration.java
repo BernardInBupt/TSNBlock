@@ -82,10 +82,14 @@ public class SimulationConfiguration {
     public static final boolean ENABLE_CQF_DEBUGGERLOG = false;// CQF测试信息
     public static final boolean ENABLE_CQF_WARNING = false;// 提起任务
     public static final boolean ENABLE_HOP_MEASURE = false;// 比较调度和实际时间
+    // SMR3Scheduling
     public static final boolean ENABLE_SCHEDULED_PHASE = false;// 调试调度的起始时间
+    public static final boolean ENABLE_preDDL_Alert = false;// CQF无法在一个周期内完成传输的超时提醒
+    // QueueingLengthPrediction
     public static final boolean ENABLE_PREDICTION_MEMORYUSED = false;// 预测时间的内存估计
     public static final boolean ENABLE_PREDICTION_CONFIDENCE = true;// 预测时间的概率估计
-    public static final boolean ENABLE_preDDL_Alert = false;// CQF无法在一个周期内完成传输的超时提醒
+    public static final boolean ENABLE_PREDICTION_CQFQUEUE = false;// 调试CQF队列
+
 
 
     /**
@@ -136,7 +140,7 @@ public class SimulationConfiguration {
      * The number of nodes participating in the blockchain network.
      */
     //TODO revert
-    public static int NUM_OF_NODES = 5;//00;//600;//800;//6000;
+    public static int NUM_OF_NODES = 10;//00;//600;//800;//6000;
     public static int L = 1;//主节点序号
     // public static final int NUM_OF_NODES = 600;//600;//800;//6000;
 
@@ -172,7 +176,7 @@ public class SimulationConfiguration {
     // public static final double QueuingConfidenceLevel = 0.00001;// 3sigma 99.57%
     public static final double QueuingConfidenceLevel = 0.1;// 3sigma 99%
 
-    public static final int SlotDuration = 10;// 时间段10mu
+    public static final int SlotDuration = 100;// 时间段10mu
     // public static final double mu = 0.25;//服务率 5次10mu 10 Mpps 的包转发速率大约需要 100 纳秒处理时间。
     public static final double Lambda = 1.0/NETDEVPROCESSDURATION;//服务率
     public static final int  ScheduleConvergence = 100;

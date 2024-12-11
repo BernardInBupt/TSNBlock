@@ -104,8 +104,23 @@ public abstract class End extends Node {
         }
 
     }
+    /**
+     * 标识类
+     */
     public String identify() {
         return "End";
+    }
+    /**
+     * 重置回起始状态,不改组网络
+     */
+    public void reset(){
+        super.reset();
+        this.balance = 0;
+        this.orphans.clear();
+        this.acceptedBlock.clear();
+        this.block = null;
+        this.TxnPool.clear();
+        this.TxnSet.clear();
     }
     /**
      * addBalance.

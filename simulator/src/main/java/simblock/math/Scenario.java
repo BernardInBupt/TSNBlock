@@ -6,6 +6,8 @@ import static java.lang.Math.ceil;
 import static simblock.math.PoissonProbability.poissonProbability;
 import static simblock.math.QueueingLengthPrediction.QUEUEMESSAGESCHEDULED;
 import static simblock.math.Situation.RelayingMessage;
+import static simblock.math.Situation.BipartiteQueue;
+
 
 import static simblock.node.node.Node.NODE_MAP;
 import static simblock.node.routing.AbstractRoutingTable.getDistance;
@@ -42,6 +44,24 @@ public class Scenario {
         }
         return sumProbability;
     }
+    public static double SumSituation(Set<Situation> NewSituations) {
+        double sumProbability = 0.0;
+
+        // 遍历 Map 中的每个键值对
+        for (Map.Entry<Integer, Set<Situation>> entry : scenario.entrySet()) {
+            Integer key = entry.getKey();           // 获取键
+            Set<Situation> situations = entry.getValue();  // 获取值，即 Set<Situation>
+
+            // 遍历 Set<Situation> 中的每个 Situation
+            for (Situation situation : situations) {
+                sumProbability += situation.SituationProbability;  // 累加 Situation 的概率
+            }
+        }
+        for(Situation situation : NewSituations) {
+            sumProbability += situation.SituationProbability;
+        }
+        return sumProbability;
+    }
 
 
     // 计算下一个时刻的情况
@@ -57,7 +77,7 @@ public class Scenario {
         // 入队
         ////
         EnQueue(situation, FinishSituations);
-        // 传输时间 出队的
+        // 传输时间 CQF出队的
         int transDuration = 1;
         if((ceil((double)(scenarioTime+1)/CYCLE)%2) == 0 && TimeOdd == true){//偶周期，偶进奇出
             MergeFlag = true;
@@ -89,13 +109,36 @@ public class Scenario {
                 Iterator<Situation> iterator = situationsAfterServe.iterator();
                 while (iterator.hasNext()) {
                     Situation situationAfterServe = iterator.next();
-                    if (situationAfterServe.MessageProbability.isEmpty() && situationAfterServe.ArrivedMessages.get(L).get(4).size() == NUM_OF_NODES) {
+                    if (situationAfterServe.MessageProbability.isEmpty() && areAllQueuesEmpty(situationAfterServe.NetDevsRecvQueue) && areAllCQFQueuesEmpty(situationAfterServe.CQFQueue) && situationAfterServe.ArrivedMessages.get(L).get(4).size() == NUM_OF_NODES) {
                         iterator.remove();  // 使用 Iterator 的 remove 方法来删除元素
                     }
                 }
             }
         }
         return situationsAfterServe;
+    }
+    public static boolean areAllCQFQueuesEmpty(Map<Integer, BipartiteQueue> CQFQueue) {
+        // 遍历 Map 中的每个 BipartiteQueue
+        for (BipartiteQueue queue : CQFQueue.values()) {
+            // 如果队列不为空，则返回 false
+            if (!queue.isEmpty()) {
+                return false;
+            }
+        }
+        // 如果所有队列都为空，则返回 true
+        return true;
+    }
+
+    public static boolean areAllQueuesEmpty(Map<Integer, Queue<RelayingMessage>> NetDevsRecvQueue) {
+        // 遍历 Map 中的每个队列
+        for (Queue<RelayingMessage> queue : NetDevsRecvQueue.values()) {
+            // 如果队列不为空，则返回 false
+            if (!queue.isEmpty()) {
+                return false;
+            }
+        }
+        // 如果所有队列都为空，则返回 true
+        return true;
     }
 
     private static Set<Situation> DeQueue(Situation OriginSituation, Map<Integer, Integer> NetDevQueueLength) {
@@ -131,7 +174,7 @@ public class Scenario {
             double SituationProbability = poissonProbability(Lambda,k,SlotDuration);
             if(k == currentQueueLength){
                 //// 完成所有的服务的概率是1减去其他情况
-                double ClearQueueProbability = 1.0;
+                double ClearQueueProbability = 1.0;//清除队列的概率
                 for (int a = 0; a < currentQueueLength; a++) {
                     double aPoissonProbability = poissonProbability(Lambda,a,SlotDuration);
                     if(aPoissonProbability>0 && aPoissonProbability<= 1.0){
@@ -147,7 +190,7 @@ public class Scenario {
             // 申请出队后队列的内存
             Map<Integer, Queue<RelayingMessage>> newNetDevsQueue = new HashMap<Integer, Queue<RelayingMessage>>();
             Map<Integer, Situation.BipartiteQueue> newCQFQueue = new HashMap<Integer, Situation.BipartiteQueue>();
-
+            // 复制多个交换机的队列
             for (Map.Entry<Integer, Queue<RelayingMessage>> entry : NetDevsQueue.entrySet()) {
                 Integer key = entry.getKey();
                 Queue<RelayingMessage> originalQueue = entry.getValue();
@@ -157,6 +200,7 @@ public class Scenario {
 
                 newNetDevsQueue.put(key, copiedQueue);
             }
+            // 复制多个交换机的CQF队列
             for (Map.Entry<Integer, Situation.BipartiteQueue> entry : CQFQueue.entrySet()) {
                 Integer key = entry.getKey();
                 Queue<RelayingMessage> originalOddQueue = entry.getValue().OddQueue;
@@ -188,8 +232,14 @@ public class Scenario {
                     }
                     double endQueueTime = QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).EndQueueTime;
                     if(endQueueTime < 1.0){
-                        endQueueTime = endQueueTime + situation.SituationProbability;// 不断积累达到概率，直到超过阈值
+                        // if(Message.phase==2&&Message.from.getNodeID()==2&&Message.to.getNodeID()==1){
+                        //     System.out.println("endQueueTime:" + endQueueTime + "situation.SituationProbability:" + situation.SituationProbability  + "|SituationProbability:" + SituationProbability + ",scenarioTime:" + scenarioTime);
+                        // }
+                        endQueueTime = endQueueTime + situation.SituationProbability * SituationProbability;// 不断积累达到概率，直到超过阈值
                         if(endQueueTime > (1.0 - QueuingConfidenceLevel)){
+                            // if(Message.phase==2&&Message.from.getNodeID()==2&&Message.to.getNodeID()==1){
+                            //     System.out.println("endQueueTime:" + endQueueTime);
+                            // }
                             QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).EndQueueTime = scenarioTime;
                         }
                         else{
@@ -265,16 +315,17 @@ public class Scenario {
     public static void mergeSituations(Set<Situation> scenario) {
         System.out.println("Merging Situations...Size:" + scenario.size());
         Set<Situation> situations = scenario;
-        Map<String, Situation> mergedSituationsMap = new HashMap<>();
+        Map<Integer, Situation> mergedSituationsMap = new HashMap<>();
 
         // 遍历所有情况，生成唯一的Key进行合并
         for (Situation situation : situations) {
-            String key = generateKey(situation);
+            int key = generateKey(situation);
+            // System.out.println("Key:" + key);
 
             // 如果该Key已经存在，合并Situation
             if (mergedSituationsMap.containsKey(key)) {
                 Situation existingSituation = mergedSituationsMap.get(key);
-                mergeSituations(existingSituation, situation);
+                // mergeSituations(existingSituation, situation);
                 existingSituation.SituationProbability += situation.SituationProbability;
             } else {
                 // 如果该Key不存在，直接放入Map
@@ -283,40 +334,63 @@ public class Scenario {
         }
         scenario.clear();
         scenario.addAll(mergedSituationsMap.values());
+        Runtime.getRuntime().gc();// 回收预测分析的内存，注意该条语句十分重要
         System.out.println("After Merged Situations...Size:" + scenario.size());
+        // if (scenarioTime >= 6 * CYCLE) {
+        //     // 使用 Iterator 安全删除符合条件的元素
+        //     System.out.println("Before Finish:" + scenario.iterator().next().MessageProbability.toString());
+        // }
     }
 
     // 为每个Situation对象生成唯一的Key（用于识别相同的对象）
-    private static String generateKey(Situation situation) {
+    private static int generateKey(Situation situation) {
         StringBuilder keyBuilder = new StringBuilder();
-
         // 为了识别相同的MessageProbability
-        keyBuilder.append(generateMessageKey(situation));
+        keyBuilder.append(generateMessageKey(situation.MessageProbability));
 
         // 为了识别相同的NetDevsRecvQueue
         keyBuilder.append(generateQueueKey(situation.NetDevsRecvQueue));
 
+
         // 为了识别相同的CQFQueue
         keyBuilder.append(generateCQFQueueKey(situation.CQFQueue));
-
-        return keyBuilder.toString();
+        if(ENABLE_PREDICTION_MESSAGESHOW){
+            System.out.println("MessageProbability:" + situation.MessageProbability.toString());
+            System.out.println("MessageProbability Key:" + generateMessageKey(situation.MessageProbability));
+            System.out.println("NetDevsRecvQueue:" + situation.NetDevsRecvQueue.toString());
+            System.out.println("NetDevsRecvQueue Key:" + generateQueueKey(situation.NetDevsRecvQueue));
+            System.out.println("CQFQueue:" + situation.CQFQueue.toString());
+            System.out.println("CQFQueue Key:" + generateCQFQueueKey(situation.CQFQueue));
+        }
+        return keyBuilder.toString().hashCode();
+        // int hashCode = 0;
+        // hashCode += situation.MessageProbability.hashCode();
+        // System.out.println("MessageProbability:" + situation.MessageProbability.toString());
+        // System.out.println("MessageProbability Key:" + situation.MessageProbability.hashCode());
+        // hashCode += situation.NetDevsRecvQueue.hashCode();
+        // System.out.println("NetDevsRecvQueue:" + situation.NetDevsRecvQueue.toString());
+        // System.out.println("NetDevsRecvQueue Key:" + situation.NetDevsRecvQueue.hashCode());
+        // hashCode += situation.CQFQueue.hashCode();
+        // System.out.println("CQFQueue:" + situation.CQFQueue.toString());
+        // System.out.println("CQFQueue Key:" + situation.CQFQueue.hashCode());
+        // return hashCode;
     }
 
     // 生成MessageProbability的Key
-    private static String generateMessageKey(Situation situation) {
+    private static int generateMessageKey(Map<RelayingMessage, Situation.Transmission> MessageProbability) {
         StringBuilder keyBuilder = new StringBuilder();
 
         // 生成MessageProbability中的每个键值对的标识符
-        for (Map.Entry<RelayingMessage, Situation.Transmission> entry : situation.MessageProbability.entrySet()) {
+        for (Map.Entry<RelayingMessage, Situation.Transmission> entry : MessageProbability.entrySet()) {
             keyBuilder.append(entry.getKey().toString())
                     .append(entry.getValue().toString());
         }
 
-        return keyBuilder.toString();
+        return keyBuilder.toString().hashCode();
     }
 
     // 生成队列的Key
-    private static String generateQueueKey(Map<Integer, ? extends Queue<RelayingMessage>> queueMap) {
+    private static int generateQueueKey(Map<Integer, ? extends Queue<RelayingMessage>> queueMap) {
         StringBuilder keyBuilder = new StringBuilder();
 
         for (Map.Entry<Integer, ? extends Queue<RelayingMessage>> entry : queueMap.entrySet()) {
@@ -325,10 +399,10 @@ public class Scenario {
                     .append(entry.getValue().hashCode());
         }
 
-        return keyBuilder.toString();
+        return keyBuilder.toString().hashCode();
     }
     // 为CQFQueue生成唯一的Key
-    private static String generateCQFQueueKey(Map<Integer, Situation.BipartiteQueue> CQFQueue) {
+    private static int generateCQFQueueKey(Map<Integer, Situation.BipartiteQueue> CQFQueue) {
         StringBuilder keyBuilder = new StringBuilder();
 
         for (Map.Entry<Integer, Situation.BipartiteQueue> entry : CQFQueue.entrySet()) {
@@ -337,7 +411,7 @@ public class Scenario {
                     .append(generateQueueContentKey(entry.getValue().EvenQueue)); // 合并EvenQueue
         }
 
-        return keyBuilder.toString();
+        return keyBuilder.toString().hashCode();
     }
 
     // 生成队列内容的Key（确保队列顺序一致）

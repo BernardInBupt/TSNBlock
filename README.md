@@ -45,3 +45,13 @@ BUPT E-mail: a1696179007@163.com
 ## simulator/build/classes/java/main是输出文件的地址
 ## SMR3Scheduling是实现调度的代码
 ## 调试任务时请另辟蹊径去找Timer中runTask函数
+
+
+# 错误记录
+## 反射构造函数调用
+>NewNetDev = (NetDev) Class.forName(NETDEV).getConstructor(int.class, int.class, String.class, int.class).newInstance(
+>numNodes + regionID, regionID , NETDEVTABLE, regionSizeList.get(0)); 
+> 
+>出错Exception in thread "main" java.lang.ClassFormatError: Incompatible magic value 0 in class file simblock/node/task/Task
+>
+>使用 gradle clean build

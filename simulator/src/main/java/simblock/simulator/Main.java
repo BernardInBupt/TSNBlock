@@ -33,6 +33,7 @@ import simblock.math.HeuristicAlgorithms.SimulatedGeneticAnnealing;
 import simblock.math.QueueingLengthPrediction;
 import simblock.math.RealTimeLineChart;
 import simblock.node.SMR3Scheduling;
+import simblock.node.consensus.PBFT;
 import simblock.node.node.*;
 import simblock.node.structure.Block;
 import simblock.node.structure.PoW_GHOSTBlock;
@@ -258,7 +259,6 @@ public class Main {
      * The entry point.
      */
     public static void main(String[] args) {
-        boolean BitcoinMode = false;
         OutFileInitial(BitcoinMode);
         boolean OnceFlag = true;// 一次性标签
         while(OnceFlag && NUM_OF_NODES<=100){// 从最小个节点数模拟到最大个节点数
@@ -341,46 +341,11 @@ public class Main {
                 //************************************//
                 //************************************//
                 //************************************//
-                else{
-                    NODE_CONSENSUS_TEXT_FILE.println("SimulatedSendMes NodeNumber: " + NUM_OF_NODES);
-                    for (Map.Entry<Block, Map<ElectEnd, Long>> BlockEntry : NodeConsensus.entrySet()) {
-                        for (Map.Entry<ElectEnd, Long> NodeEntry : BlockEntry.getValue().entrySet()) {
-                            // DEBUGGER_TEXT_FILE.println("Block: " + BlockEntry.getKey() + "\t, Consensus Node Num: " + BlockEntry.getValue().size());
-                            NODE_CONSENSUS_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES +  "Epoch: " + SimulationEpoch + "Consensus Time: " + NodeEntry.getValue() );
-                        }
-                    }
-                    NODE_CONSENSUS_TEXT_FILE.flush();
-                    BLOCK_CONSENSUS_TEXT_FILE.println("SimulatedSendMes NodeNumber: " + NUM_OF_NODES);
-                    for (Map.Entry<Block, Long> BlockEntry : BlockConsensus.entrySet()) {
-                        BLOCK_CONSENSUS_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES + "Epoch: " + SimulationEpoch + "Block Consensus Time: " + BlockEntry.getValue() );
-                    }
-                    BLOCK_CONSENSUS_TEXT_FILE.flush();
-                    RETRANSMISSION_TEXT_FILE.println("SimulatedSendMes NodeNumber: " + NUM_OF_NODES);
-                    RETRANSMISSION_TEXT_FILE.println("SimulatedSendMes Times: " + getSimulatedSendMesTimes() );
-                    RETRANSMISSION_TEXT_FILE.println("SimulatedResendMes Times: " + getSimulatedResendMesTimes() );
-                    RETRANSMISSION_TEXT_FILE.println("ReSend Rate: " + (double)getSimulatedResendMesTimes()/getSimulatedSendMesTimes() );
-                    RETRANSMISSION_TEXT_FILE.println("OverTimeTimes:" + OverTimeTimes);
-                    RETRANSMISSION_TEXT_FILE.println("MAXCQFQueueLength:" + DNNetDev.MAXCQFQueueLength);
-                    RETRANSMISSION_TEXT_FILE.println("MAXOutputQueueTime:" + DNNetDev.MAXOutputQueueTime);
-                    RETRANSMISSION_TEXT_FILE.println("MAXInputQueueDelay:" + BENetDev.MAXInputQueueDelay);
-                    RETRANSMISSION_TEXT_FILE.println("CYCLE:" + CYCLE);
-                    RETRANSMISSION_TEXT_FILE.flush();
+                else if(PBFTMode){
+                    PBFTLog();
                 }
                 //For multiEpoch
-                resetTask();
-                clearNode();
-                NodeConsensus.clear();
-                BlockConsensus.clear();
-                // NetWork createRoutingTable(int size) 不需要处理
-                // Schedule
-                messageScheduled.clear();//constructPBFTNetworkWithAllNodes()会初始化
-                LeaderRaiseTime = 0;
-                OverTimeTimes = 0;
-                DNNetDev.MAXCQFQueueLength = 0;
-                DNNetDev.MAXOutputQueueTime = 0;
-                BENetDev.MAXInputQueueDelay = 0;
-                resetSimulatedSendMesTimes();
-                resetSimulatedResendMesTimes();
+                ResetSimulator();
                 End = System.currentTimeMillis();
                 System.out.println("NodeNumber: " + NUM_OF_NODES + "The " + SimulationEpoch + " Epoch finished,End timestamp:"+ End + " cost:" + (End-start));
                 DEBUGGER_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + " Epoch finished,End timestamp:"+ End + " cost:" + (End-start));
@@ -573,7 +538,72 @@ public class Main {
         return Math.max((int) (r * STDEV_OF_MINING_POWER + AVERAGE_MINING_POWER), 1);
     }
 
-
+    // 打印PBFT有关信息
+    public static void PBFTLog(){
+        NODE_CONSENSUS_TEXT_FILE.println("SimulatedSendMes NodeNumber: " + NUM_OF_NODES);
+        for (Map.Entry<Block, Map<ElectEnd, Long>> BlockEntry : NodeConsensus.entrySet()) {
+            for (Map.Entry<ElectEnd, Long> NodeEntry : BlockEntry.getValue().entrySet()) {
+                // DEBUGGER_TEXT_FILE.println("Block: " + BlockEntry.getKey() + "\t, Consensus Node Num: " + BlockEntry.getValue().size());
+                NODE_CONSENSUS_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES +  "Epoch: " + SimulationEpoch + "Consensus Time: " + NodeEntry.getValue() );
+            }
+        }
+        NODE_CONSENSUS_TEXT_FILE.flush();
+        BLOCK_CONSENSUS_TEXT_FILE.println("SimulatedSendMes NodeNumber: " + NUM_OF_NODES);
+        for (Map.Entry<Block, Long> BlockEntry : BlockConsensus.entrySet()) {
+            BLOCK_CONSENSUS_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES + "Epoch: " + SimulationEpoch + " Height: " + BlockEntry.getKey().getHeight() + "Block Consensus Time: " + BlockEntry.getValue() );
+        }
+        BLOCK_CONSENSUS_TEXT_FILE.flush();
+        RETRANSMISSION_TEXT_FILE.println("SimulatedSendMes NodeNumber: " + NUM_OF_NODES);
+        RETRANSMISSION_TEXT_FILE.println("SimulatedSendMes Times: " + getSimulatedSendMesTimes() );
+        RETRANSMISSION_TEXT_FILE.println("SimulatedResendMes Times: " + getSimulatedResendMesTimes() );
+        RETRANSMISSION_TEXT_FILE.println("ReSend Rate: " + (double)getSimulatedResendMesTimes()/getSimulatedSendMesTimes() );
+        RETRANSMISSION_TEXT_FILE.println("OverTimeTimes:" + OverTimeTimes);
+        RETRANSMISSION_TEXT_FILE.println("MAXCQFQueueLength:" + DNNetDev.MAXCQFQueueLength);
+        RETRANSMISSION_TEXT_FILE.println("MAXOutputQueueTime:" + DNNetDev.MAXOutputQueueTime);
+        RETRANSMISSION_TEXT_FILE.println("MAXInputQueueDelay:" + BENetDev.MAXInputQueueDelay);
+        RETRANSMISSION_TEXT_FILE.println("CYCLE:" + CYCLE);
+        RETRANSMISSION_TEXT_FILE.flush();
+    }
+    // 重置仿真器，但不重置网络
+    public static void HotResetSimulator(){
+        for (Node node : NODE_MAP.values()) {
+            if(Objects.equals(node.identify(), "End")){
+                ((End)node).reset();
+            }else if(Objects.equals(node.identify(), "NetDev")){
+                ((NetDev)node).reset();
+            }
+            else {
+                System.out.println("Error");
+            }
+        }
+        resetTask();
+        NodeConsensus.clear();
+        BlockConsensus.clear();
+        LeaderRaiseTime = 0;
+        OverTimeTimes = 0;
+        DNNetDev.MAXCQFQueueLength = 0;
+        DNNetDev.MAXOutputQueueTime = 0;
+        BENetDev.MAXInputQueueDelay = 0;
+        resetSimulatedSendMesTimes();// 发送计数器
+        resetSimulatedResendMesTimes();// 发送计数器
+    }
+    // 重置仿真器，并准备重置网络
+    public static void ResetSimulator(){
+        resetTask();
+        clearNode();
+        NodeConsensus.clear();
+        BlockConsensus.clear();
+        // NetWork createRoutingTable(int size) 不需要处理
+        // Schedule
+        messageScheduled.clear();//constructPBFTNetworkWithAllNodes()会初始化
+        LeaderRaiseTime = 0;
+        OverTimeTimes = 0;
+        DNNetDev.MAXCQFQueueLength = 0;
+        DNNetDev.MAXOutputQueueTime = 0;
+        BENetDev.MAXInputQueueDelay = 0;
+        resetSimulatedSendMesTimes();
+        resetSimulatedResendMesTimes();
+    }
     /**
      * Construct network with the provided number of nodes.
      *
@@ -589,6 +619,7 @@ public class Main {
         int regionID = 1;
         NetDev newNetDev = null;
         try {
+            System.out.println("NETDEV " + NETDEV + " ,NETDEVTABLE:"+NETDEVTABLE);
             newNetDev = (NetDev) Class.forName(NETDEV).getConstructor(
                     int.class, int.class, String.class, int.class).newInstance(
                             numNodes + regionID, regionID , NETDEVTABLE, regionSizeList.get(0));
@@ -715,12 +746,12 @@ public class Main {
                     QueueingLengthPrediction.main(LASTMessageScheduled);
                     endSchedulingTime = System.currentTimeMillis();
                     System.out.println("2Total QueueingLengthPrediction time taken: " + (endSchedulingTime - startSchduTime));
-                    //*根据排队时间预测重新完成STA调度
-                    messageScheduled_reset(messageScheduled);// TODO 原本是init
-                    startSchduTime = System.currentTimeMillis();
-                    SMR3Scheduling.main((int) PBFTBLOCKINTERVAL, true);
-                    endSchedulingTime = System.currentTimeMillis();
-                    System.out.println("3Total SMR3Scheduling time taken: " + (endSchedulingTime - startSchduTime));
+                    // //*根据排队时间预测重新完成STA调度
+                    // messageScheduled_reset(messageScheduled);// TODO 原本是init
+                    // startSchduTime = System.currentTimeMillis();
+                    // SMR3Scheduling.main((int) PBFTBLOCKINTERVAL, true);
+                    // endSchedulingTime = System.currentTimeMillis();
+                    // System.out.println("3Total SMR3Scheduling time taken: " + (endSchedulingTime - startSchduTime));
                 }
             }
         }else{
@@ -900,6 +931,16 @@ public class Main {
     public static int positiveDifferenceSquare(int a, int b) {
         int difference = a - b;
         return difference > 0 ? difference * difference : 0;
+    }
+
+    /**
+     * 计算两个数的距离
+     * @param a 参数1
+     * @param b 参数2
+     */
+    public static double DifferenceSquare(double a, double b) {
+        double difference = a - b;
+        return difference * difference;
     }
 
     /**

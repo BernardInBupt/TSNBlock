@@ -41,8 +41,16 @@ public abstract class Node {
         this.regionID = regionID;
         NODE_MAP.put(nodeID, this);
     }
+    /**
+     * 标识类
+     */
     public String identify() {
         return "Node";
+    }
+    /**
+     * 重置回起始状态,不改组网络
+     */
+    public void reset(){
     }
     /**
      * Gets the node id.

@@ -1,18 +1,22 @@
 package simblock.math;
 
+import simblock.math.HeuristicAlgorithms.CompareSets;
 import simblock.node.SMR3Scheduling.Request;
 import simblock.node.SMR3Scheduling.ScheduledRequest;
 
 import simblock.node.node.End;
+import simblock.node.structure.Block;
 
 import java.util.*;
 
 import static simblock.math.QueueingLengthPrediction.OLDMESSAGESCHEDULED;
+import static simblock.node.node.ElectEnd.BlockConsensus;
 import static simblock.node.node.Node.NODE_MAP;
 import static simblock.node.routing.AbstractRoutingTable.*;
 import static simblock.node.routing.AbstractRoutingTable.distanceGraph_Node;
 import static simblock.settings.SimulationConfiguration.*;
 import static simblock.settings.SimulationConfiguration.NUM_OF_NODES;
+import static simblock.simulator.Main.DifferenceSquare;
 
 public class Situation {
     // TODO 因为合并所以临时取消final
@@ -21,6 +25,7 @@ public class Situation {
 
     // public final int Time;
     public boolean consensusFlag = false;// 标识是否完成共识
+    // 初始化情况函数会重置静态变量
     public static double AbandonSituationProbability = 0.0;
     public static TreeMap<Integer, Double> ConsensusTimeDistribution = new TreeMap<>();
 
@@ -50,6 +55,10 @@ public class Situation {
         public BipartiteQueue(Queue<RelayingMessage>  OddQueue, Queue<RelayingMessage>  EvenQueue) {
             this.OddQueue = OddQueue;
             this.EvenQueue = EvenQueue;
+        }
+        // 判断奇偶队列是否都为空
+        public boolean isEmpty() {
+            return (OddQueue.isEmpty() && EvenQueue.isEmpty());
         }
         @Override
         public String toString() {
@@ -93,6 +102,23 @@ public class Situation {
             super(from, to, phase, dataSize, startTime, completeTime, delay, scheduledRequest);
             // this.lastNodeId = lastNodeId;
         }
+        @Override
+        public boolean equals(Object o) {
+            // 如果是同一个对象，直接返回 true
+            if (this == o) return true;
+            // 如果是不同类型的对象，返回 false
+            if (o == null || getClass() != o.getClass()) return false;
+            RelayingMessage that = (RelayingMessage) o;
+            // 比较字段
+            return from.getNodeID() == that.from.getNodeID() && to.getNodeID() == that.to.getNodeID() && phase == that.phase;
+        }
+
+        @Override
+        public int hashCode() {
+            // 使用字段的哈希码组合生成哈希值
+            return Objects.hash(from.getNodeID(), to.getNodeID(), phase);
+        }
+        @Override
         public String toString() {
             return "{" +
                     this.from.getNodeID() +
@@ -101,6 +127,7 @@ public class Situation {
                     '}';
         }
     }
+    // 初始化情况函数会重置静态变量
     public Situation(Map<RelayingMessage, Transmission> MessageProbability, Double SituationProbability, Set<Integer> NetDevSet) {
         AbandonSituationProbability = 0.0;
         ConsensusTimeDistribution = new TreeMap<>();
@@ -286,5 +313,36 @@ public class Situation {
         ConsensusTimeDistribution.forEach((key, value) ->
                 System.out.printf("x = %d, P(x) = %.5f\n", key, value));
     }
+
+    public static double LossConsensusTimeDistribution(){
+        double LossConsensus = 0.0;
+        for (Map.Entry<Integer, Double> entry : ConsensusTimeDistribution.entrySet()) {
+            int PreTime = entry.getKey();// 预测共识时间
+            double Pro = entry.getValue();// 概率分布
+            System.out.printf("x = %d, P(x) = %.5f%n", PreTime, Pro);
+            for (Map.Entry<Block, Long> BlockEntry : BlockConsensus.entrySet()) {
+                long SimulationConsens = BlockEntry.getValue();// 仿真的共识时间
+                LossConsensus += DifferenceSquare(PreTime, SimulationConsens) * Pro;
+            }
+        }
+        return LossConsensus;
+    }
+    public static int GetCDFromConsensusTimeDistribution(){
+        int CD = 0;
+        double sumPro = 0.0;
+        for (Map.Entry<Integer, Double> entry : ConsensusTimeDistribution.entrySet()) {
+            int PreTime = entry.getKey();
+            double Pro = entry.getValue();
+            if(PreTime > CD){
+                CD = PreTime;
+            }
+            sumPro += Pro;
+            if(sumPro > CONFIDENCE_CD){
+                break;
+            }
+        }
+        return CD;
+    }
+
 }
 

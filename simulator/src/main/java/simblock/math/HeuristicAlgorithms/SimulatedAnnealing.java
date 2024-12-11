@@ -6,6 +6,7 @@ import java.util.*;
 
 import static simblock.math.QueueingLengthPrediction.QUEUEMESSAGESCHEDULED;
 import static simblock.math.RealTimeLineChart.updateChart;
+import static simblock.math.Situation.*;
 import static simblock.node.node.Node.NODE_MAP;
 import static simblock.settings.SimulationConfiguration.L;
 import static simblock.settings.SimulationConfiguration.SHUFFLERATIO;
@@ -115,8 +116,13 @@ public class SimulatedAnnealing {
         double temperature = initialTemperature;
         scheduleProcess();
         MESSAGEQUEUETIME_reset();
-        PropagationMain();
-        double BestLoss = QueueTimeLoss(QUEUEMESSAGESCHEDULED, MESSAGEQUEUETIME);
+        PropagationMain();// 仿真
+        PBFTLog();// 打印
+        HotResetSimulator();// 重启
+        double BestLoss = QueueTimeLoss(QUEUEMESSAGESCHEDULED, MESSAGEQUEUETIME) * //排队惩罚
+                LossConsensusTimeDistribution() * //预测时间差距惩罚
+                GetCDFromConsensusTimeDistribution();//预测时间大小代价
+        // ConsensusTimeDistribution
         double currentEnergy = BestLoss;
         // 更新图表
         updateChart(currentEnergy);
@@ -131,8 +137,12 @@ public class SimulatedAnnealing {
 
             // 如果新解比当前解好，则直接接受新解
             // TODO Loss的相反数就是Energy
-            PropagationMain();// MESSAGEQUEUETIME
-            double newLoss = QueueTimeLoss(QUEUEMESSAGESCHEDULED, MESSAGEQUEUETIME);
+            PropagationMain();// 仿真// MESSAGEQUEUETIME
+            PBFTLog();// 打印
+            HotResetSimulator();// 重启
+            double newLoss = QueueTimeLoss(QUEUEMESSAGESCHEDULED, MESSAGEQUEUETIME) * //排队惩罚
+                    LossConsensusTimeDistribution() * //预测时间差距惩罚
+                    GetCDFromConsensusTimeDistribution();//预测时间大小代价
             double newEnergy = newLoss;
 
             if (newEnergy < currentEnergy) {

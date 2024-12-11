@@ -20,9 +20,14 @@ package simblock.settings;
  * The type Simulation configuration allows for specific simulation instance configuration.
  */
 public class SimulationConfiguration {
+
+    // TODO 共识模式。暂时只影响初始化和打印。
+    public static final boolean BitcoinMode = false;
+    public static final boolean PBFTMode = true;
+
     public static final int TIMECONSTANT = 1000;// 时间基数，注意该常数是个冗余设计，在当前时间基数下1表示microsecond
     public static final int MAKEVOTEPROCESSDURATION = 0;
-    public static final int NETDEVPROCESSDURATION = 3;
+    public static final int NETDEVPROCESSDURATION = 1;
     public static final int NETDEVOUTPUTDELAY = 2;//为了防止下跳处理溢出，加入该值。相当于模拟门控电路的最小时隙。一般为NETDEVPROCESSDURATION两倍。10 20
     public static final int INF = 999999 * TIMECONSTANT;// 无穷的常数
     public static int CYCLE = 10 * TIMECONSTANT;// CQF Cycle
@@ -88,7 +93,9 @@ public class SimulationConfiguration {
     // QueueingLengthPrediction
     public static final boolean ENABLE_PREDICTION_MEMORYUSED = false;// 预测时间的内存估计
     public static final boolean ENABLE_PREDICTION_CONFIDENCE = true;// 预测时间的概率估计
-    public static final boolean ENABLE_PREDICTION_CQFQUEUE = false;// 调试CQF队列
+    public static final boolean ENABLE_PREDICTION_CQFQUEUE = false;// 预测时间的调试CQF队列
+    public static final boolean ENABLE_PREDICTION_MESSAGESHOW = false;// 预测时间的消息追踪
+
 
 
 
@@ -140,7 +147,7 @@ public class SimulationConfiguration {
      * The number of nodes participating in the blockchain network.
      */
     //TODO revert
-    public static int NUM_OF_NODES = 10;//00;//600;//800;//6000;
+    public static int NUM_OF_NODES = 15;//00;//600;//800;//6000;
     public static int L = 1;//主节点序号
     // public static final int NUM_OF_NODES = 600;//600;//800;//6000;
 
@@ -162,26 +169,24 @@ public class SimulationConfiguration {
     // 置信区间
     public static final double ConfidenceInterval = 0.9973;
     // 概率精度：置信水平，低于该概率的情况被忽略
-    // public static final int SlotDuration = 100
-    // 0.0000001-50-0.5-30 fail 11600
-    // 0.0000001-10-1-20 fail 11230
-    // 0.0000001-20-1-20 fail 15380
-    // 0.0000001-30-1-20 MaxUsed: cost:3129373
-    // 0.0000001-30-1-30 fail 23490
-    // 0.00000001置信概率-30时间段-1服务率-20节点数 99.3367% MaxUsed:27837 MB cost:33538125
-    // 0.00000001-5-1-10 fail 9025
-    // 0.00000001-20-1-10 fail 15250
-    // 0.00000001-10-1-10-CQF fail 22220
-    public static double ConfidenceLevel = 0.00000001;
-    // public static final double QueuingConfidenceLevel = 0.00001;// 3sigma 99.57%
-    public static final double QueuingConfidenceLevel = 0.1;// 3sigma 99%
+    // Double.MAX_VALUE: 1.7976931348623157E308
+    // Double.MIN_VALUE: 4.9E-324
+    // 1/3 as double: 0.3333333333333333
+    // 1/3 as double: 0.000000001
+    // Original number: 1.2345678901234567
+    public static double ConfidenceLevel = 0.000000001;
+    public static final double CONFIDENCE_CD = 0.01;
+    // 排队时间统计的置信概率，高于该值时记录排队时间// 3sigma 99.57%
+    // public static final double QueuingConfidenceLevel = 0.005;// 3sigma 99%
+    public static final double QueuingConfidenceLevel = 0.01;// 3sigma 99%
 
-    public static final int SlotDuration = 100;// 时间段10mu
+    public static final int SlotDuration = 1;// 时间段10mu
     // public static final double mu = 0.25;//服务率 5次10mu 10 Mpps 的包转发速率大约需要 100 纳秒处理时间。
     public static final double Lambda = 1.0/NETDEVPROCESSDURATION;//服务率
     public static final int  ScheduleConvergence = 100;
+    public static final int SET_MAXITERATION = 100;// 时间段10mu
 
-    public static double SHUFFLERATIO = 0.5;//模拟退火算法打乱的比例
+    public static double SHUFFLERATIO = 0.3;//模拟退火算法打乱的比例
 
 
     // 广播方式 暂时没用

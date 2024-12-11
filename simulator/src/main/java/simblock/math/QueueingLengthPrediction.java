@@ -194,21 +194,31 @@ public class QueueingLengthPrediction {
         // 依次结算情况的分裂情况，但是会记录情况结算的触发时刻，完成一个间隔的结算会进行下一个间隔结算，直到完成结算
         while(!Scenario.scenario.isEmpty()&&(!Scenario.scenario.containsKey(scenarioTime)||Scenario.SumSituation()>0.1)){
             Set<Situation> NewScenario = new HashSet<Situation>();
-            // 将NewScenario 移动到 Scenario.scenario 减少内存开销
+            //* 将NewScenario 移动到 Scenario.scenario 减少内存开销
             if(Scenario.scenario.containsKey(scenarioTime)){
+
                 for(int time = scenarioTime-SlotDuration;time > 0; time-=SlotDuration){
                     if(Scenario.scenario.containsKey(time)) {
-                        System.out.println(Scenario.scenario.get(time));
+                        System.out.println("Error ScenarioTimeTrigger"+Scenario.scenario.get(time));
                     }
                 }
                 Set<Situation> currScenario = Scenario.scenario.get(scenarioTime);
+                //* TIMECOST 0
+                long ScenarioStart = System.currentTimeMillis();
                 while(!currScenario.isEmpty()){
-                    NewScenario.addAll(Scenario.NetSlotSituation(currScenario.iterator().next(), FinishSituations));
+                    NewScenario.addAll(NetSlotSituation(currScenario.iterator().next(), FinishSituations));
                 }
-                // if(MergeFlag){
-                //     MergeFlag = false;
-                //     mergeSituations(NewScenario);
-                // }
+                System.out.println("Total Propability:" + Scenario.SumSituation(NewScenario));
+                long ScenarioEnd = System.currentTimeMillis();
+                // System.out.println("TimeCost:"+(ScenarioEnd-ScenarioStart));
+
+                if(ScenarioEnd - ScenarioStart > 1000){//每轮不超过10s
+                    mergeSituations(NewScenario);// 这里JAVA参数是指针
+                }
+                if(MergeFlag){
+                    MergeFlag = false;
+                    mergeSituations(NewScenario);// 这里JAVA参数是指针
+                }
                 if((ceil((double)(scenarioTime+1)/CYCLE)%2) == 0 && TimeOdd == true){//偶周期，偶进奇出
                     TimeOdd = false;//最近不为奇周期
                 }else if((ceil((double)(scenarioTime+1)/CYCLE)%2) == 1 && TimeOdd == false){//奇周期，奇进偶出
@@ -231,7 +241,7 @@ public class QueueingLengthPrediction {
                                 Scenario.scenario.get(InsertTime).add(ASituation);
                             }
                         }else{
-                            System.out.println("InsertTime:"+InsertTime);
+                            System.out.println("Error InsertTime:"+InsertTime);
                         }
                         NewScenario.remove(ASituation);
                     }
@@ -239,13 +249,14 @@ public class QueueingLengthPrediction {
                 else {
                     System.out.println("ERROR");
                 }
-                // 将NewScenario 移动到 Scenario.scenario 减少内存开销
+
+                //* 将NewScenario 移动到 Scenario.scenario 减少内存开销
 
                 if(Scenario.scenario.isEmpty()){
                     break;
                 }
                 if(ENABLE_PREDICTION_CONFIDENCE){
-                    System.out.println("Total Propability:" + Scenario.SumSituation() + " Time:" + scenarioTime + "Total Abandon:" + AbandonSituationProbability+ "Total :" + (AbandonSituationProbability+ Scenario.SumSituation()));
+                    System.out.println("Total Propability:" + Scenario.SumSituation() + " Time:" + scenarioTime + "Total Abandon:" + AbandonSituationProbability+ "TimeCost :" + (ScenarioEnd - ScenarioStart));
                 }
                 if(ENABLE_PREDICTION_MEMORYUSED){
                     MemoryMXBean memoryMXBean = ManagementFactory.getMemoryMXBean();
@@ -273,6 +284,7 @@ public class QueueingLengthPrediction {
                 }
                 Scenario.scenario.remove(scenarioTime);//*进入下一个间隔的结算
             }
+
             scenarioTime += SlotDuration;//*进入下一个间隔的结算
         }
         CheckQUEUEMESSAGESCHEDULED();
@@ -299,18 +311,19 @@ public class QueueingLengthPrediction {
         // 否则以最近发生的消息传输为触发时间
         // System.out.println("MessageList:"+situation.MessageProbability.toString());
         int Message_MIN = Integer.MAX_VALUE;
-        triggerTime = Message_MIN;
         if((ceil((double)(scenarioTime+1)/CYCLE)%2) == 0){//当前是偶周期，当前是偶进奇出，下一周期是偶出
             for (int NetDevID : situation.CQFQueue.keySet()) {
                 if(!situation.CQFQueue.get(NetDevID).EvenQueue.isEmpty()) {
-                    triggerTime =(int) (Math.ceil((double) scenarioTime / CYCLE) * CYCLE);// 下一个周期开始就触发输出
+                    Message_MIN =(int) (Math.ceil((double) (scenarioTime+1) / CYCLE) * CYCLE);// 下一个周期开始就触发输出
+                    // System.out.println("Cycle Message_MIN:" + Message_MIN);
                     break;
                 }
             }
         }else{//奇周期
             for (int NetDevID : situation.CQFQueue.keySet()) {
                 if(!situation.CQFQueue.get(NetDevID).OddQueue.isEmpty()) {
-                    triggerTime =(int) (Math.ceil((double) scenarioTime / CYCLE) * CYCLE);// 下一个周期开始就触发输出
+                    Message_MIN =(int) (Math.ceil((double) (scenarioTime+1) / CYCLE) * CYCLE);// 下一个周期开始就触发输出
+                    // System.out.println("Cycle Message_MIN:" + Message_MIN);
                     break;
                 }
             }
@@ -318,12 +331,23 @@ public class QueueingLengthPrediction {
         if(!situation.MessageProbability.isEmpty()){
             for (Situation.Transmission trans : situation.MessageProbability.values()) {
                 if(trans.time < Message_MIN){
+                    // System.out.println("Trans Message_MIN:" + Message_MIN);
                     Message_MIN = trans.time;
                 }
             }
-            triggerTime = (int) (Math.ceil((double) Message_MIN / SlotDuration) * SlotDuration);
-            if(triggerTime < scenarioTime + SlotDuration || triggerTime == Integer.MAX_VALUE){
-                System.out.println("Error triggerTime:" + triggerTime + "scenarioTime:" + scenarioTime);
+        }
+        // System.out.println("Message_MIN:" + Message_MIN);
+        triggerTime = (int) (Math.ceil((double) Message_MIN / SlotDuration) * SlotDuration);
+        if(triggerTime < scenarioTime + SlotDuration || triggerTime == Integer.MAX_VALUE){//TODO  触发时间不能小于scenarioTime + SlotDuration
+        // if(triggerTime < scenarioTime || triggerTime == Integer.MAX_VALUE){
+            // TODO 首轮和次轮的环境不一样
+            System.out.println("Error triggerTime:" + triggerTime + "scenarioTime:" + scenarioTime);
+            // 检查是否有一个对象的 time 字段为 "Cycle"
+            boolean hasCycleTime = situation.MessageProbability.values().stream().anyMatch(msg -> msg.time == scenarioTime);  // 判断 time 是否为 "Cycle"
+            if (hasCycleTime) {
+                System.out.println("Found a message with time = Cycle");
+            } else {
+                System.out.println("No message with time = Cycle");
             }
         }
         // System.out.println("triggerTime:"+triggerTime);

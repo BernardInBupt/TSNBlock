@@ -63,6 +63,22 @@ public class BENetDev extends NetDev {
         outputPortQueue = tempOutputPortQueue;
     }
     /**
+     * 重置回起始状态,不改组网络
+     */
+    public void reset(){
+        super.reset();
+        this.inputPortSelIndex = 0;
+        this.processStatus = false;
+        for (int i = 0; i < PORTQUEUESIZE; i++) {
+            this.inputPortQueue[i].clear();
+        }
+        for (int i = 0; i < PORTQUEUESIZE; i++) {
+            this.outputPortQueue[i].clear();
+        }
+        this.inputPortLogicQueue.clear();
+    }
+
+    /**
      * 接收的时间
      *
      * @param message the message

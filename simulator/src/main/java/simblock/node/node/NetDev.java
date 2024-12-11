@@ -13,7 +13,16 @@ public abstract class NetDev extends Node {
             e.printStackTrace();
         }
     }
+    /**
+     * 标识类
+     */
     public String identify() {
         return "NetDev";
+    }
+    /**
+     * 重置回起始状态,不改组网络
+     */
+    public void reset(){
+        super.reset();
     }
 }

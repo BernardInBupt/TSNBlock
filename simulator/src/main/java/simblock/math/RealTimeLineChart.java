@@ -13,14 +13,14 @@ import simblock.math.HeuristicAlgorithms.SimulatedAnnealing;
 import javax.swing.*;
 import java.awt.*;
 import java.util.Random;
-
+import static simblock.settings.SimulationConfiguration.SET_MAXITERATION;
 import static simblock.math.HeuristicAlgorithms.SimulatedAnnealing.simulatedAnnealing;
 
 public class RealTimeLineChart extends JFrame {
 
     private static XYSeries series;
     private static int iteration = 0; // 迭代计数
-    private static final int MAXITERATION = 1000; // 迭代上限
+    private static final int MAXITERATION = SET_MAXITERATION; // 迭代上限
 
 
     public RealTimeLineChart(String title) {

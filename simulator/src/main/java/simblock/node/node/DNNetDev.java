@@ -39,7 +39,19 @@ public class DNNetDev extends BENetDev {
             CQFOutputStatusTwin.put(i,false);
         }
     }
-
+    /**
+     * 重置回起始状态,不改组网络
+     */
+    public void reset(){
+        super.reset();
+        for (int i = 0; i < PORTQUEUESIZE; i++) {
+            this.outputPortQueueTwin[i].clear();
+        }
+        for (int i = 0; i < PORTQUEUESIZE; i++) {
+            CQFOutputStatus.put(i,false);
+            CQFOutputStatusTwin.put(i,false);
+        }
+    }
     /**
      * CQF版本：排队时间
      *
@@ -96,6 +108,7 @@ public class DNNetDev extends BENetDev {
             }
         }
     }
+
     public void doScheduledNetDevdeOutputQueueTask(AbstractScheduledTask task){
         boolean oddCycleStatus = ((getCurrentTime()/CYCLE)%2 == 0);
         AbstractMessageTask message = ((ScheduledNetDevdeOutputQueueTask) task).messageTask;

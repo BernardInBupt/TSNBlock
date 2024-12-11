@@ -230,7 +230,7 @@ public class ElectEnd extends End {
             return;
         }
         if(phase==3){//2
-            if(theVoteCount.get(Vote.getBlock()).get(phase)==((int)Math.floor(((NUM_OF_NODES-1)/3.0))*2)){
+            if(theVoteCount.get(Vote.getBlock()).get(phase)==((int)Math.floor(((NUM_OF_NODES-1)/3.0))*2)){//theVoteCount足够票数后BlockConsensus计票，BlockConsensus足够后BlockConsensus计时
                 receiveBlock((Block)Vote.getBlock());
                 if(ENABLE_DEBBUGER_LOG)DEBUGGER_TEXT_FILE.println("共识完成 节点"+this.nodeID+"完成时间："+getCurrentTime());
                 // 节点共识时间
@@ -238,6 +238,7 @@ public class ElectEnd extends End {
                 if(ENABLE_SCHEDULED_PHASE)DEBUGGER_TEXT_FILE.println("Simulation TO:"+this.nodeID+"phase3 end Time :" + (getCurrentTime()-LeaderRaiseTime));
                 // 区块共识时间
                 if(BlockConsensus.get((Block)Vote.getBlock()) == ((int)Math.floor(((NUM_OF_NODES-1)/3.0))+1) -1){// -1是因为后加
+                    // 检查调度是否准确
                     if(ENABLE_SCHEDULED_PHASE){
                         // Experiment the effect of input  and output Queue Delay
                         if(BlockPreTime - (getCurrentTime() - LeaderRaiseTime)>5*1000){
@@ -252,7 +253,7 @@ public class ElectEnd extends End {
                             SMR3Scheduling.main((int) PBFTBLOCKINTERVAL, false);
                         }
                     }
-                    BlockConsensus.put((Block)Vote.getBlock() , getCurrentTime() - LeaderRaiseTime);// TODO LeaderRaiseTime应该是请求的而不是节点的
+                    BlockConsensus.put((Block)Vote.getBlock() , getCurrentTime() - LeaderRaiseTime);
                 }else{
                     BlockConsensus.put((Block)Vote.getBlock() , (BlockConsensus.get((Block)Vote.getBlock())+1));
                 }

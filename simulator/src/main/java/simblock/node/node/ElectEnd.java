@@ -5,10 +5,7 @@ import simblock.node.consensus.AbstractConsensusAlgo;
 import simblock.node.routing.AbstractRoutingTable;
 import simblock.node.task.*;
 
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 import static simblock.node.SMR3Scheduling.BlockPreTime;
 import static simblock.node.routing.AbstractRoutingTable.getDistance;
@@ -44,7 +41,8 @@ import static simblock.node.task.AbstractMessageTask.getNextRouteNodeID;
 public class ElectEnd extends End {
     public static final Map<Block, Map<ElectEnd, Long>>NodeConsensus = new HashMap<>();// 区块-节点-共识时间
     public static final Map<Block, Long>BlockConsensus = new HashMap<>();// 区块-共识时间  先存共识节点数，再存共识时间
-    public final Integer makeVoteProcessDuration = MAKEVOTEPROCESSDURATION;// 发送选票前需要的时间
+    public static final Integer makeVoteProcessDuration = MAKEVOTEPROCESSDURATION;// 发送选票的传输时延
+    public static final Integer ProcessVoteTradeOff = PROCESSVOTETRADEOFF;// 验证选票的时间
     public final Map<DataBlock, Map<Integer,Integer>>theVoteCount = new HashMap<>();// 块-阶段-选票数
     public final HashSet<PBFTVoteBlockTask> theVoteBlockTasksWAITingPrimary = new HashSet<>();// 提前抵达选票缓存
     public static long LeaderRaiseTime = 0;
@@ -150,7 +148,7 @@ public class ElectEnd extends End {
     }
 
     /**
-     * makeFastPath
+     * makeFastPath 进行第X Phase阶段
      * @param dataBlock the dataBlock
      * @param phase the phase number, 1 as pre-prepare, 2 as prepare, 3 as commit
      */
@@ -178,12 +176,18 @@ public class ElectEnd extends End {
     }
     private void packetBroadcast(DataBlock dataBlock, Integer phase, PBFTVoteBlockTask message){
         // 寻找全部其他节点
-        for (Node electNode:getPeers()){
+        List<End> endList = new ArrayList<>(getPeers());
+        Collections.sort(endList);
+        // System.out.println(endList);
+        int SendShift = 0;
+        long EarliestStartTime = getCurrentTime() + ProcessVoteTradeOff;
+        Set<Long> AssignedEndTimeSlot = new HashSet<>();
+        for (End electNode:endList){
             // 向其他节点发广播
             if(MESSAGESCHEDULEDMODE){// 调度模式
                 if(messageScheduled.get(phase).get(this.nodeID).get(electNode.getNodeID()).containsKey(this.nodeID)){
                     long ScheduledTime = LeaderRaiseTime+messageScheduled.get(phase).get(this.nodeID).get(electNode.getNodeID()).get(this.nodeID);
-                    if(ScheduledTime < getCurrentTime()){
+                    if(ScheduledTime < EarliestStartTime){
                         if(ENABLE_HOP_MEASURE)System.out.println("Warn Time-OverTime ToNode:" + electNode.getNodeID() + "\tscheduledTime:" + ScheduledTime + "\tCurrentTime:" + getCurrentTime() + "\tMessage:" + message);
                         if(phase == 2){
                             AddOverTimeTimes() ;
@@ -191,15 +195,19 @@ public class ElectEnd extends End {
                         if(phase == 3){
                             AddOverTimeTimes() ;
                         }
-                        ScheduledTime = getCurrentTime();
-                        // SMR3Scheduling.main((int) PBFTBLOCKINTERVAL);
+                        ScheduledTime = EarliestStartTime;
+                    }
+                    while(AssignedEndTimeSlot.contains(ScheduledTime + SendShift)){
+                        SendShift++;
                     }
                     PBFTVoteBlockTask messageTask = new PBFTVoteBlockTask(this, (ElectEnd) electNode, ((Block)dataBlock), makeVoteProcessDuration, phase);
-                    messageTask.StartTime = ScheduledTime;
+                    AssignedEndTimeSlot.add(ScheduledTime + SendShift);
+                    messageTask.StartTime = ScheduledTime + SendShift;
                     // if(ScheduledTime - getCurrentTime() > 6000){
                     //     System.out.println("Warn ScheduledTime - getCurrentTime():"+(ScheduledTime - getCurrentTime()));
                     // }
-                    putScheduledMesTask(messageTask, ScheduledTime);
+                    System.out.println("From:"+ this.nodeID + " To:" + electNode.getNodeID() + " Phase:" + phase);
+                    putScheduledMesTask(messageTask, ScheduledTime + SendShift);
                 }
                 else{// 保护
                     System.out.println("Error WithoutScheduled:"+electNode.getNodeID());
@@ -217,6 +225,9 @@ public class ElectEnd extends End {
      * @param phase the phase number, 1 as pre-prepare, 2 as prepare, 3 as commit
      */
     private void countTheVote(PBFTVoteTask Vote, Integer phase){
+        // System.out.println("Node:"+this.nodeID+" Phase:"+phase);
+        // System.out.println("theVoteCount:"+this.theVoteCount+" Vote:"+Vote);
+        // System.out.println(" Vote.GetBlock():"+Vote.getBlock());
         theVoteCount.get(Vote.getBlock()).put(phase, theVoteCount.get(Vote.getBlock()).get(phase)+1);//记票加一
         if(ENABLE_DEBBUGER_LOG)if(nodeID == 1)DEBUGGER_TEXT_FILE.println("NodeID:"+nodeID+"phase:"+phase+"VoteCount:"+theVoteCount.get(Vote.getBlock()).get(phase));
         if(phase==2){//2

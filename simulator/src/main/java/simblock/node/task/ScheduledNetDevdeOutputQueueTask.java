@@ -18,6 +18,8 @@ package simblock.node.task;
 
 import simblock.node.node.Node;
 
+import static simblock.simulator.Timer.getCurrentTime;
+
 /**
  * The type Abstract message task.
  */
@@ -32,6 +34,7 @@ public class ScheduledNetDevdeOutputQueueTask extends AbstractScheduledTask {
     super(scheduledNode, Duration, scheduledTime);
     this.messageTask = messageTask;
   }
+
 
   public void run(){
     super.run();

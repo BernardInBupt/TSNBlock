@@ -1,6 +1,7 @@
 package simblock.math;
 
 import simblock.math.HeuristicAlgorithms.CompareSets;
+import simblock.node.SMR3Scheduling;
 import simblock.node.SMR3Scheduling.Request;
 import simblock.node.SMR3Scheduling.ScheduledRequest;
 
@@ -10,6 +11,7 @@ import simblock.node.structure.Block;
 import java.util.*;
 
 import static simblock.math.QueueingLengthPrediction.OLDMESSAGESCHEDULED;
+import static simblock.node.SMR3Scheduling.startTime;
 import static simblock.node.node.ElectEnd.BlockConsensus;
 import static simblock.node.node.Node.NODE_MAP;
 import static simblock.node.routing.AbstractRoutingTable.*;
@@ -214,74 +216,68 @@ public class Situation {
     public boolean ArrivedMessage(RelayingMessage Message) {
         int L = 1;// leader节点的节点ID
         this.ArrivedMessages.get(Message.to.getNodeID()).get(Message.phase).add(Message);
+        int SendShift = 1;// 终端传输延迟
         // pp抵达
         if (Message.phase == 1) {
-            for (End neighbor : Message.to.getPeers()) {
+            List<End> endList = new ArrayList<>(Message.to.getPeers());
+            Collections.sort(endList);
+            for (End neighbor : endList) {
                 ScheduledRequest NewSCHEDULEDREQUEST = new ScheduledRequest((Message.to), neighbor, 2, -1);
                 // 下一跳耗时
                 int nextHopDelay = distanceGraph_Node(Message.to, NODE_MAP.get(getIdOfNext(Message.to.getNodeID(), neighbor.getNodeID())));
-                int startTime = OLDMESSAGESCHEDULED.get(2).get(Message.to.getNodeID()).get(neighbor.getNodeID()).get(Message.to.getNodeID());
-                if(startTime < Scenario.scenarioTime + SlotDuration){
-                    startTime = Scenario.scenarioTime + SlotDuration;
-                    System.out.println("ReStarting at " + startTime);
+                int ScheduleTime = OLDMESSAGESCHEDULED.get(2).get(Message.to.getNodeID()).get(neighbor.getNodeID()).get(Message.to.getNodeID());
+                if(ScheduleTime < Scenario.scenarioTime){//
+                    ScheduleTime = Scenario.scenarioTime;
+                    System.out.println("ReStarting at " + ScheduleTime);
                 }
-                // if(startTime < this.Time + SlotDuration){
-                //     startTime = this.Time + SlotDuration;
-                //     System.out.println("ReStarting at " + startTime);
-                // }
+                int startTime =  ScheduleTime + SendShift;
+
                 Transmission transmission = new Transmission(startTime+ nextHopDelay, Message.to.getNodeID());
                 this.MessageProbability.put(new RelayingMessage((Message.to), neighbor, 2, DATA_SIZE_P, startTime, -1, distanceGraph_Node(Message.to, neighbor),
                         NewSCHEDULEDREQUEST), transmission);
+                SendShift++;
             }
         }
         // p抵达
         else if (Message.phase == 2) {
             if (Message.to.getNodeID() != L) {
                 if (this.ArrivedMessages.get(Message.to.getNodeID()).get(Message.phase).size() == (((int) Math.floor(((NUM_OF_NODES - 1) / 3.0)) * 2) - 1)) {// 2f - 1
-                    for (End neighbor : Message.to.getPeers()) {
+                    List<End> endList = new ArrayList<>(Message.to.getPeers());
+                    Collections.sort(endList);
+                    for (End neighbor : endList) {
                         ScheduledRequest NewSCHEDULEDREQUEST = new ScheduledRequest((Message.to), neighbor, 3, -1);
-                        int startTime = OLDMESSAGESCHEDULED.get(3).get(Message.to.getNodeID()).get(neighbor.getNodeID()).get(Message.to.getNodeID());
-                        if(startTime < Scenario.scenarioTime + SlotDuration){
-                            if((Scenario.scenarioTime - startTime)>=0){
-                                System.out.println("ReStarting at " + startTime + "Diff" + ((Scenario.scenarioTime + SlotDuration) - startTime));
-                            }
-                            startTime = Scenario.scenarioTime + SlotDuration;
+                        int ScheduleTime = OLDMESSAGESCHEDULED.get(3).get(Message.to.getNodeID()).get(neighbor.getNodeID()).get(Message.to.getNodeID());
+                        if(ScheduleTime < Scenario.scenarioTime){//
+                            ScheduleTime = Scenario.scenarioTime;
+                            System.out.println("ReStarting at " + ScheduleTime);
                         }
-                        // if(startTime < this.Time + SlotDuration){
-                        //     if((this.Time - startTime)>0){
-                        //         System.out.println("ReStarting at " + startTime + "Diff" + ((this.Time + SlotDuration) - startTime));
-                        //     }
-                        //     startTime = this.Time + SlotDuration;
-                        // }
+                        int startTime =  ScheduleTime + SendShift;
                         // 下一跳耗时
                         int nextHopDelay = distanceGraph_Node(Message.to, NODE_MAP.get(getIdOfNext(Message.to.getNodeID(), neighbor.getNodeID())));
                         Transmission transmission = new Transmission(startTime + nextHopDelay, Message.to.getNodeID());
                         this.MessageProbability.put(new RelayingMessage((Message.to), neighbor, 3, DATA_SIZE_C, startTime, -1, distanceGraph_Node(Message.to, neighbor),
                                 NewSCHEDULEDREQUEST), transmission);
+                        SendShift++;
                     }
                 }
             } else {
                 if (this.ArrivedMessages.get(Message.to.getNodeID()).get(Message.phase).size() == ((int) Math.floor(((NUM_OF_NODES - 1) / 3.0)) * 2)) {// 2f
-                    for (End neighbor : Message.to.getPeers()) {
+                    List<End> endList = new ArrayList<>(Message.to.getPeers());
+                    Collections.sort(endList);
+                    for (End neighbor : endList) {
                         ScheduledRequest NewSCHEDULEDREQUEST = new ScheduledRequest((Message.to), neighbor, 3, -1);
-                        int startTime = OLDMESSAGESCHEDULED.get(3).get(Message.to.getNodeID()).get(neighbor.getNodeID()).get(Message.to.getNodeID());
-                        if(startTime < Scenario.scenarioTime + SlotDuration){
-                            if((Scenario.scenarioTime - startTime)>=0){
-                                System.out.println("ReStarting at " + startTime + "Diff" + ((Scenario.scenarioTime + SlotDuration) - startTime));
-                            }
-                            startTime = Scenario.scenarioTime + SlotDuration;
+                        int ScheduleTime = OLDMESSAGESCHEDULED.get(3).get(Message.to.getNodeID()).get(neighbor.getNodeID()).get(Message.to.getNodeID());
+                        if(ScheduleTime < Scenario.scenarioTime){//
+                            ScheduleTime = Scenario.scenarioTime;
+                            System.out.println("ReStarting at " + ScheduleTime);
                         }
-                        // if(startTime < this.Time + SlotDuration){
-                        //     if((this.Time - startTime)>0){
-                        //         System.out.println("ReStarting at " + startTime + "Diff" + ((this.Time + SlotDuration) - startTime));
-                        //     }
-                        //     startTime = this.Time + SlotDuration;
-                        // }
+                        int startTime =  ScheduleTime + SendShift;
                         // 下一跳耗时
                         int nextHopDelay = distanceGraph_Node(Message.to, NODE_MAP.get(getIdOfNext(Message.to.getNodeID(), neighbor.getNodeID())));
                         Transmission transmission = new Transmission(startTime + nextHopDelay, Message.to.getNodeID());
                         this.MessageProbability.put(new RelayingMessage((Message.to), neighbor, 3, DATA_SIZE_C, startTime, -1, distanceGraph_Node(Message.to, neighbor),
                                 NewSCHEDULEDREQUEST), transmission);
+                        SendShift++;
                     }
                 }
             }
@@ -295,6 +291,7 @@ public class Situation {
                 // int PreTime = this.Time + SlotDuration;
                 this.consensusFlag = true;
                 System.out.println("consensus Time Predicted:" + PreTime);
+                // 最后会有NUM_OF_NODES乱序的数据包
                 if(ConsensusTimeDistribution.containsKey(PreTime)){
                     ConsensusTimeDistribution.put(PreTime, ConsensusTimeDistribution.get(PreTime)+this.SituationProbability);
                 }else{

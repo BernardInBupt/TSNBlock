@@ -79,7 +79,12 @@ public class Scenario {
         EnQueue(situation, FinishSituations);
         // 传输时间 CQF出队的
         int transDuration = 1;
-        if((ceil((double)(scenarioTime+1)/CYCLE)%2) == 0 && TimeOdd == true){//偶周期，偶进奇出
+        if((ceil((double)(scenarioTime+SlotDuration)/CYCLE)%2) == 0 && TimeOdd == true){//偶周期，偶进奇出
+            if(MergeFlag == false){
+                for (int NetDevID : situation.CQFQueue.keySet()) {
+                    System.out.println("CQFQueue: " + situation.CQFQueue.get(NetDevID).OddQueue);
+                }
+            }
             MergeFlag = true;
             for (int NetDevID : situation.CQFQueue.keySet()) {
                 int outputQueue = 0;
@@ -89,7 +94,12 @@ public class Scenario {
                 }
                 situation.CQFQueue.get(NetDevID).OddQueue.clear();
             }
-        }else if((ceil((double)(scenarioTime+1)/CYCLE)%2) == 1 && TimeOdd == false){//奇周期，奇进偶出
+        }else if((ceil((double)(scenarioTime+SlotDuration)/CYCLE)%2) == 1 && TimeOdd == false){//奇周期，奇进偶出
+            if(MergeFlag == false){
+                for (int NetDevID : situation.CQFQueue.keySet()) {
+                    System.out.println("CQFQueue: " + situation.CQFQueue.get(NetDevID).EvenQueue);
+                }
+            }
             MergeFlag = true;
             for (int NetDevID : situation.CQFQueue.keySet()) {
                 int outputQueue = 0;

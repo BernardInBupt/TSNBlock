@@ -7,7 +7,6 @@ import java.util.LinkedList;
 import java.util.Queue;
 
 import static simblock.math.PoissonProbability.poissonProbability;
-import static simblock.math.QueueingLengthPrediction.QUEUEMESSAGESCHEDULED;
 import static simblock.node.node.End.messageScheduled;
 import static simblock.node.routing.AbstractRoutingTable.next;
 import static simblock.settings.SimulationConfiguration.*;
@@ -15,14 +14,17 @@ import static simblock.simulator.Main.MESSAGEQUEUETIME;
 import static simblock.simulator.Simulator.addSimulatedResendMesTimes;
 import static simblock.simulator.Main.DEBUGGER_TEXT_FILE;
 import static simblock.simulator.Timer.*;
-import static simblock.node.routing.AbstractRoutingTable.distanceGraph;
-import static simblock.node.routing.AbstractRoutingTable.next;
+import static simblock.simulator.Timer.getCurrentTime;
 
 public class BENetDev extends NetDev {
     final int BandWidth = BANDWIDTH;
-    private boolean processStatus = false;
-    public void setProcessStatus(boolean processStatus) {
-        this.processStatus = processStatus;
+    private boolean InputProcessStatus = false;
+    private boolean OutputProcessStatus = false;
+    public void setInputProcessStatus(boolean inputProcessStatus) {
+        this.InputProcessStatus = inputProcessStatus;
+    }
+    public void setOutputProcessStatus(boolean outputProcessStatus) {
+        this.OutputProcessStatus = outputProcessStatus;
     }
     public static int MAXInputQueueDelay = 0 ;
     protected int inputPortSelIndex = 0;//轮询指针
@@ -46,7 +48,7 @@ public class BENetDev extends NetDev {
     protected final Queue<AbstractMessageTask>[] inputPortQueue;
     protected final Queue<AbstractMessageTask> inputPortLogicQueue = new LinkedList<AbstractMessageTask>();;// 模拟逻辑单队列
     protected final Queue<AbstractMessageTask>[] outputPortQueue;
-    // protected final Queue<AbstractMessageTask>[] outputPortLogicQueue;//
+    protected final Queue<AbstractMessageTask> outputPortLogicQueue= new LinkedList<AbstractMessageTask>();;// 模拟逻辑单队列
 
     public BENetDev(int nodeID, int regionID, String routingTableName, int numConnection) {
         super(nodeID, regionID, routingTableName, numConnection);
@@ -61,6 +63,7 @@ public class BENetDev extends NetDev {
             tempOutputPortQueue[i] = new LinkedList<AbstractMessageTask>();
         }
         outputPortQueue = tempOutputPortQueue;
+
     }
     /**
      * 重置回起始状态,不改组网络
@@ -68,7 +71,9 @@ public class BENetDev extends NetDev {
     public void reset(){
         super.reset();
         this.inputPortSelIndex = 0;
-        this.processStatus = false;
+        // this.outputPortSelIndex = 0;
+        InputProcessStatus = false;
+        OutputProcessStatus = false;
         for (int i = 0; i < PORTQUEUESIZE; i++) {
             this.inputPortQueue[i].clear();
         }
@@ -76,6 +81,7 @@ public class BENetDev extends NetDev {
             this.outputPortQueue[i].clear();
         }
         this.inputPortLogicQueue.clear();
+        this.outputPortLogicQueue.clear();
     }
 
     /**
@@ -124,8 +130,8 @@ public class BENetDev extends NetDev {
         message.EnInputTime = getCurrentTime();
         if(QUEUENETDEVMODE == "PRIVATE"){
             int QueueIndex = ((NetDevCoreTable)this.routingTable).nodeMacPortMap.get(message.sendNode.getNodeID());
-            if(processStatus==false && inputPortQueue[QueueIndex].isEmpty()){
-                setProcessStatus(true);// 该布尔值确定了处理数据包的链式过程，如果为真则正在处理于是进入排队池等待，处理完成的触发器
+            if(InputProcessStatus ==false && inputPortQueue[QueueIndex].isEmpty()){
+                setInputProcessStatus(true);// 该布尔值确定了处理数据包的链式过程，如果为真则正在处理于是进入排队池等待，处理完成的触发器
                 // AbstractMessageTask scheduleMessage = scheduleMessage(message);
                 if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("message EnInputQueue:"+ message + "CurrentTime:" + getCurrentTime());
                 // processMessage(scheduleMessage);
@@ -153,8 +159,8 @@ public class BENetDev extends NetDev {
             }
         }
         else if(QUEUENETDEVMODE == "SINGLE"){
-            if(processStatus==false && inputPortLogicQueue.isEmpty()){
-                setProcessStatus(true);// 该布尔值确定了处理数据包的链式过程，如果为真则正在处理于是进入排队池等待，处理完成的触发器
+            if(InputProcessStatus ==false && inputPortLogicQueue.isEmpty()){
+                setInputProcessStatus(true);// 该布尔值确定了处理数据包的链式过程，如果为真则正在处理于是进入排队池等待，处理完成的触发器
                 if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("message EnInputQueue:"+ message + "CurrentTime:" + getCurrentTime());
                 processMessage(message);
                 if(scheduleMessage()!=null){
@@ -175,7 +181,6 @@ public class BENetDev extends NetDev {
                 }
             }
         }
-
     }
 
     /**
@@ -255,7 +260,7 @@ public class BENetDev extends NetDev {
         AbstractMessageTask scheduleMessage = scheduleMessage();// 下一个处理的数据包
 
         if(scheduleMessage==null){
-            setProcessStatus(false);
+            setInputProcessStatus(false);
         }
         else{
             processMessage(scheduleMessage);
@@ -283,7 +288,31 @@ public class BENetDev extends NetDev {
         // ***因为处理时间大于最大传输时间，所以每次进入输出队列的包必然直接进入输出接口不需要排队。
         // 离开输出队列
         Pre_enOutputQueueMessage(message);
-        putTask(new ScheduledNetDevdeOutputQueueTask(this, 0, getCurrentTime(), message));
+        if(QUEUENETDEVMODE == "PRIVATE"){
+            putTask(new ScheduledNetDevdeOutputQueueTask(this, 0, getCurrentTime(), message));
+        }
+        else if(QUEUENETDEVMODE == "SINGLE"){
+            if(OutputProcessStatus == false && outputPortLogicQueue.isEmpty()){
+                setOutputProcessStatus(true);// 该布尔值确定了处理数据包的链式过程，如果为真则正在处理于是进入排队池等待，处理完成的触发器
+                if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("message EnInputQueue:"+ message + "CurrentTime:" + getCurrentTime());
+                deOutputQueue(message);
+                if(scheduleMessage()!=null){
+                    System.out.println("Error");
+                }
+            }
+            // Queue
+            else{
+                outputPortLogicQueue.add(message);
+            }
+        }
+    }
+    public void deOutputQueue(AbstractMessageTask message){
+        if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("message deOutputQueue:"+ message + "CurrentTime:" + getCurrentTime());
+        // 第一次处理要链式处理，以关闭出队轮询
+        int length = message.getLength();
+        int TransmissionDelay = (int) Math.round((double) length / BandWidth * TIMECONSTANT + 1);
+        long scheduledTime = getCurrentTime() + TransmissionDelay;
+        putTask((new ScheduledNetDevdeOutputQueueTask(this, TransmissionDelay, scheduledTime, message)));
     }
     public void doScheduledNetDevdeOutputQueueTask(AbstractScheduledTask task){
         AbstractMessageTask message = ((ScheduledNetDevdeOutputQueueTask) task).messageTask;
@@ -292,9 +321,16 @@ public class BENetDev extends NetDev {
         }
         int length = message.getLength();
 
-        // 接受时延
+        // 传输时延
         int TransmissionDelay = (int) Math.round((double) length / BandWidth * TIMECONSTANT + 1);
         super.sendMessage(message, TransmissionDelay);
+        AbstractMessageTask scheduleMessage = outputPortLogicQueue.poll();// 下一个处理的数据包
+        if(scheduleMessage==null){
+            setOutputProcessStatus(false);
+        }
+        else{
+            deOutputQueue(scheduleMessage);
+        }
     }
 
     /**
@@ -328,16 +364,10 @@ public class BENetDev extends NetDev {
             return;
         }
 
+        //* deOutputQueue();
         // 输出队列出队
         if(task instanceof ScheduledNetDevdeOutputQueueTask){
             doScheduledNetDevdeOutputQueueTask(task);
-            // AbstractMessageTask message = ((ScheduledNetDevdeOutputQueueTask) task).messageTask;
-            // if(message.from.getNodeID()==2&&message.to.getNodeID()==1) {
-            //     DEBUGGER_TEXT_FILE.println("selfNode:" + message.getSelfNode().getNodeID() + "next ID:" + (next[message.getSelfNode().getNodeID() - 1][message.to.getNodeID() - 1]+1));
-            // }
-            // int length = message.getLength();
-            // int ReceptionDelay = (int) Math.round((double) length / BandWidth * TIMECONSTANT);
-            // super.sendMessage(message, ReceptionDelay);
             return;
         }
     }

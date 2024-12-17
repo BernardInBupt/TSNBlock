@@ -17,7 +17,7 @@ import static simblock.simulator.Main.ROUTING_TEXT_FILE;
 import static simblock.simulator.Timer.getCurrentTime;
 import static simblock.simulator.Timer.putTask;
 
-public abstract class Node {
+public abstract class Node implements Comparable<Node>{
     /**
      * Unique node ID. Final Variable.
      */
@@ -46,6 +46,16 @@ public abstract class Node {
      */
     public String identify() {
         return "Node";
+    }
+    // 实现 Comparable 接口
+    @Override
+    public int compareTo(Node other) {
+        return Integer.compare(this.nodeID, other.nodeID);
+    }
+    @Override
+    public String toString() {
+        return "N:" +
+                "ID=" + nodeID;
     }
     /**
      * 重置回起始状态,不改组网络
@@ -208,6 +218,7 @@ public abstract class Node {
         }
         message.goToNextRouteNode();
         int Duration = (message.experienceDuration(false) + duration);
+        System.out.println(this.nodeID + "NODEID Send,Phase:"+ ((PBFTVoteBlockTask) message).getPhase()+ " From:" +message.getFrom().getNodeID()+" To:"+ message.getTo().getNodeID() + " Scheduled Time:" + (getCurrentTime()+Duration));
         putTask(message, Duration);
     }
 }

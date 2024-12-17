@@ -68,6 +68,11 @@ public abstract class AbstractMessageTask extends Task {
     this.selfNode = this.from;
   }
 
+  @Override
+  public String toString() {
+    return "from: " + this.from.getNodeID() + " to: " + this.to.getNodeID();
+  }
+
   /**
    * 这条信息走到哪了
    */

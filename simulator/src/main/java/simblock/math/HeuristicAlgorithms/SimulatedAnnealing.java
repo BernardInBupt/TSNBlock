@@ -118,14 +118,14 @@ public class SimulatedAnnealing {
         MESSAGEQUEUETIME_reset();
         PropagationMain();// 仿真
         PBFTLog();// 打印
-        HotResetSimulator();// 重启
         double BestLoss = QueueTimeLoss(QUEUEMESSAGESCHEDULED, MESSAGEQUEUETIME) * //排队惩罚
                 LossConsensusTimeDistribution() * //预测时间差距惩罚
                 GetCDFromConsensusTimeDistribution();//预测时间大小代价
+        HotResetSimulator();// 重启
         // ConsensusTimeDistribution
         double currentEnergy = BestLoss;
         // 更新图表
-        updateChart(currentEnergy);
+        updateChart(currentEnergy, currentEnergy);
 
         for (int i = 0; i < maxIterations; i++) {
             // 生成新解：在当前解附近随机产生一个新解
@@ -139,10 +139,10 @@ public class SimulatedAnnealing {
             // TODO Loss的相反数就是Energy
             PropagationMain();// 仿真// MESSAGEQUEUETIME
             PBFTLog();// 打印
-            HotResetSimulator();// 重启
             double newLoss = QueueTimeLoss(QUEUEMESSAGESCHEDULED, MESSAGEQUEUETIME) * //排队惩罚
                     LossConsensusTimeDistribution() * //预测时间差距惩罚
                     GetCDFromConsensusTimeDistribution();//预测时间大小代价
+            HotResetSimulator();// 重启
             double newEnergy = newLoss;
 
             if (newEnergy < currentEnergy) {
@@ -159,7 +159,7 @@ public class SimulatedAnnealing {
                 }
             }
             // 更新图表
-            updateChart(currentEnergy);
+            updateChart(newEnergy, currentEnergy);
 
             // 更新最佳解
             if (newLoss < BestLoss) {

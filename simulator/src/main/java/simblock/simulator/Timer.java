@@ -143,6 +143,7 @@ public class Timer {
         System.out.println("Error Time-Travel RunTask:" + currentTask + "\tscheduledTime:" + currentScheduledTask.getScheduledTime() + "\tCurrentTime:" + getCurrentTime());
       }
       currentTime = currentScheduledTask.getScheduledTime();// 先走时间再执行任务
+      // System.out.println("RunTask:" + currentTask + "\tscheduledTime:" + currentTime);
 
       if(ENABLE_RUNTASK_DEBUGGERLOG)
         // if(!(currentTask instanceof PBFTVoteBlockTask))
@@ -200,6 +201,7 @@ public class Timer {
       System.out.println("Error Time-Travel putTask:" + task + "\tscheduledTime:" + scheduledTime + "\tCurrentTime:" + getCurrentTime());
     }
     putTaskAbsoluteTime(task, scheduledTime + ((AbstractMessageTask)task).experienceDuration(false));
+    System.out.println("SendTime:"+(scheduledTime + ((AbstractMessageTask)task).experienceDuration(false)));
   }
 
   /**
@@ -215,6 +217,8 @@ public class Timer {
       time = currentTime;
     }
     ScheduledTask scheduledTask = new ScheduledTask(task, time);
+    // System.out.println("PutTask:" + task + "\tscheduledTime:" + scheduledTask.scheduledTime);
+
     if(ENABLE_PUTTASK_DEBUGGERLOG)
       // if(!(task instanceof PBFTVoteBlockTask))
         DEBUGGER_TEXT_FILE.println("PutTask:" + task + "\tscheduledTime:" + scheduledTask.scheduledTime);

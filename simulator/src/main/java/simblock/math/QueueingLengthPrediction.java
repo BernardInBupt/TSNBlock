@@ -2,8 +2,11 @@ package simblock.math;
 
 
 import simblock.node.SMR3Scheduling;
+import simblock.node.node.ElectEnd;
 import simblock.node.node.End;
 import simblock.node.node.NetDev;
+import simblock.node.structure.Block;
+import simblock.node.task.PBFTVoteBlockTask;
 
 import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryMXBean;
@@ -22,6 +25,7 @@ import static simblock.node.routing.AbstractRoutingTable.distanceGraph_Node;
 import static simblock.settings.SimulationConfiguration.*;
 import static simblock.simulator.Simulator.SIMULATED_ENDS;
 import static simblock.simulator.Simulator.SIMULATED_NET_DEVS;
+import static simblock.simulator.Timer.getCurrentTime;
 
 public class QueueingLengthPrediction {
     public static long MaxUsedMemory = 0;
@@ -59,66 +63,7 @@ public class QueueingLengthPrediction {
             QUEUEMESSAGESCHEDULED.get(3).put(from.getNodeID(),timeMap);
         }
     }
-    public static void CheckQUEUEMESSAGESCHEDULED() {
 
-        for (Integer rootKey : OLDMESSAGESCHEDULED.keySet()) {
-            // 获取根节点的值，即 Map<Integer, Map<Integer, Map<Integer, Integer>>> Phase
-            Map<Integer, Map<Integer, Map<Integer, Integer>>> level1Map = OLDMESSAGESCHEDULED.get(rootKey);
-
-            // 遍历第一层 Map From
-            for (Integer level1Key : level1Map.keySet()) {
-                // 获取第二层 Map 的值，即 Map<Integer, Map<Integer, Integer>>
-                Map<Integer, Map<Integer, Integer>> level2Map = level1Map.get(level1Key);
-
-                // 遍历第二层 Map To
-                for (Integer level2Key : level2Map.keySet()) {
-                    // 获取第三层 Map 的值，即 Map<Integer, Integer>
-                    Map<Integer, Integer> level3Map = level2Map.get(level2Key);
-
-                    // 遍历第三层 Map Node
-                    for (Integer level3Key : level3Map.keySet()) {
-                        // 获取最内层的 Integer 值
-                        if(NODE_MAP.get(level3Key).identify() == "NetDev"){
-                            if(QUEUEMESSAGESCHEDULED.get(rootKey).get(level1Key).get(level2Key).get(level3Key).toNumber()==0){
-                                QueueTime aqueuetime = QUEUEMESSAGESCHEDULED.get(rootKey).get(level1Key).get(level2Key).get(level3Key);
-                                System.out.println("Phase:" + rootKey + "from:" + level1Key+" to:"+level2Key+" at:"+level3Key + "start:" + aqueuetime.StartQueueTime + " end:" + aqueuetime.EndQueueTime);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-    public static void anti_CheckQUEUEMESSAGESCHEDULED() {
-
-        for (Integer rootKey : OLDMESSAGESCHEDULED.keySet()) {
-            // 获取根节点的值，即 Map<Integer, Map<Integer, Map<Integer, Integer>>> Phase
-            Map<Integer, Map<Integer, Map<Integer, Integer>>> level1Map = OLDMESSAGESCHEDULED.get(rootKey);
-
-            // 遍历第一层 Map From
-            for (Integer level1Key : level1Map.keySet()) {
-                // 获取第二层 Map 的值，即 Map<Integer, Map<Integer, Integer>>
-                Map<Integer, Map<Integer, Integer>> level2Map = level1Map.get(level1Key);
-
-                // 遍历第二层 Map To
-                for (Integer level2Key : level2Map.keySet()) {
-                    // 获取第三层 Map 的值，即 Map<Integer, Integer>
-                    Map<Integer, Integer> level3Map = level2Map.get(level2Key);
-
-                    // 遍历第三层 Map Node
-                    for (Integer level3Key : level3Map.keySet()) {
-                        // 获取最内层的 Integer 值
-                        if(NODE_MAP.get(level3Key).identify() == "NetDev"){
-                            if(QUEUEMESSAGESCHEDULED.get(rootKey).get(level1Key).get(level2Key).get(level3Key).StartQueueTime!=0){
-                                QueueTime aqueuetime = QUEUEMESSAGESCHEDULED.get(rootKey).get(level1Key).get(level2Key).get(level3Key);
-                                System.out.println("Phase:" + rootKey+ "from:" + level1Key+" to:"+level2Key+" at:"+level3Key + "start:" + aqueuetime.StartQueueTime + " end:" + aqueuetime.EndQueueTime);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
     public static class QueueTime {
         public double StartQueueTime; // 传输时延
         public double EndQueueTime; // 上一个发送节点，可以是终端
@@ -170,14 +115,17 @@ public class QueueingLengthPrediction {
         anti_CheckQUEUEMESSAGESCHEDULED();
         Map<Situation.RelayingMessage, Situation.Transmission> PPMessageProbability = new HashMap<Situation.RelayingMessage, Situation.Transmission>();
         int L = 1;
+        int SendShift = 1;
+
         for(int j = 2; j <= NUM_OF_NODES; j++) {
             SMR3Scheduling.ScheduledRequest NewSCHEDULEDREQUEST = new SMR3Scheduling.ScheduledRequest((End) NODE_MAP.get(L), (End) NODE_MAP.get(j), 1, -1);
             // 下一跳耗时
             int nextHopDelay = distanceGraph_Node(NODE_MAP.get(L), NODE_MAP.get(getIdOfNext(L, j)));
-            Situation.Transmission transmission = new Situation.Transmission(startTime + OLDMESSAGESCHEDULED.get(1).get(L).get(j).get(L) +nextHopDelay, L);
+            Situation.Transmission transmission = new Situation.Transmission(startTime + OLDMESSAGESCHEDULED.get(1).get(L).get(j).get(L) + SendShift + nextHopDelay, L);
             PPMessageProbability.put(new Situation.RelayingMessage((End) NODE_MAP.get(L), (End) NODE_MAP.get(j), 1, DATA_SIZE_PP,
                     startTime + OLDmessageScheduled.get(1).get(L).get(j).get(L), -1, distanceGraph_Node(NODE_MAP.get(L), NODE_MAP.get(j)),
                     NewSCHEDULEDREQUEST), transmission);
+            SendShift++;
         }
         Set<Integer> NetDevSet  = new HashSet<Integer>();
         for(NetDev netdev : SIMULATED_NET_DEVS){
@@ -212,16 +160,17 @@ public class QueueingLengthPrediction {
                 long ScenarioEnd = System.currentTimeMillis();
                 // System.out.println("TimeCost:"+(ScenarioEnd-ScenarioStart));
 
-                if(ScenarioEnd - ScenarioStart > 1000){//每轮不超过10s
+                if(ScenarioEnd - ScenarioStart > 500){//每轮不超过10s
+                // if(NewScenario.size() < 200){
                     mergeSituations(NewScenario);// 这里JAVA参数是指针
                 }
                 if(MergeFlag){
                     MergeFlag = false;
                     mergeSituations(NewScenario);// 这里JAVA参数是指针
                 }
-                if((ceil((double)(scenarioTime+1)/CYCLE)%2) == 0 && TimeOdd == true){//偶周期，偶进奇出
+                if((ceil((double)(scenarioTime+SlotDuration)/CYCLE)%2) == 0 && TimeOdd == true){//偶周期，偶进奇出
                     TimeOdd = false;//最近不为奇周期
-                }else if((ceil((double)(scenarioTime+1)/CYCLE)%2) == 1 && TimeOdd == false){//奇周期，奇进偶出
+                }else if((ceil((double)(scenarioTime+SlotDuration)/CYCLE)%2) == 1 && TimeOdd == false){//奇周期，奇进偶出
                     TimeOdd = true;//最近为奇周期
                 }
                 // 这里应该为空
@@ -311,10 +260,10 @@ public class QueueingLengthPrediction {
         // 否则以最近发生的消息传输为触发时间
         // System.out.println("MessageList:"+situation.MessageProbability.toString());
         int Message_MIN = Integer.MAX_VALUE;
-        if((ceil((double)(scenarioTime+1)/CYCLE)%2) == 0){//当前是偶周期，当前是偶进奇出，下一周期是偶出
+        if((ceil((double)(scenarioTime+SlotDuration)/CYCLE)%2) == 0){//当前是偶周期，当前是偶进奇出，下一周期是偶出
             for (int NetDevID : situation.CQFQueue.keySet()) {
                 if(!situation.CQFQueue.get(NetDevID).EvenQueue.isEmpty()) {
-                    Message_MIN =(int) (Math.ceil((double) (scenarioTime+1) / CYCLE) * CYCLE);// 下一个周期开始就触发输出
+                    Message_MIN =(int) (Math.ceil((double) (scenarioTime+SlotDuration) / CYCLE) * CYCLE);// 下一个周期开始就触发输出
                     // System.out.println("Cycle Message_MIN:" + Message_MIN);
                     break;
                 }
@@ -322,7 +271,7 @@ public class QueueingLengthPrediction {
         }else{//奇周期
             for (int NetDevID : situation.CQFQueue.keySet()) {
                 if(!situation.CQFQueue.get(NetDevID).OddQueue.isEmpty()) {
-                    Message_MIN =(int) (Math.ceil((double) (scenarioTime+1) / CYCLE) * CYCLE);// 下一个周期开始就触发输出
+                    Message_MIN =(int) (Math.ceil((double) (scenarioTime+SlotDuration) / CYCLE) * CYCLE);// 下一个周期开始就触发输出
                     // System.out.println("Cycle Message_MIN:" + Message_MIN);
                     break;
                 }
@@ -352,5 +301,65 @@ public class QueueingLengthPrediction {
         }
         // System.out.println("triggerTime:"+triggerTime);
         return triggerTime;
+    }
+    public static void CheckQUEUEMESSAGESCHEDULED() {
+
+        for (Integer rootKey : OLDMESSAGESCHEDULED.keySet()) {
+            // 获取根节点的值，即 Map<Integer, Map<Integer, Map<Integer, Integer>>> Phase
+            Map<Integer, Map<Integer, Map<Integer, Integer>>> level1Map = OLDMESSAGESCHEDULED.get(rootKey);
+
+            // 遍历第一层 Map From
+            for (Integer level1Key : level1Map.keySet()) {
+                // 获取第二层 Map 的值，即 Map<Integer, Map<Integer, Integer>>
+                Map<Integer, Map<Integer, Integer>> level2Map = level1Map.get(level1Key);
+
+                // 遍历第二层 Map To
+                for (Integer level2Key : level2Map.keySet()) {
+                    // 获取第三层 Map 的值，即 Map<Integer, Integer>
+                    Map<Integer, Integer> level3Map = level2Map.get(level2Key);
+
+                    // 遍历第三层 Map Node
+                    for (Integer level3Key : level3Map.keySet()) {
+                        // 获取最内层的 Integer 值
+                        if(NODE_MAP.get(level3Key).identify() == "NetDev"){
+                            if(QUEUEMESSAGESCHEDULED.get(rootKey).get(level1Key).get(level2Key).get(level3Key).toNumber()==0){
+                                QueueTime aqueuetime = QUEUEMESSAGESCHEDULED.get(rootKey).get(level1Key).get(level2Key).get(level3Key);
+                                System.out.println("Phase:" + rootKey + "from:" + level1Key+" to:"+level2Key+" at:"+level3Key + "start:" + aqueuetime.StartQueueTime + " end:" + aqueuetime.EndQueueTime);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    public static void anti_CheckQUEUEMESSAGESCHEDULED() {
+
+        for (Integer rootKey : OLDMESSAGESCHEDULED.keySet()) {
+            // 获取根节点的值，即 Map<Integer, Map<Integer, Map<Integer, Integer>>> Phase
+            Map<Integer, Map<Integer, Map<Integer, Integer>>> level1Map = OLDMESSAGESCHEDULED.get(rootKey);
+
+            // 遍历第一层 Map From
+            for (Integer level1Key : level1Map.keySet()) {
+                // 获取第二层 Map 的值，即 Map<Integer, Map<Integer, Integer>>
+                Map<Integer, Map<Integer, Integer>> level2Map = level1Map.get(level1Key);
+
+                // 遍历第二层 Map To
+                for (Integer level2Key : level2Map.keySet()) {
+                    // 获取第三层 Map 的值，即 Map<Integer, Integer>
+                    Map<Integer, Integer> level3Map = level2Map.get(level2Key);
+
+                    // 遍历第三层 Map Node
+                    for (Integer level3Key : level3Map.keySet()) {
+                        // 获取最内层的 Integer 值
+                        if(NODE_MAP.get(level3Key).identify() == "NetDev"){
+                            if(QUEUEMESSAGESCHEDULED.get(rootKey).get(level1Key).get(level2Key).get(level3Key).StartQueueTime!=0){
+                                QueueTime aqueuetime = QUEUEMESSAGESCHEDULED.get(rootKey).get(level1Key).get(level2Key).get(level3Key);
+                                System.out.println("Phase:" + rootKey+ "from:" + level1Key+" to:"+level2Key+" at:"+level3Key + "start:" + aqueuetime.StartQueueTime + " end:" + aqueuetime.EndQueueTime);
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }

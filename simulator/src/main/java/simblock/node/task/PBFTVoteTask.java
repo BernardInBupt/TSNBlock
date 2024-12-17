@@ -43,7 +43,7 @@ public abstract class PBFTVoteTask extends AbstractMessageTask {
   private final Integer phase;
 
   /**
-   * Block to be advertised.
+   * TODO
    */
   private final Integer processDuration;
   /**
@@ -63,5 +63,9 @@ public abstract class PBFTVoteTask extends AbstractMessageTask {
   @Override
   public void run() {
     super.run();
+  }
+  @Override
+  public String toString() {
+    return "from: " + this.from.getNodeID() + " to: " + this.to.getNodeID() + " phase: " + this.phase;
   }
 }

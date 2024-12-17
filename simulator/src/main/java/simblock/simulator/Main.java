@@ -29,7 +29,7 @@ package simblock.simulator;
 //import org.json.JSONObject;
 
 import simblock.math.HeuristicAlgorithms.SimulatedAnnealing;
-import simblock.math.HeuristicAlgorithms.SimulatedGeneticAnnealing;
+// import simblock.math.HeuristicAlgorithms.SimulatedGeneticAnnealing;
 import simblock.math.QueueingLengthPrediction;
 import simblock.math.RealTimeLineChart;
 import simblock.node.SMR3Scheduling;

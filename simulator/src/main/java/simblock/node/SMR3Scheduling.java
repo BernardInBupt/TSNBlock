@@ -347,7 +347,7 @@ public class SMR3Scheduling {
             int NetDevNum = 0;// 经过交换机的数量
             int firstHopDDL = 0;// 首跳接收后的转发时间，第二跳开始的时间
             nextNextDevID = next[prevNextDevID - 1][r.scheduledRequest.to.getNodeID() - 1] + 1;
-            preDDL = (r.startTime + time_shift + MAKEVOTEPROCESSDURATION + distanceGraph[prevNextDevID -1][nextNextDevID -1] + (r.dataSize / RESERVED_BANDWIDTH));//下一节点接收的时间
+            preDDL = (r.startTime + time_shift + PROCESSVOTETRADEOFF + distanceGraph[prevNextDevID -1][nextNextDevID -1] + (r.dataSize / RESERVED_BANDWIDTH));//下一节点接收的时间
             theCycleProcess = getProcessCycle(preDDL);
             int preCycleProcess = theCycleProcess;
             r.scheduledRequest.NetDevScheduleCycle.put(nextNextDevID,theCycleProcess);
@@ -442,7 +442,7 @@ public class SMR3Scheduling {
                         time_shift += PROCESSCYCLE;
                         prevNextDevID = r.scheduledRequest.from.getNodeID();
                         nextNextDevID = next[prevNextDevID - 1][r.scheduledRequest.to.getNodeID() - 1] + 1;
-                        preDDL = (r.startTime + time_shift + MAKEVOTEPROCESSDURATION + distanceGraph[prevNextDevID -1][nextNextDevID -1] + (r.dataSize / RESERVED_BANDWIDTH));//发送时间
+                        preDDL = (r.startTime + time_shift + PROCESSVOTETRADEOFF + distanceGraph[prevNextDevID -1][nextNextDevID -1] + (r.dataSize / RESERVED_BANDWIDTH));//发送时间
                         theCycleProcess = getProcessCycle(preDDL);
                         //TODO 37 35
                         //TODO 15001 15002
@@ -468,7 +468,7 @@ public class SMR3Scheduling {
                     }
                 }
                 else{//安排完成
-                    // preDDL = (MAKEVOTEPROCESSDURATION + r.startTime + time_shift + distanceGraph[prevNextDevID -1][nextNextDevID -1] + (r.dataSize / RESERVED_BANDWIDTH));
+                    // preDDL = (PROCESSVOTETRADEOFF + r.startTime + time_shift + distanceGraph[prevNextDevID -1][nextNextDevID -1] + (r.dataSize / RESERVED_BANDWIDTH));
                     // theCycleProcess = getProcessCycle(preDDL);
                     r.scheduledRequest.schduledTime = r.startTime + time_shift;
                     // System.out.println("From:"+ r.scheduledRequest.from.getNodeID() + "To:"+ r.scheduledRequest.to.getNodeID() + "Scheduling:" + r.scheduledRequest.schduledTime + " to:" + r.startTime);
@@ -478,7 +478,7 @@ public class SMR3Scheduling {
                     //     System.out.println("From:"+ r.scheduledRequest.from.getNodeID() + "To:"+ r.scheduledRequest.to.getNodeID() + "Scheduling:" + r.scheduledRequest.schduledTime + " to:" + r.startTime);
                     // }
                     // if((firstHopDDL +(occupationCycles.keySet().size())*CYCLE)<r.completeTime){
-                    //     // r.completeTime = getNextCycleTime(getNextCycleTime(MAKEVOTEPROCESSDURATION + r.startTime + time_shift + InputQueueDelay) +(occupationCycles.keySet().size()-1)*CYCLE);
+                    //     // r.completeTime = getNextCycleTime(getNextCycleTime(PROCESSVOTETRADEOFF + r.startTime + time_shift + InputQueueDelay) +(occupationCycles.keySet().size()-1)*CYCLE);
                     //     System.out.println("Error r.completeTime too long");//
                     // }
                     if(phase == 1){
@@ -588,7 +588,7 @@ public class SMR3Scheduling {
             int NetDevNum = 0;// 经过交换机的数量
             int firstHopDDL = 0;// 首跳接收后的转发时间，第二跳开始的时间
             nextNextDevID = next[prevNextDevID - 1][r.scheduledRequest.to.getNodeID() - 1] + 1;
-            preDDL = (r.startTime + MAKEVOTEPROCESSDURATION + distanceGraph[prevNextDevID -1][nextNextDevID -1] + (r.dataSize / RESERVED_BANDWIDTH));//下一节点接收的时间
+            preDDL = (r.startTime + PROCESSVOTETRADEOFF + distanceGraph[prevNextDevID -1][nextNextDevID -1] + (r.dataSize / RESERVED_BANDWIDTH));//下一节点接收的时间
             theCycleProcess = getProcessCycle(preDDL);
             while (NODE_MAP.get(nextNextDevID).identify()!="End"){//未安排完成，继续安排
                 if(NetDevNum == 0){firstHopDDL = getNextCycleTime(theCycleProcess*PROCESSCYCLE);}

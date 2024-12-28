@@ -919,7 +919,7 @@ public class Main {
                 }
             }
         }
-        return  loss;
+        return  Math.log(loss);
     }
 
     /**

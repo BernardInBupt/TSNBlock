@@ -206,7 +206,7 @@ public class ElectEnd extends End {
                     // if(ScheduledTime - getCurrentTime() > 6000){
                     //     System.out.println("Warn ScheduledTime - getCurrentTime():"+(ScheduledTime - getCurrentTime()));
                     // }
-                    System.out.println("From:"+ this.nodeID + " To:" + electNode.getNodeID() + " Phase:" + phase);
+                    // System.out.println(" Phase:" + phase + "From:"+ this.nodeID + " To:" + electNode.getNodeID());
                     putScheduledMesTask(messageTask, ScheduledTime + SendShift);
                 }
                 else{// 保护
@@ -248,28 +248,31 @@ public class ElectEnd extends End {
                 NodeConsensus.get((Block)Vote.getBlock()).put(this, getCurrentTime() - LeaderRaiseTime);
                 if(ENABLE_SCHEDULED_PHASE)DEBUGGER_TEXT_FILE.println("Simulation TO:"+this.nodeID+"phase3 end Time :" + (getCurrentTime()-LeaderRaiseTime));
                 // 区块共识时间
-                if(BlockConsensus.get((Block)Vote.getBlock()) == ((int)Math.floor(((NUM_OF_NODES-1)/3.0))+1) -1){// -1是因为后加
-                    // 检查调度是否准确
-                    if(ENABLE_SCHEDULED_PHASE){
-                        // Experiment the effect of input  and output Queue Delay
-                        if(BlockPreTime - (getCurrentTime() - LeaderRaiseTime)>5*1000){
-                            System.out.println("BlockPreTime:"+ BlockPreTime + "(getCurrentTime() - LeaderRaiseTime)" + (getCurrentTime() - LeaderRaiseTime));
-                            System.out.println("OVERTIME");
-                            BlockPreTime = -1;
-                            SMR3Scheduling.main((int) PBFTBLOCKINTERVAL, false);
-                        }
-                        if(BlockPreTime - (getCurrentTime() - LeaderRaiseTime) < 0){
-                            System.out.println("BlockPreTime:"+ BlockPreTime + "(getCurrentTime() - LeaderRaiseTime)" + (getCurrentTime() - LeaderRaiseTime));
-                            BlockPreTime = -1;
-                            SMR3Scheduling.main((int) PBFTBLOCKINTERVAL, false);
-                        }
-                    }
-                    BlockConsensus.put((Block)Vote.getBlock() , getCurrentTime() - LeaderRaiseTime);
-                }else{
+                if(BlockConsensus.get((Block)Vote.getBlock()) < ((int)Math.floor(((NUM_OF_NODES-1)/3.0))+1) -1){// -1是因为后加
                     BlockConsensus.put((Block)Vote.getBlock() , (BlockConsensus.get((Block)Vote.getBlock())+1));
+
+                }else {
+                    if (BlockConsensus.get((Block) Vote.getBlock()) == ((int) Math.floor(((NUM_OF_NODES - 1) / 3.0)) + 1) - 1) {// -1是因为后加
+                        // 检查调度是否准确
+                        if (ENABLE_SCHEDULED_PHASE) {
+                            // Experiment the effect of input  and output Queue Delay
+                            if (BlockPreTime - (getCurrentTime() - LeaderRaiseTime) > 5 * 1000) {
+                                System.out.println("BlockPreTime:" + BlockPreTime + "(getCurrentTime() - LeaderRaiseTime)" + (getCurrentTime() - LeaderRaiseTime));
+                                System.out.println("OVERTIME");
+                                BlockPreTime = -1;
+                                SMR3Scheduling.main((int) PBFTBLOCKINTERVAL, false);
+                            }
+                            if (BlockPreTime - (getCurrentTime() - LeaderRaiseTime) < 0) {
+                                System.out.println("BlockPreTime:" + BlockPreTime + "(getCurrentTime() - LeaderRaiseTime)" + (getCurrentTime() - LeaderRaiseTime));
+                                BlockPreTime = -1;
+                                SMR3Scheduling.main((int) PBFTBLOCKINTERVAL, false);
+                            }
+                        }
+                        long ConsensusTime = (getCurrentTime() - LeaderRaiseTime);
+                        BlockConsensus.put((Block) Vote.getBlock(), (long) ConsensusTime);
+                    }
                 }
             }
-            return;
         }
     }
 

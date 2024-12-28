@@ -123,7 +123,9 @@ public class BENetDev extends NetDev {
     public void enInputQueueMessage(AbstractMessageTask message) {
         // enQueue
         if(message instanceof PBFTVoteTask){
-            MESSAGEQUEUETIME.get(((PBFTVoteTask)message).getPhase()).get(message.from.nodeID).get(message.to.nodeID).get(this.nodeID).StartQueueTime = getCurrentTime();
+            MESSAGEQUEUETIME.get(((PBFTVoteTask)message).getPhase()).get(message.from.nodeID).get(message.to.nodeID).get(this.nodeID).StartQueueTime.Probability = 1;
+            MESSAGEQUEUETIME.get(((PBFTVoteTask)message).getPhase()).get(message.from.nodeID).get(message.to.nodeID).get(this.nodeID).StartQueueTime.LastTime = getCurrentTime();
+            MESSAGEQUEUETIME.get(((PBFTVoteTask)message).getPhase()).get(message.from.nodeID).get(message.to.nodeID).get(this.nodeID).StartQueueTime.FinalTime = getCurrentTime();
         }
         // 输入队列延迟
         // Process
@@ -274,7 +276,9 @@ public class BENetDev extends NetDev {
     public void Pre_enOutputQueueMessage(AbstractMessageTask message) {
         // dequeue
         if(message instanceof PBFTVoteTask){
-            MESSAGEQUEUETIME.get(((PBFTVoteTask)message).getPhase()).get(message.from.nodeID).get(message.to.nodeID).get(this.nodeID).EndQueueTime = getCurrentTime();
+            MESSAGEQUEUETIME.get(((PBFTVoteTask)message).getPhase()).get(message.from.nodeID).get(message.to.nodeID).get(this.nodeID).EndQueueTime.Probability = 1;
+            MESSAGEQUEUETIME.get(((PBFTVoteTask)message).getPhase()).get(message.from.nodeID).get(message.to.nodeID).get(this.nodeID).EndQueueTime.FinalTime = getCurrentTime();
+            MESSAGEQUEUETIME.get(((PBFTVoteTask)message).getPhase()).get(message.from.nodeID).get(message.to.nodeID).get(this.nodeID).EndQueueTime.LastTime = getCurrentTime();
         }
     }
     /**

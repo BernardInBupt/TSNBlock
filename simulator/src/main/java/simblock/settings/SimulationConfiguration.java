@@ -28,7 +28,7 @@ public class SimulationConfiguration {
     public static final int TIMECONSTANT = 1000;// 时间基数，注意该常数是个冗余设计，在当前时间基数下1表示microsecond
     public static final int MAKEVOTEPROCESSDURATION = 1;// 发送时延 TODO改成带宽
     public static final int PROCESSVOTETRADEOFF = 0;// 验证开销
-    public static final int NETDEVPROCESSDURATION = 1;
+    public static final int NETDEVPROCESSDURATION = 5;
     public static final int NETDEVOUTPUTDELAY = 2;//为了防止下跳处理溢出，加入该值。相当于模拟门控电路的最小时隙。一般为NETDEVPROCESSDURATION两倍。10 20
     public static final int INF = 999999 * TIMECONSTANT;// 无穷的常数
     public static int CYCLE = 10 * TIMECONSTANT;// CQF Cycle
@@ -140,7 +140,7 @@ public class SimulationConfiguration {
     public static final int BANDWIDTH = 1000 * 1000000 / 8;//千兆带宽 最小帧长度64字节
     public static final int SENDVOTEBANDWIDTH = 1000 * 1000000 / 8;// 终端发送带宽
     public static final int PORTQUEUESIZE = 16;// 参考H3C H3C IE4320-10S L2工业以太网交换机主机 8
-    public static final int PORTQUEUELENGTHLIMIT = 100;// 没有参考
+    public static final int PORTQUEUELENGTHLIMIT = 20;// 没有参考
     public static final boolean ENABLE_OUTPUTPORT_CONGESTION = false;// 是否考虑输出队列拥塞
     public static final boolean ENABLE_INPUTPORT_CONGESTION = true;// 是否考虑输入队列拥塞
     public final int MTU = 1500 ;//1500字节 https://info.support.huawei.com/info-finder/encyclopedia/zh/MTU.html
@@ -149,7 +149,7 @@ public class SimulationConfiguration {
      * The number of nodes participating in the blockchain network.
      */
     //TODO revert
-    public static int NUM_OF_NODES = 5;//00;//600;//800;//6000;
+    public static int NUM_OF_NODES = 20;//00;//600;//800;//6000;
     public static int L = 1;//主节点序号
     // public static final int NUM_OF_NODES = 600;//600;//800;//6000;
 
@@ -157,7 +157,7 @@ public class SimulationConfiguration {
      * The block height when a simulation ends.
      */
     //TODO revert
-    public static final int END_BLOCK_HEIGHT = 20;//00;
+    public static final int END_BLOCK_HEIGHT = 25;//00;
     //10k 10000
 
     /**
@@ -174,21 +174,21 @@ public class SimulationConfiguration {
     // Double.MAX_VALUE: 1.7976931348623157E308
     // Double.MIN_VALUE: 4.9E-324
     // 1/3 as double: 0.3333333333333333
-    // 1/3 as double: 0.000000001
     // Original number: 1.2345678901234567
-    public static double ConfidenceLevel = 0.000000001;
-    public static final double CONFIDENCE_CD = 0.01;
+    public static double ConfidenceLevel = 0.000000001; // 10e-9
+    // 1/3 as double:                      0.3333333333333333
+    public static final double CONFIDENCE_CD = 0.05;
     // 排队时间统计的置信概率，高于该值时记录排队时间// 3sigma 99.57%
-    public static final double QueuingConfidenceLevel = 0.01;// 3sigma 99%
+    public static final double QueuingConfidenceLevel = 0.05;// 3sigma 99%
     // public static final double QueuingConfidenceLevel = 0.005;// 3sigma 99%
 
-    public static final int SlotDuration = 1;// 时间段10mu
+    public static final int SlotDuration = 100;// 时间段10mu
     // public static final double mu = 0.25;//服务率 5次10mu 10 Mpps 的包转发速率大约需要 100 纳秒处理时间。
     public static final double Lambda = 1.0/NETDEVPROCESSDURATION;//服务率
     public static final int  ScheduleConvergence = 100;
     public static final int SET_MAXITERATION = 1000;// 时间段10mu
 
-    public static double SHUFFLERATIO = 0.3;//模拟退火算法打乱的比例
+    public static double SHUFFLERATIO = 0.2;//模拟退火算法打乱的比例
 
 
     // 广播方式 暂时没用

@@ -201,7 +201,8 @@ public class Timer {
       System.out.println("Error Time-Travel putTask:" + task + "\tscheduledTime:" + scheduledTime + "\tCurrentTime:" + getCurrentTime());
     }
     putTaskAbsoluteTime(task, scheduledTime + ((AbstractMessageTask)task).experienceDuration(false));
-    System.out.println("SendTime:"+(scheduledTime + ((AbstractMessageTask)task).experienceDuration(false)));
+    // System.out.println("Sended Time:"+(scheduledTime));
+    // System.out.println("Arrived Time:"+(scheduledTime + ((AbstractMessageTask)task).experienceDuration(false)));
   }
 
   /**

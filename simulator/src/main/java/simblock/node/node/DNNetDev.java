@@ -324,8 +324,8 @@ public class DNNetDev extends BENetDev {
         // 传输时延
         int TransmissionDelay = (int) Math.round((double) length / BandWidth * TIMECONSTANT + 1);
         super.sendMessage(message, TransmissionDelay);
-        System.out.println("selfNode:" + message.getSelfNode().getNodeID() + "next ID:" + (next[message.getSelfNode().getNodeID() - 1][message.to.getNodeID() - 1]+1)
-        + "From" + message.getFrom().getNodeID()+ "To" + message.getTo().getNodeID());
+        // System.out.println("selfNode:" + message.getSelfNode().getNodeID() + "next ID:" + (next[message.getSelfNode().getNodeID() - 1][message.to.getNodeID() - 1]+1)
+        // + "From" + message.getFrom().getNodeID()+ "To" + message.getTo().getNodeID());
 
         if(CQFOutputStatus.get(0)==true&&(!oddCycleStatus)){
             // System.out.println("DeOutPut:" + this.outputPortLogicQueue.toString());

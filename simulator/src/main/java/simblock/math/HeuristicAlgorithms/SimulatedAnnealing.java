@@ -39,6 +39,15 @@ public class SimulatedAnnealing {
         public messageFlow deepCopy() {
             return new messageFlow(this.FromNodeId, this.ToNodeId, this.Phase);
         }
+
+        @Override
+        public String toString() {
+            return "{" +
+                    "From" + FromNodeId +
+                    ", To" + ToNodeId +
+                    ", Phase" + Phase +
+                    '}';
+        }
     }
     // 函数f(x) = x^2 作为我们要最小化的目标函数
     public static double objectiveFunction(double x) {

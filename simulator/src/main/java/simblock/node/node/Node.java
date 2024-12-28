@@ -218,7 +218,7 @@ public abstract class Node implements Comparable<Node>{
         }
         message.goToNextRouteNode();
         int Duration = (message.experienceDuration(false) + duration);
-        System.out.println(this.nodeID + "NODEID Send,Phase:"+ ((PBFTVoteBlockTask) message).getPhase()+ " From:" +message.getFrom().getNodeID()+" To:"+ message.getTo().getNodeID() + " Scheduled Time:" + (getCurrentTime()+Duration));
+        // System.out.println(this.nodeID + "NODEID Send,Phase:"+ ((PBFTVoteBlockTask) message).getPhase()+ " From:" +message.getFrom().getNodeID()+" To:"+ message.getTo().getNodeID() + " Arrived Time:" + (getCurrentTime()+Duration));
         putTask(message, Duration);
     }
 }

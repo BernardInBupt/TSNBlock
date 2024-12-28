@@ -6,7 +6,9 @@ import simblock.node.SMR3Scheduling.Request;
 import simblock.node.SMR3Scheduling.ScheduledRequest;
 
 import simblock.node.node.End;
+import simblock.node.node.Node;
 import simblock.node.structure.Block;
+import simblock.simulator.Timer;
 
 import java.util.*;
 
@@ -32,10 +34,50 @@ public class Situation {
     public static TreeMap<Integer, Double> ConsensusTimeDistribution = new TreeMap<>();
 
     // 消息对应消息抵达的时间
-    public final Map<RelayingMessage, Transmission> MessageProbability = new HashMap<RelayingMessage, Transmission>();
-    public final Map<Integer, Queue<RelayingMessage>> NetDevsRecvQueue;// 接收队列
+    public final PriorityQueue<SendingMessage> MessageProbability = new PriorityQueue<>();
+    // public final Map<RelayingMessage, Transmission> MessageProbability = new HashMap<RelayingMessage, Transmission>();
+
+    public final Map<Integer, Queue<RelayingMessage>> NetDevsRecvQueue;// 接收队列 输入队列 inputQueue
     public final Map<Integer, BipartiteQueue> CQFQueue;// CQF整流队列
     public final Map<Integer, Map<Integer, List<RelayingMessage>>> ArrivedMessages = new HashMap<Integer, Map<Integer, List<RelayingMessage>>>();
+    public static class SendingMessage implements Comparable<SendingMessage>{
+        public int time; // 传输时延
+        public RelayingMessage relayingMessage; // 上一个发送节点，可以是终端
+        public Transmission trans; // 上一个发送节点，可以是终端
+
+        public SendingMessage(Transmission trans, RelayingMessage relayingMessage) {
+            this.trans = trans;
+            this.relayingMessage = relayingMessage;
+            this.time = trans.time;
+        }
+
+        @Override
+        public int compareTo(SendingMessage o) {
+            return Integer.compare(this.time, o.time);
+        }
+        @Override
+        public String toString() {
+            return "{" +
+                    this.relayingMessage.from.getNodeID() +
+                    "to" + this.relayingMessage.to.getNodeID()+
+                    ":" + this.relayingMessage.phase +
+                    "@" + this.time +
+                    '}';
+        }
+    }
+    // 遍历前，手动排序 MessageProbability
+    public void sortMessages() {
+        // 将PriorityQueue转换为List，并手动排序
+        List<SendingMessage> sortedList = new ArrayList<>(MessageProbability);
+        Collections.sort(sortedList);  // 根据SendingMessage中的compareTo方法排序
+        // 如果需要，可以将排序后的结果放回PriorityQueue中
+        MessageProbability.clear();
+        MessageProbability.addAll(sortedList);  // 将排序后的列表重新加入PriorityQueue
+
+        // System.out.println("MessageProbability: " + MessageProbability.toString());
+
+
+    }
     public static class Transmission {
         public int time; // 传输时延
         public int lastId; // 上一个发送节点，可以是终端
@@ -130,11 +172,11 @@ public class Situation {
         }
     }
     // 初始化情况函数会重置静态变量
-    public Situation(Map<RelayingMessage, Transmission> MessageProbability, Double SituationProbability, Set<Integer> NetDevSet) {
+    public Situation(PriorityQueue<SendingMessage> MessageProbability, Double SituationProbability, Set<Integer> NetDevSet) {
         AbandonSituationProbability = 0.0;
         ConsensusTimeDistribution = new TreeMap<>();
         this.SituationProbability = SituationProbability;
-        this.MessageProbability.putAll(MessageProbability);
+        this.MessageProbability.addAll(MessageProbability);
         this.NetDevsRecvQueue = new HashMap<Integer, Queue<RelayingMessage>>();
         this.CQFQueue = new HashMap<Integer, BipartiteQueue>();
         // this.Time = 0;
@@ -158,23 +200,12 @@ public class Situation {
         this.ArrivedMessages.get(L).put(4,new ArrayList<>());// 特殊用法，记录多少个节点完成了共识
     }
     // 下一时间的情况
-    public Situation(Map<RelayingMessage, Transmission> MessageProbability, Double SituationProbability, Map<Integer, Queue<RelayingMessage>> NetDevsRecvQueue, Map<Integer, Map<Integer, List<RelayingMessage>>> ArrivedMessages, Map<Integer, BipartiteQueue> CQFQueue, boolean consensusFlag) {
+    public Situation(PriorityQueue<SendingMessage> MessageProbability, Double SituationProbability, Map<Integer, Queue<RelayingMessage>> NetDevsRecvQueue, Map<Integer, Map<Integer, List<RelayingMessage>>> ArrivedMessages, Map<Integer, BipartiteQueue> CQFQueue, boolean consensusFlag) {
         this.SituationProbability = SituationProbability;
         // this.TimeOdd = TimeOdd;
 
-        // 遍历原 Map 的每个条目
-        for (Map.Entry<RelayingMessage, Transmission> entry : MessageProbability.entrySet()) {
-            // 对每个键进行浅拷贝
-            RelayingMessage originalKey = entry.getKey();
-            RelayingMessage copyKey = originalKey;
-
-            // 对每个值进行深拷贝
-            Transmission originalValue = entry.getValue();
-            Transmission copyValue = new Transmission(originalValue.time, originalValue.lastId); // 自定义深拷贝
-
-            // 将拷贝的键值对放入新 Map 中
-            this.MessageProbability.put(copyKey, copyValue);
-        }
+        // 浅拷贝
+        this.MessageProbability.addAll(MessageProbability);
         this.NetDevsRecvQueue = NetDevsRecvQueue;
         this.CQFQueue = CQFQueue;
 
@@ -228,13 +259,13 @@ public class Situation {
                 int ScheduleTime = OLDMESSAGESCHEDULED.get(2).get(Message.to.getNodeID()).get(neighbor.getNodeID()).get(Message.to.getNodeID());
                 if(ScheduleTime < Scenario.scenarioTime){//
                     ScheduleTime = Scenario.scenarioTime;
-                    System.out.println("ReStarting at " + ScheduleTime);
+                    System.out.println("Warn ReStarting at " + ScheduleTime);
                 }
                 int startTime =  ScheduleTime + SendShift;
 
                 Transmission transmission = new Transmission(startTime+ nextHopDelay, Message.to.getNodeID());
-                this.MessageProbability.put(new RelayingMessage((Message.to), neighbor, 2, DATA_SIZE_P, startTime, -1, distanceGraph_Node(Message.to, neighbor),
-                        NewSCHEDULEDREQUEST), transmission);
+                this.MessageProbability.add(new SendingMessage(transmission, new RelayingMessage((Message.to), neighbor, 2, DATA_SIZE_P, startTime, -1, distanceGraph_Node(Message.to, neighbor),
+                        NewSCHEDULEDREQUEST)));
                 SendShift++;
             }
         }
@@ -255,8 +286,8 @@ public class Situation {
                         // 下一跳耗时
                         int nextHopDelay = distanceGraph_Node(Message.to, NODE_MAP.get(getIdOfNext(Message.to.getNodeID(), neighbor.getNodeID())));
                         Transmission transmission = new Transmission(startTime + nextHopDelay, Message.to.getNodeID());
-                        this.MessageProbability.put(new RelayingMessage((Message.to), neighbor, 3, DATA_SIZE_C, startTime, -1, distanceGraph_Node(Message.to, neighbor),
-                                NewSCHEDULEDREQUEST), transmission);
+                        this.MessageProbability.add(new SendingMessage(transmission, new RelayingMessage((Message.to), neighbor, 3, DATA_SIZE_C, startTime, -1, distanceGraph_Node(Message.to, neighbor),
+                                NewSCHEDULEDREQUEST)));
                         SendShift++;
                     }
                 }
@@ -275,8 +306,8 @@ public class Situation {
                         // 下一跳耗时
                         int nextHopDelay = distanceGraph_Node(Message.to, NODE_MAP.get(getIdOfNext(Message.to.getNodeID(), neighbor.getNodeID())));
                         Transmission transmission = new Transmission(startTime + nextHopDelay, Message.to.getNodeID());
-                        this.MessageProbability.put(new RelayingMessage((Message.to), neighbor, 3, DATA_SIZE_C, startTime, -1, distanceGraph_Node(Message.to, neighbor),
-                                NewSCHEDULEDREQUEST), transmission);
+                        this.MessageProbability.add(new SendingMessage(transmission, new RelayingMessage((Message.to), neighbor, 3, DATA_SIZE_C, startTime, -1, distanceGraph_Node(Message.to, neighbor),
+                                NewSCHEDULEDREQUEST)));
                         SendShift++;
                     }
                 }
@@ -290,12 +321,12 @@ public class Situation {
                 int PreTime = Scenario.scenarioTime;
                 // int PreTime = this.Time + SlotDuration;
                 this.consensusFlag = true;
-                System.out.println("consensus Time Predicted:" + PreTime);
+                System.out.println("consensus Time Predicted:" + PreTime + SlotDuration);
                 // 最后会有NUM_OF_NODES乱序的数据包
-                if(ConsensusTimeDistribution.containsKey(PreTime)){
-                    ConsensusTimeDistribution.put(PreTime, ConsensusTimeDistribution.get(PreTime)+this.SituationProbability);
+                if(ConsensusTimeDistribution.containsKey(PreTime + SlotDuration)){
+                    ConsensusTimeDistribution.put(PreTime + SlotDuration, ConsensusTimeDistribution.get(PreTime + SlotDuration)+this.SituationProbability);
                 }else{
-                    ConsensusTimeDistribution.put(PreTime, this.SituationProbability);
+                    ConsensusTimeDistribution.put(PreTime + SlotDuration, this.SituationProbability);
                 }
             }
             // System.out.println("L4 Size:" + this.ArrivedMessages.get(L).get(4).size());
@@ -322,7 +353,7 @@ public class Situation {
                 LossConsensus += DifferenceSquare(PreTime, SimulationConsens) * Pro;
             }
         }
-        return LossConsensus;
+        return Math.log(LossConsensus);
     }
     public static int GetCDFromConsensusTimeDistribution(){
         int CD = 0;

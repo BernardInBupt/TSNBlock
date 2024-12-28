@@ -2,11 +2,8 @@ package simblock.math;
 
 
 import simblock.node.SMR3Scheduling;
-import simblock.node.node.ElectEnd;
 import simblock.node.node.End;
 import simblock.node.node.NetDev;
-import simblock.node.structure.Block;
-import simblock.node.task.PBFTVoteBlockTask;
 
 import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryMXBean;
@@ -25,7 +22,6 @@ import static simblock.node.routing.AbstractRoutingTable.distanceGraph_Node;
 import static simblock.settings.SimulationConfiguration.*;
 import static simblock.simulator.Simulator.SIMULATED_ENDS;
 import static simblock.simulator.Simulator.SIMULATED_NET_DEVS;
-import static simblock.simulator.Timer.getCurrentTime;
 
 public class QueueingLengthPrediction {
     public static long MaxUsedMemory = 0;
@@ -65,27 +61,42 @@ public class QueueingLengthPrediction {
     }
 
     public static class QueueTime {
-        public double StartQueueTime; // 传输时延
-        public double EndQueueTime; // 上一个发送节点，可以是终端
+        public ConfidenceTime StartQueueTime; // 传输时延
+        public ConfidenceTime EndQueueTime; // 上一个发送节点，可以是终端
         public QueueTime() {
-            this.StartQueueTime = 0;
-            this.EndQueueTime = 0;
+            this.StartQueueTime = new ConfidenceTime();
+            this.EndQueueTime = new ConfidenceTime();
         }
         public int toNumber() {
-            if(StartQueueTime < 1){
+            if(StartQueueTime.LastTime == -1 || StartQueueTime.FinalTime == -1){
                 System.out.println("StartQueueTime Error" );
                 return 0;
             }
-            if(EndQueueTime < 1){
+            if(EndQueueTime.LastTime == -1 || EndQueueTime.FinalTime == -1){
                 System.out.println("EndQueueTime Error" );
                 return 0;
             }
 
-            if(StartQueueTime > EndQueueTime){
-                System.out.println("QueueTime Error" );
+            if(StartQueueTime.FinalTime > EndQueueTime.FinalTime){
+                System.out.println("StartQueueTime>EndQueueTime Error" );
                 return 0;
             }
-            return (int) (EndQueueTime - StartQueueTime);
+
+            if(EndQueueTime.Probability < (1-QueuingConfidenceLevel)){
+                System.out.println("End Probability Queue Error");
+                return 0;
+            }
+            return (int) (EndQueueTime.FinalTime - StartQueueTime.FinalTime);
+        }
+        public static class ConfidenceTime {
+            public double Probability; // 记录的置信时间
+            public long LastTime; // 上一次时间记录
+            public long FinalTime; // 上一次时间记录
+            public ConfidenceTime() {
+                this.Probability = 0;
+                this.LastTime = -1;
+                this.FinalTime = -1;
+            }
         }
     }
     public static void main(Map<Integer,Map<Integer, Map<Integer, Map<Integer, Integer>>>>OLDmessageScheduled) {
@@ -113,7 +124,7 @@ public class QueueingLengthPrediction {
             }
         }
         anti_CheckQUEUEMESSAGESCHEDULED();
-        Map<Situation.RelayingMessage, Situation.Transmission> PPMessageProbability = new HashMap<Situation.RelayingMessage, Situation.Transmission>();
+        PriorityQueue<Situation.SendingMessage> PPMessageProbability = new PriorityQueue<>();
         int L = 1;
         int SendShift = 1;
 
@@ -122,9 +133,10 @@ public class QueueingLengthPrediction {
             // 下一跳耗时
             int nextHopDelay = distanceGraph_Node(NODE_MAP.get(L), NODE_MAP.get(getIdOfNext(L, j)));
             Situation.Transmission transmission = new Situation.Transmission(startTime + OLDMESSAGESCHEDULED.get(1).get(L).get(j).get(L) + SendShift + nextHopDelay, L);
-            PPMessageProbability.put(new Situation.RelayingMessage((End) NODE_MAP.get(L), (End) NODE_MAP.get(j), 1, DATA_SIZE_PP,
+            Situation.RelayingMessage relayingMessage = new Situation.RelayingMessage((End) NODE_MAP.get(L), (End) NODE_MAP.get(j), 1, DATA_SIZE_PP,
                     startTime + OLDmessageScheduled.get(1).get(L).get(j).get(L), -1, distanceGraph_Node(NODE_MAP.get(L), NODE_MAP.get(j)),
-                    NewSCHEDULEDREQUEST), transmission);
+                    NewSCHEDULEDREQUEST);
+            PPMessageProbability.add(new Situation.SendingMessage(transmission, relayingMessage));
             SendShift++;
         }
         Set<Integer> NetDevSet  = new HashSet<Integer>();
@@ -278,10 +290,10 @@ public class QueueingLengthPrediction {
             }
         }
         if(!situation.MessageProbability.isEmpty()){
-            for (Situation.Transmission trans : situation.MessageProbability.values()) {
-                if(trans.time < Message_MIN){
+            for (Situation.SendingMessage sendingMessage : situation.MessageProbability) {
+                if(sendingMessage.time < Message_MIN){
                     // System.out.println("Trans Message_MIN:" + Message_MIN);
-                    Message_MIN = trans.time;
+                    Message_MIN = sendingMessage.time;
                 }
             }
         }
@@ -291,8 +303,8 @@ public class QueueingLengthPrediction {
         // if(triggerTime < scenarioTime || triggerTime == Integer.MAX_VALUE){
             // TODO 首轮和次轮的环境不一样
             System.out.println("Error triggerTime:" + triggerTime + "scenarioTime:" + scenarioTime);
-            // 检查是否有一个对象的 time 字段为 "Cycle"
-            boolean hasCycleTime = situation.MessageProbability.values().stream().anyMatch(msg -> msg.time == scenarioTime);  // 判断 time 是否为 "Cycle"
+            // 检查是否有一个对象的 time 字段为 "Cycle" 是否等于当前时间
+            boolean hasCycleTime = situation.MessageProbability.stream().anyMatch(msg -> msg.time == scenarioTime);  // 判断 time 是否为 "Cycle"
             if (hasCycleTime) {
                 System.out.println("Found a message with time = Cycle");
             } else {
@@ -324,7 +336,7 @@ public class QueueingLengthPrediction {
                         if(NODE_MAP.get(level3Key).identify() == "NetDev"){
                             if(QUEUEMESSAGESCHEDULED.get(rootKey).get(level1Key).get(level2Key).get(level3Key).toNumber()==0){
                                 QueueTime aqueuetime = QUEUEMESSAGESCHEDULED.get(rootKey).get(level1Key).get(level2Key).get(level3Key);
-                                System.out.println("Phase:" + rootKey + "from:" + level1Key+" to:"+level2Key+" at:"+level3Key + "start:" + aqueuetime.StartQueueTime + " end:" + aqueuetime.EndQueueTime);
+                                System.out.println("Phase:" + rootKey + "from:" + level1Key+" to:"+level2Key+" at:"+level3Key + "start:" + aqueuetime.StartQueueTime.FinalTime + " end:" + aqueuetime.EndQueueTime.FinalTime);
                             }
                         }
                     }
@@ -352,9 +364,9 @@ public class QueueingLengthPrediction {
                     for (Integer level3Key : level3Map.keySet()) {
                         // 获取最内层的 Integer 值
                         if(NODE_MAP.get(level3Key).identify() == "NetDev"){
-                            if(QUEUEMESSAGESCHEDULED.get(rootKey).get(level1Key).get(level2Key).get(level3Key).StartQueueTime!=0){
+                            if(QUEUEMESSAGESCHEDULED.get(rootKey).get(level1Key).get(level2Key).get(level3Key).StartQueueTime.FinalTime!=-1){
                                 QueueTime aqueuetime = QUEUEMESSAGESCHEDULED.get(rootKey).get(level1Key).get(level2Key).get(level3Key);
-                                System.out.println("Phase:" + rootKey+ "from:" + level1Key+" to:"+level2Key+" at:"+level3Key + "start:" + aqueuetime.StartQueueTime + " end:" + aqueuetime.EndQueueTime);
+                                System.out.println("Phase:" + rootKey+ "from:" + level1Key+" to:"+level2Key+" at:"+level3Key + "start:" + aqueuetime.StartQueueTime.FinalTime + " end:" + aqueuetime.EndQueueTime.FinalTime);
                             }
                         }
                     }

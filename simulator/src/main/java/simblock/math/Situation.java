@@ -20,6 +20,7 @@ import static simblock.node.routing.AbstractRoutingTable.*;
 import static simblock.node.routing.AbstractRoutingTable.distanceGraph_Node;
 import static simblock.settings.SimulationConfiguration.*;
 import static simblock.settings.SimulationConfiguration.NUM_OF_NODES;
+import static simblock.simulator.Main.BLOCK_CONSENSUS_TEXT_FILE;
 import static simblock.simulator.Main.DifferenceSquare;
 
 public class Situation {
@@ -347,7 +348,8 @@ public class Situation {
         for (Map.Entry<Integer, Double> entry : ConsensusTimeDistribution.entrySet()) {
             int PreTime = entry.getKey();// 预测共识时间
             double Pro = entry.getValue();// 概率分布
-            System.out.printf("x = %d, P(x) = %.5f%n", PreTime, Pro);
+            BLOCK_CONSENSUS_TEXT_FILE.printf("x = %d, P(x) = %.5f%n", PreTime, Pro);
+            BLOCK_CONSENSUS_TEXT_FILE.flush();
             for (Map.Entry<Block, Long> BlockEntry : BlockConsensus.entrySet()) {
                 long SimulationConsens = BlockEntry.getValue();// 仿真的共识时间
                 LossConsensus += DifferenceSquare(PreTime, SimulationConsens) * Pro;
@@ -369,7 +371,7 @@ public class Situation {
                 break;
             }
         }
-        return CD;
+        return (int) (CD*CD_FACTOR);
     }
 
 }

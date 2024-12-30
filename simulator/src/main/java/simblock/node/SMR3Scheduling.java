@@ -168,48 +168,53 @@ public class SMR3Scheduling {
         RequestNum = 0;
         MAXQUEUESHIFT = 0 ;
         if(scheduleFlag){
-            if(NUM_OF_NODES>=10){
-                QUEUESHIFTLIMIT = 1000;
-                InputQueueDelay = 0;//
-                OutputQueueDelay = 300;//
-                CYCLE = 5*TIMECONSTANT;
-                if(NUM_OF_NODES>=28){
-                    InputQueueDelay = 0;//
-                    OutputQueueDelay = 800;//
-                    CYCLE = 10*TIMECONSTANT;
-                    if(NUM_OF_NODES>=50){
-                        QUEUESHIFTLIMIT = 200;
-                        InputQueueDelay = 1000;// 之前 1500
-                        OutputQueueDelay = 1500;//
-                        CYCLE = 11*TIMECONSTANT;
-                        if(NUM_OF_NODES>=70){
-                            InputQueueDelay = 3000;//
-                            OutputQueueDelay = 1500;//
-                            CYCLE = 12*TIMECONSTANT;
-                        }
-                    }
-                }
-            }
+            InputQueueDelay = 100;//
+            OutputQueueDelay = 0;//
+            CYCLE = 10*TIMECONSTANT;// 10ms
+            // if(NUM_OF_NODES>=10){
+            //     QUEUESHIFTLIMIT = 1000;
+            //     InputQueueDelay = 0;//
+            //     OutputQueueDelay = 300;//
+            //     CYCLE = 5*TIMECONSTANT;
+            //     if(NUM_OF_NODES>=28){
+            //         InputQueueDelay = 0;//
+            //         OutputQueueDelay = 800;//
+            //         CYCLE = 10*TIMECONSTANT;
+            //         if(NUM_OF_NODES>=50){
+            //             QUEUESHIFTLIMIT = 200;
+            //             InputQueueDelay = 1000;// 之前 1500
+            //             OutputQueueDelay = 1500;//
+            //             CYCLE = 11*TIMECONSTANT;
+            //             if(NUM_OF_NODES>=70){
+            //                 InputQueueDelay = 3000;//
+            //                 OutputQueueDelay = 1500;//
+            //                 CYCLE = 12*TIMECONSTANT;
+            //             }
+            //         }
+            //     }
+            // }
             DeterminePBFTRequest(MAXTIME);
         }else{
-            if(BlockPreTime == -1){
-                QUEUESHIFTLIMIT = 1000;
-                InputQueueDelay = 0;//
-                OutputQueueDelay = 300;//
-                if(NUM_OF_NODES>=28){
-                    InputQueueDelay = 0;//
-                    OutputQueueDelay = 800;//
-                    if(NUM_OF_NODES>=50){
-                        QUEUESHIFTLIMIT = 200;
-                        InputQueueDelay = 1000;// 之前 1500
-                        OutputQueueDelay = 1500;//
-                        if(NUM_OF_NODES>=70){
-                            InputQueueDelay = 3000;//
-                            OutputQueueDelay = 1500;//
-                        }
-                    }
-                }
-            }
+            // TODO
+            // ERROR
+            // if(BlockPreTime == -1){
+            //     QUEUESHIFTLIMIT = 1000;
+            //     InputQueueDelay = 0;//
+            //     OutputQueueDelay = 300;//
+            //     if(NUM_OF_NODES>=28){
+            //         InputQueueDelay = 0;//
+            //         OutputQueueDelay = 800;//
+            //         if(NUM_OF_NODES>=50){
+            //             QUEUESHIFTLIMIT = 200;
+            //             InputQueueDelay = 1000;// 之前 1500
+            //             OutputQueueDelay = 1500;//
+            //             if(NUM_OF_NODES>=70){
+            //                 InputQueueDelay = 3000;//
+            //                 OutputQueueDelay = 1500;//
+            //             }
+            //         }
+            //     }
+            // }
             DeterminePBFTRequestWithoutSchedule(MAXTIME);
         }
         System.out.println("OverTimeRequests.Size:" + OverTimeRequests.size());
@@ -218,9 +223,10 @@ public class SMR3Scheduling {
 
     // TODO 优化N方的遍历方法
     public static void DeterminePBFTRequest(int MAXTIME) {
-        // if(QUEUEPREDICTMODE) {
-        //     System.out.println("Solution:" + newSolution.MessageList);
-        // }
+        if(QUEUEPREDICTMODE) {
+            DEBUGGER_TEXT_FILE.println("Solution:" + newSolution.MessageList);
+            DEBUGGER_TEXT_FILE.flush();
+        }
         int L = 0;
         PriorityQueue<Request> ppRequestQueue = new PriorityQueue<>();
         PriorityQueue<Request> pRequestQueue = new PriorityQueue<>();
@@ -593,6 +599,7 @@ public class SMR3Scheduling {
             List<Integer> BlockPreTimeList = new ArrayList<>();
             while(CopyPhaseQueue.isEmpty() == false) {
                 r = CopyPhaseQueue.remove();
+
                 occupationCycles.clear();
                 occupation.clear();
                 int time_shift = 0;
@@ -723,8 +730,8 @@ public class SMR3Scheduling {
                         // preDDL = (PROCESSVOTETRADEOFF + r.startTime + time_shift + distanceGraph[prevNextDevID -1][nextNextDevID -1] + (r.dataSize / RESERVED_BANDWIDTH));
                         // theCycleProcess = getProcessCycle(preDDL);
                         r.scheduledRequest.schduledTime = r.startTime + time_shift;
-                        System.out.println(" from:"+r.from.getNodeID()+" to:"+r.to.getNodeID()+" phase:"+r.phase+" Time:"+r.scheduledRequest.schduledTime);
-
+                        DEBUGGER_TEXT_FILE.println(" from:"+r.from.getNodeID()+" to:"+r.to.getNodeID()+" phase:"+r.phase+" Time:"+r.scheduledRequest.schduledTime);
+                        DEBUGGER_TEXT_FILE.flush();
                         // System.out.println("From:"+ r.scheduledRequest.from.getNodeID() + "To:"+ r.scheduledRequest.to.getNodeID() + "Scheduling:" + r.scheduledRequest.schduledTime + " to:" + r.startTime);
                         r.completeTime = firstHopDDL + (occupationCycles.keySet().size()-1)*CYCLE + OutputQueueDelay + distanceGraph[prevNextDevID -1][nextNextDevID -1];
                         ScheduledRequestQueue.add(r.scheduledRequest);

@@ -33,6 +33,7 @@ public class SimulationConfiguration {
     public static final int INF = 999999 * TIMECONSTANT;// 无穷的常数
     public static int CYCLE = 10 * TIMECONSTANT;// CQF Cycle
     public static final int RTT = CYCLE * 10;// 拥塞重传时间 应当是3条X2=6CYCLE，但是由于排队延长设为10个
+    public static final double CD_FACTOR = 1;// CD系数 CD loss 会乘以这个值
 
     /**
      * The expected value of block generation interval. The difficulty of mining is automatically
@@ -140,7 +141,7 @@ public class SimulationConfiguration {
     public static final int BANDWIDTH = 1000 * 1000000 / 8;//千兆带宽 最小帧长度64字节
     public static final int SENDVOTEBANDWIDTH = 1000 * 1000000 / 8;// 终端发送带宽
     public static final int PORTQUEUESIZE = 16;// 参考H3C H3C IE4320-10S L2工业以太网交换机主机 8
-    public static final int PORTQUEUELENGTHLIMIT = 20;// 没有参考
+    public static final int PORTQUEUELENGTHLIMIT = 30;// 没有参考
     public static final boolean ENABLE_OUTPUTPORT_CONGESTION = false;// 是否考虑输出队列拥塞
     public static final boolean ENABLE_INPUTPORT_CONGESTION = true;// 是否考虑输入队列拥塞
     public final int MTU = 1500 ;//1500字节 https://info.support.huawei.com/info-finder/encyclopedia/zh/MTU.html
@@ -149,7 +150,7 @@ public class SimulationConfiguration {
      * The number of nodes participating in the blockchain network.
      */
     //TODO revert
-    public static int NUM_OF_NODES = 20;//00;//600;//800;//6000;
+    public static int NUM_OF_NODES = 10;//00;//600;//800;//6000;
     public static int L = 1;//主节点序号
     // public static final int NUM_OF_NODES = 600;//600;//800;//6000;
 

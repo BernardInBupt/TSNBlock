@@ -31,7 +31,8 @@ package simblock.simulator;
 import simblock.math.HeuristicAlgorithms.SimulatedAnnealing;
 // import simblock.math.HeuristicAlgorithms.SimulatedGeneticAnnealing;
 import simblock.math.QueueingLengthPrediction;
-import simblock.math.RealTimeLineChart;
+import simblock.math.RealTimeLossLineChart;
+import simblock.math.RealTimeMultiLossLineChart;
 import simblock.node.SMR3Scheduling;
 import simblock.node.consensus.PBFT;
 import simblock.node.node.*;
@@ -302,10 +303,14 @@ public class Main {
                 // 运行模拟退火算法
                 if(QUEUEPREDICTMODE){
                     if(MESSAGESCHEDULEDMODE && NETDEV == "simblock.node.node.DNNetDev"){
-                        RealTimeLineChart example = new RealTimeLineChart("Real-Time Line Chart Example");
+                        RealTimeLossLineChart example = new RealTimeLossLineChart();
+                        RealTimeMultiLossLineChart example2 = new RealTimeMultiLossLineChart();
                         example.setSize(800, 600);
                         example.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
                         example.setVisible(true);
+                        example2.setSize(800, 600);
+                        example2.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+                        example2.setVisible(true);
                         example.Annealing();
                     }
                     else{

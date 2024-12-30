@@ -81,6 +81,7 @@ public class Scenario {
         int transDuration = 1;
         if((ceil((double)(scenarioTime+SlotDuration)/CYCLE)%2) == 0 && TimeOdd == true){//偶周期，偶进奇出
             if(MergeFlag == false){
+                System.out.println("Cycle: " + CYCLE);
                 for (int NetDevID : situation.CQFQueue.keySet()) {
                     System.out.println("CQFQueue: " + situation.CQFQueue.get(NetDevID).OddQueue);
                 }
@@ -96,6 +97,7 @@ public class Scenario {
             }
         }else if((ceil((double)(scenarioTime+SlotDuration)/CYCLE)%2) == 1 && TimeOdd == false){//奇周期，奇进偶出
             if(MergeFlag == false){
+                System.out.println("Cycle: " + CYCLE);
                 for (int NetDevID : situation.CQFQueue.keySet()) {
                     System.out.println("CQFQueue: " + situation.CQFQueue.get(NetDevID).EvenQueue);
                 }
@@ -252,24 +254,28 @@ public class Scenario {
                         QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).EndQueueTime.LastTime = scenarioTime;
                         QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).EndQueueTime.Probability = endQueuePro;// 不断积累达到概率，直到超过阈值
 
-                        if((endQueuePro > (1.0 - QueuingConfidenceLevel)) &&(QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).EndQueueTime.FinalTime ==-1)){
-                            QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).EndQueueTime.FinalTime = scenarioTime;
-                        }
-                        // 超时还确定不了什么时候能按照概率发完，千万不要出现这种情况，如果出现就减少QueuingConfidenceLevel，不能高于0.5
-                        // 此外还可以
-                        if(QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).StartQueueTime.FinalTime > 1){
-                            if((scenarioTime - SlotDuration - QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).StartQueueTime.LastTime > 100*NETDEVPROCESSDURATION)){
-                                QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).EndQueueTime.FinalTime =
-                                        QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).EndQueueTime.LastTime;
-                                System.out.println("Error QueuingConfidenceLevel is too small");
-                                System.out.println("EndLastTime:" +QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).EndQueueTime.LastTime+
-                                        " ScenarioTime:" + scenarioTime);
+                        if((endQueuePro > (1.0 - QueuingConfidenceLevel))){
+                            if(QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).EndQueueTime.FinalTime ==-1){
+                                QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).EndQueueTime.FinalTime = scenarioTime;
+                            }
+                        }else{
+                            // 超时还确定不了什么时候能按照概率发完，千万不要出现这种情况，如果出现就减少QueuingConfidenceLevel，不能高于0.5
+                            // 此外还可以
+                            if(QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).StartQueueTime.FinalTime > 1){
+                                if((scenarioTime - SlotDuration - QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).StartQueueTime.LastTime > 100*NETDEVPROCESSDURATION)&&
+                                        (QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).EndQueueTime.FinalTime ==-1)){
+                                    QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).EndQueueTime.FinalTime =
+                                            QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).EndQueueTime.LastTime;
+                                    System.out.println("Error QueuingConfidenceLevel is too small");
+                                    System.out.println("EndLastTime:" +QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).EndQueueTime.LastTime+
+                                            " ScenarioTime:" + scenarioTime);
+
+                                }
 
                             }
-
                         }
                     }else{
-                        System.out.println("Error Probability > 1");
+                        System.out.println("Error End Probability > 1");
                     }
                 }
             }
@@ -326,7 +332,7 @@ public class Scenario {
                         QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(IdOfNext).StartQueueTime.FinalTime = scenarioTime;
                     }
                 }else{
-                    System.out.println("Error Probability > 1");
+                    System.out.println("Error Start Probability > 1");
                 }
                 // System.out.println("situation:" + situation + " scenarioTime:" + scenarioTime);
 

@@ -1,11 +1,13 @@
 package simblock.math.HeuristicAlgorithms;
 
+import simblock.math.RealTimeLossLineChart;
+import simblock.math.RealTimeMultiLossLineChart;
+
 import simblock.node.node.End;
 
 import java.util.*;
 
 import static simblock.math.QueueingLengthPrediction.QUEUEMESSAGESCHEDULED;
-import static simblock.math.RealTimeLineChart.updateChart;
 import static simblock.math.Situation.*;
 import static simblock.node.node.Node.NODE_MAP;
 import static simblock.settings.SimulationConfiguration.L;
@@ -127,14 +129,16 @@ public class SimulatedAnnealing {
         MESSAGEQUEUETIME_reset();
         PropagationMain();// 仿真
         PBFTLog();// 打印
-        double BestLoss = QueueTimeLoss(QUEUEMESSAGESCHEDULED, MESSAGEQUEUETIME) * //排队惩罚
-                LossConsensusTimeDistribution() * //预测时间差距惩罚
-                GetCDFromConsensusTimeDistribution();//预测时间大小代价
+        double W_CLoss = QueueTimeLoss(QUEUEMESSAGESCHEDULED, MESSAGEQUEUETIME);//排队惩罚
+        double CD_Loss = GetCDFromConsensusTimeDistribution();//预测时间大小代价
+        double CD_CLoss = LossConsensusTimeDistribution();//预测时间差距惩罚
+        double BestLoss =  W_CLoss * CD_Loss * CD_CLoss;
         HotResetSimulator();// 重启
         // ConsensusTimeDistribution
         double currentEnergy = BestLoss;
         // 更新图表
-        updateChart(currentEnergy, currentEnergy);
+        RealTimeLossLineChart.updateChart(currentEnergy, currentEnergy);
+        RealTimeMultiLossLineChart.updateChart(W_CLoss, CD_Loss, CD_CLoss);
 
         for (int i = 0; i < maxIterations; i++) {
             // 生成新解：在当前解附近随机产生一个新解
@@ -148,9 +152,10 @@ public class SimulatedAnnealing {
             // TODO Loss的相反数就是Energy
             PropagationMain();// 仿真// MESSAGEQUEUETIME
             PBFTLog();// 打印
-            double newLoss = QueueTimeLoss(QUEUEMESSAGESCHEDULED, MESSAGEQUEUETIME) * //排队惩罚
-                    LossConsensusTimeDistribution() * //预测时间差距惩罚
-                    GetCDFromConsensusTimeDistribution();//预测时间大小代价
+            W_CLoss = QueueTimeLoss(QUEUEMESSAGESCHEDULED, MESSAGEQUEUETIME);//排队惩罚
+            CD_Loss = GetCDFromConsensusTimeDistribution();//预测时间大小代价
+            CD_CLoss = LossConsensusTimeDistribution();//预测时间差距惩罚
+            double newLoss =  W_CLoss * CD_Loss * CD_CLoss;
             HotResetSimulator();// 重启
             double newEnergy = newLoss;
 
@@ -167,8 +172,10 @@ public class SimulatedAnnealing {
                     System.out.println("Accept New Solution");
                 }
             }
+
             // 更新图表
-            updateChart(newEnergy, currentEnergy);
+            RealTimeLossLineChart.updateChart(newEnergy, currentEnergy);
+            RealTimeMultiLossLineChart.updateChart(W_CLoss, CD_Loss, CD_CLoss);
 
             // 更新最佳解
             if (newLoss < BestLoss) {

@@ -12,30 +12,36 @@ import simblock.math.HeuristicAlgorithms.SimulatedAnnealing;
 
 import javax.swing.*;
 import java.awt.*;
-import java.util.Random;
-import static simblock.settings.SimulationConfiguration.SET_MAXITERATION;
-import static simblock.math.HeuristicAlgorithms.SimulatedAnnealing.simulatedAnnealing;
 
-public class RealTimeLineChart extends JFrame {
+import static simblock.math.HeuristicAlgorithms.SimulatedAnnealing.simulatedAnnealing;
+import static simblock.settings.SimulationConfiguration.SET_MAXITERATION;
+
+public class RealTimeMultiLossLineChart extends JFrame {
 
     private static XYSeries series1; // 第一条线的数据
     private static XYSeries series2; // 第二条线的数据
+    private static XYSeries series3; // 第二条线的数据
+
     private static int iteration = 0; // 迭代计数
     private static final int MAXITERATION = SET_MAXITERATION; // 迭代上限
 
-    public RealTimeLineChart(String title) {
-        super(title);
+    public RealTimeMultiLossLineChart() {
+        super("Real-Time Line Chart Example");
 
         // 创建数据集
-        series1 = new XYSeries("Loss Function 1");
-        series2 = new XYSeries("Loss Function 2");
+        series1 = new XYSeries("W Cross Loss");
+        series2 = new XYSeries("CD Loss");
+        series3 = new XYSeries("CD Cross Loss");
+
         XYSeriesCollection dataset = new XYSeriesCollection();
         dataset.addSeries(series1);
         dataset.addSeries(series2);
+        dataset.addSeries(series3);
+
 
         // 创建折线图
         JFreeChart chart = ChartFactory.createXYLineChart(
-                "Real-Time Loss Function",  // 图表标题
+                "Real-Time MultiLoss Function",  // 图表标题
                 "Iterations",               // X 轴标签
                 "Loss",                     // Y 轴标签
                 dataset,                    // 数据集
@@ -63,10 +69,12 @@ public class RealTimeLineChart extends JFrame {
     }
 
     // 更新图表中的数据点
-    public static void updateChart(double loss1, double loss2) {
+    public static void updateChart(double loss1, double loss2, double loss3) {
         // 添加新的数据点
         series1.add(iteration, loss1);
         series2.add(iteration, loss2);
+        series3.add(iteration, loss3);
+
 
         // 每次迭代增加
         iteration++;

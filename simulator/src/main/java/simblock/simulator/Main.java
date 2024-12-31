@@ -28,14 +28,12 @@ package simblock.simulator;
 //import net.sf.json.JSONObject;
 //import org.json.JSONObject;
 
-import simblock.math.HeuristicAlgorithms.SimulatedAnnealing;
 // import simblock.math.HeuristicAlgorithms.SimulatedGeneticAnnealing;
 import simblock.math.QueueingLengthPrediction;
 import simblock.math.RealTimeLossLineChart;
 import simblock.math.RealTimeMultiLossLineChart;
 import simblock.node.SMR3Scheduling;
-import simblock.node.consensus.PBFT;
-import simblock.node.node.*;
+        import simblock.node.node.*;
 import simblock.node.structure.Block;
 import simblock.node.structure.PoW_GHOSTBlock;
 import simblock.node.task.AbstractMintingTask;
@@ -472,7 +470,7 @@ public class Main {
      * @param facum        whether the distribution is cumulative distribution 真是累积分布函数，非是概率密度函数
      * @return array list
      */
-    public static ArrayList<Integer> makeRandomListFollowSizeDistribution(double[] distribution,int nodenum, boolean facum) {
+    public static ArrayList<Integer> generateRegions(double[] distribution, int nodenum, boolean facum) {
         ArrayList<Integer> list = new ArrayList<>();
         int index = 0;
         Random random = new Random();
@@ -480,6 +478,10 @@ public class Main {
             while (nodenum>0) {
                 double rand = random.nextDouble(); // 生成0到1之间的随机数
                 int mappedValue = mapToCDF(rand, distribution); // 根据CDF映射随机值
+                if( mappedValue >= PORTQUEUESIZE){
+                    mappedValue = PORTQUEUESIZE - 1;// 保护至少留一个端口外接
+
+                }
                 if( nodenum-mappedValue > 0){
                     list.add(mappedValue);
                     nodenum = nodenum - mappedValue;
@@ -617,8 +619,7 @@ public class Main {
     public static void constructPBFTNetworkWithAllNodes(int numNodes) {
 
         // Random distribution of nodes per region
-        double[] regionSizeDistribution = getRegionSizeDistribution();
-        List<Integer> regionSizeList = makeRandomListFollowSizeDistribution(regionSizeDistribution, numNodes, true);
+        List<Integer> regionSizeList = generateRegions(REGIONSIZE_DISTRIBUTION, numNodes, true);
         //#随机连接
 
         int regionID = 1;
@@ -670,21 +671,23 @@ public class Main {
                     } catch (Exception e) {
                         e.printStackTrace();
                     }
-                    for (NetDev netDev : getSimulatedHops()) {
-                        newNetDev.buildConnection(netDev, (int) (generateLinkDelay(NETDEV_LINKDELAY_DISTRIBUTION) * TIMECONSTANT * DELAYCOEFFICIENT * NETDELAYCOEFFICIENT));
-                    }
+                    // for (NetDev netDev : getSimulatedHops()) {
+                    //     newNetDev.buildConnection(netDev, (int) (generateLinkDelay(NETDEV_LINKDELAY_DISTRIBUTION) * TIMECONSTANT * DELAYCOEFFICIENT * NETDELAYCOEFFICIENT));
+                    // }
                     addHop(newNetDev);
                 }
-                else {
+                else {// 完成节点生成
                     DEBUGGER_TEXT_FILE.println("NodeID:"+id+" RegionID:"+regionID+" RegionSize:"+getSimulatedHops().size()+" NodeNum:"+getSimulatedNodes().size());
                 }
             }
         }
+        // 子网连通
+        generateConnectedGraph(SIMULATED_NET_DEVS.size(),SIMULATED_NET_DEVS.size()+2);
         ROUTING_TEXT_FILE.println("{");
         ROUTING_TEXT_FILE.print("\"kind\":\"END\"");
         ROUTING_TEXT_FILE.println("}]");
         ROUTING_TEXT_FILE.println("}");
-
+        // initial peers
         for (End AEnd : getSimulatedEnds()) {
             for (End BEnd : getSimulatedEnds()) {
                 AEnd.buildContact(BEnd);
@@ -924,7 +927,7 @@ public class Main {
                 }
             }
         }
-        return  Math.log(loss);
+        return  Math.sqrt(loss);
     }
 
     /**
@@ -1033,7 +1036,64 @@ public class Main {
 
         // Designates a random node (nodes in list are randomized) to mint the genesis block
     }
+    public static List<int[]> generateConnectedGraph(int N, int M) {
+        Random random = new Random();
+        List<int[]> edges = new ArrayList<>();
+        Set<String> existingEdges = new HashSet<>();
 
+        // 1. 生成最小生成树，确保连通性
+        List<Integer> connected = new ArrayList<>();
+        List<Integer> remaining = new ArrayList<>();
+        for (int i = 0; i < N; i++) {
+            remaining.add(i);
+        }
+
+        // 随机选择第一个节点
+        connected.add(remaining.remove(random.nextInt(remaining.size())));
+
+        while (!remaining.isEmpty()) {
+            int from = connected.get(random.nextInt(connected.size()));
+            int to = remaining.remove(random.nextInt(remaining.size()));
+
+            // 添加边到结果中
+            edges.add(new int[]{from, to});
+            existingEdges.add(edgeKey(from, to));
+            connected.add(to);
+        }
+
+        // 2. 添加随机边，直到达到 M 条
+        while (edges.size() < M) {
+            int from = random.nextInt(N);
+            int to = random.nextInt(N);
+
+            // 确保无自环且无重复边
+            if (from != to && !existingEdges.contains(edgeKey(from, to))) {
+                edges.add(new int[]{from, to});
+                existingEdges.add(edgeKey(from, to));
+            }
+        }
+
+        // 3. buildConnection
+        for(int[] edge : edges) {
+             Node NetDevA = NODE_MAP.get(NUM_OF_NODES + edge[0]+1);
+             Node NetDevB = NODE_MAP.get(NUM_OF_NODES + edge[1]+1);
+             if(NetDevA.identify()=="NetDev"&&NetDevB.identify()=="NetDev"){
+                 // ((NetDev)NetDevA).buildConnection(NetDevB, (int) (generateLinkDelay(NETDEV_LINKDELAY_DISTRIBUTION) * TIMECONSTANT * DELAYCOEFFICIENT * NETDELAYCOEFFICIENT));
+                 ((NetDev)NetDevA).buildConnection(NetDevB, (int) (generateLinkDelay(NETDEV_LINKDELAY_DISTRIBUTION) * TIMECONSTANT * DELAYCOEFFICIENT));
+
+             }else {
+                 System.out.println("Error Not NetDev");
+             }
+
+        }
+
+        return edges;
+    }
+
+    // 辅助方法：生成边的唯一标识（无向边）
+    private static String edgeKey(int a, int b) {
+        return a < b ? a + "-" + b : b + "-" + a;
+    }
     public static void BitcoinLog(long start,long startStamp) {
         Set<Block> orphans = new HashSet<>();
         Set<Block> UncleCandidates = new HashSet<>();

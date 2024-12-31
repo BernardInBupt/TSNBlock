@@ -85,6 +85,9 @@ public class Scenario {
                 for (int NetDevID : situation.CQFQueue.keySet()) {
                     System.out.println("CQFQueue: " + situation.CQFQueue.get(NetDevID).OddQueue);
                 }
+                for (int NetDevID : situation.NetDevsRecvQueue.keySet()) {
+                    System.out.println("InputQueue: " + situation.NetDevsRecvQueue.get(NetDevID));
+                }
             }
             MergeFlag = true;
             for (int NetDevID : situation.CQFQueue.keySet()) {
@@ -100,6 +103,9 @@ public class Scenario {
                 System.out.println("Cycle: " + CYCLE);
                 for (int NetDevID : situation.CQFQueue.keySet()) {
                     System.out.println("CQFQueue: " + situation.CQFQueue.get(NetDevID).EvenQueue);
+                }
+                for (int NetDevID : situation.NetDevsRecvQueue.keySet()) {
+                    System.out.println("InputQueue: " + situation.NetDevsRecvQueue.get(NetDevID));
                 }
             }
             MergeFlag = true;
@@ -379,6 +385,17 @@ public class Scenario {
         //     // 使用 Iterator 安全删除符合条件的元素
         //     System.out.println("Before Finish:" + scenario.iterator().next().MessageProbability.toString());
         // }
+        // if(scenario.size()>50){
+        //     for (Situation situation : scenario) {
+        //         System.out.println("MessageProbability:" + situation.MessageProbability.toString());
+        //         System.out.println("MessageProbability Key:" + generateMessageKey(situation.MessageProbability));
+        //         System.out.println("NetDevsRecvQueue:" + situation.NetDevsRecvQueue.toString());
+        //         System.out.println("NetDevsRecvQueue Key:" + generateQueueKey(situation.NetDevsRecvQueue));
+        //         System.out.println("CQFQueue:" + situation.CQFQueue.toString());
+        //         System.out.println("CQFQueue Key:" + generateCQFQueueKey(situation.CQFQueue));
+        //     }
+        //     System.out.println("End");
+        // }
     }
 
     // 为每个Situation对象生成唯一的Key（用于识别相同的对象）
@@ -430,23 +447,26 @@ public class Scenario {
     // 生成队列的Key
     private static int generateQueueKey(Map<Integer, ? extends Queue<RelayingMessage>> queueMap) {
         StringBuilder keyBuilder = new StringBuilder();
-
+        // 这个遍历的键是有序的
         for (Map.Entry<Integer, ? extends Queue<RelayingMessage>> entry : queueMap.entrySet()) {
             // 使用每个队列的Hash值来生成唯一标识
             keyBuilder.append(entry.getKey())
                     .append(entry.getValue().hashCode());
+            // System.out.println("Key:" + entry.getKey());
+            // System.out.println("Value:" + entry.getValue() + "Hash:" + entry.getValue().hashCode());
         }
-
+        // System.out.println("Queue:" + keyBuilder.toString());
         return keyBuilder.toString().hashCode();
     }
     // 为CQFQueue生成唯一的Key
     private static int generateCQFQueueKey(Map<Integer, Situation.BipartiteQueue> CQFQueue) {
         StringBuilder keyBuilder = new StringBuilder();
-
+        // 这个遍历的键是有序的
         for (Map.Entry<Integer, Situation.BipartiteQueue> entry : CQFQueue.entrySet()) {
             keyBuilder.append(entry.getKey())
                     .append(generateQueueContentKey(entry.getValue().OddQueue)) // 合并OddQueue
                     .append(generateQueueContentKey(entry.getValue().EvenQueue)); // 合并EvenQueue
+            // System.out.println("Key:" + entry.getKey());
         }
 
         return keyBuilder.toString().hashCode();

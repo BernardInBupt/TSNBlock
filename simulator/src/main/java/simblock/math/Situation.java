@@ -342,7 +342,7 @@ public class Situation {
         ConsensusTimeDistribution.forEach((key, value) ->
                 System.out.printf("x = %d, P(x) = %.5f\n", key, value));
     }
-
+    // CD Cross Loss
     public static double LossConsensusTimeDistribution(){
         double LossConsensus = 0.0;
         for (Map.Entry<Integer, Double> entry : ConsensusTimeDistribution.entrySet()) {
@@ -352,11 +352,24 @@ public class Situation {
             BLOCK_CONSENSUS_TEXT_FILE.flush();
             for (Map.Entry<Block, Long> BlockEntry : BlockConsensus.entrySet()) {
                 long SimulationConsens = BlockEntry.getValue();// 仿真的共识时间
+                // System.out.printf("SimulationConsens:" + SimulationConsens);
                 LossConsensus += DifferenceSquare(PreTime, SimulationConsens) * Pro;
             }
         }
-        return Math.log(LossConsensus);
+        return Math.sqrt(LossConsensus);
     }
+    // ConsensusTime* Average
+    public static double calculateConsensusTimeAverage() {
+        long totalConsensusTime = BlockConsensus.values().stream().mapToLong(Long::longValue).sum();
+        // 计算平均值
+        return (double) totalConsensusTime / BlockConsensus.values().size();
+    }
+    // ConsensusTime* Max
+    public static int calculateConsensusTimeMax() {
+        return (int) BlockConsensus.values().stream().mapToLong(Long::longValue).max().orElse(0);
+    }
+
+
     public static int GetCDFromConsensusTimeDistribution(){
         int CD = 0;
         double sumPro = 0.0;

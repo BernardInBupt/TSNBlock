@@ -132,13 +132,15 @@ public class SimulatedAnnealing {
         double W_CLoss = QueueTimeLoss(QUEUEMESSAGESCHEDULED, MESSAGEQUEUETIME);//排队惩罚
         double CD_Loss = GetCDFromConsensusTimeDistribution();//预测时间大小代价
         double CD_CLoss = LossConsensusTimeDistribution();//预测时间差距惩罚
+        double CD_s_Means = calculateConsensusTimeAverage();// 仿真的共识时间平均值
+        int CD_s_Max = calculateConsensusTimeMax();// 仿真的共识时间平均值
         double BestLoss =  W_CLoss * CD_Loss * CD_CLoss;
         HotResetSimulator();// 重启
         // ConsensusTimeDistribution
         double currentEnergy = BestLoss;
         // 更新图表
         RealTimeLossLineChart.updateChart(currentEnergy, currentEnergy);
-        RealTimeMultiLossLineChart.updateChart(W_CLoss, CD_Loss, CD_CLoss);
+        RealTimeMultiLossLineChart.updateChart(W_CLoss, CD_Loss, CD_CLoss, CD_s_Means, CD_s_Max);
 
         for (int i = 0; i < maxIterations; i++) {
             // 生成新解：在当前解附近随机产生一个新解
@@ -155,6 +157,8 @@ public class SimulatedAnnealing {
             W_CLoss = QueueTimeLoss(QUEUEMESSAGESCHEDULED, MESSAGEQUEUETIME);//排队惩罚
             CD_Loss = GetCDFromConsensusTimeDistribution();//预测时间大小代价
             CD_CLoss = LossConsensusTimeDistribution();//预测时间差距惩罚
+            CD_s_Means = calculateConsensusTimeAverage();// 仿真的共识时间平均值
+            CD_s_Max = calculateConsensusTimeMax();// 仿真的共识时间平均值
             double newLoss =  W_CLoss * CD_Loss * CD_CLoss;
             HotResetSimulator();// 重启
             double newEnergy = newLoss;
@@ -175,7 +179,7 @@ public class SimulatedAnnealing {
 
             // 更新图表
             RealTimeLossLineChart.updateChart(newEnergy, currentEnergy);
-            RealTimeMultiLossLineChart.updateChart(W_CLoss, CD_Loss, CD_CLoss);
+            RealTimeMultiLossLineChart.updateChart(W_CLoss, CD_Loss, CD_CLoss, CD_s_Means, CD_s_Max);
 
             // 更新最佳解
             if (newLoss < BestLoss) {

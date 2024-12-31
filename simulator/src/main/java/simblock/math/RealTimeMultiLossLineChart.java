@@ -21,6 +21,8 @@ public class RealTimeMultiLossLineChart extends JFrame {
     private static XYSeries series1; // 第一条线的数据
     private static XYSeries series2; // 第二条线的数据
     private static XYSeries series3; // 第二条线的数据
+    private static XYSeries series4; // 第二条线的数据
+    private static XYSeries series5; // 第二条线的数据
 
     private static int iteration = 0; // 迭代计数
     private static final int MAXITERATION = SET_MAXITERATION; // 迭代上限
@@ -32,6 +34,8 @@ public class RealTimeMultiLossLineChart extends JFrame {
         series1 = new XYSeries("W Cross Loss");
         series2 = new XYSeries("CD Loss");
         series3 = new XYSeries("CD Cross Loss");
+        series4 = new XYSeries("CD* Means");
+        series5 = new XYSeries("CD* Max");
 
         XYSeriesCollection dataset = new XYSeriesCollection();
         dataset.addSeries(series1);
@@ -69,57 +73,16 @@ public class RealTimeMultiLossLineChart extends JFrame {
     }
 
     // 更新图表中的数据点
-    public static void updateChart(double loss1, double loss2, double loss3) {
+    public static void updateChart(double loss1, double loss2, double loss3, double loss4, int loss5) {
         // 添加新的数据点
         series1.add(iteration, loss1);
         series2.add(iteration, loss2);
         series3.add(iteration, loss3);
+        series4.add(iteration, loss4);
+        series5.add(iteration, loss5);
 
 
         // 每次迭代增加
         iteration++;
     }
-
-    // // 模拟机器学习迭代
-    // public void simulateTraining() {
-    //     Random random = new Random();
-    //
-    //     // 模拟多轮机器学习迭代
-    //     while (iteration <= MAXITERATION) {
-    //         try {
-    //             // 假设每轮机器学习迭代大约需要100ms
-    //             Thread.sleep(100);
-    //
-    //             // 生成模拟的损失值
-    //             double loss = 100 / (iteration + 1.0) + random.nextDouble();
-    //
-    //             // 更新图表
-    //             updateChart(loss);
-    //
-    //         } catch (InterruptedException e) {
-    //             e.printStackTrace();
-    //         }
-    //     }
-    // }
-    // 模拟机器学习迭代
-    public SimulatedAnnealing.solution Annealing() {
-        double initialTemperature = 10000;    // 初始温度
-        double coolingRate = 0.98;            // 降温速率
-        int maxIterations = MAXITERATION;             // 最大迭代次数
-        SimulatedAnnealing.solution bestSolution = simulatedAnnealing(initialTemperature, coolingRate, maxIterations);
-        return bestSolution;
-    }
-
-    // // 每次机器学习迭代后，折线图即时更新，固定横轴范围为最近 100 次迭代，纵轴自动调整，实时展示损失值变化，刷新平滑流畅。
-    // public static void main(String[] args) {
-    //     SwingUtilities.invokeLater(() -> {
-    //         RealTimeLineChart example = new RealTimeLineChart("Real-Time Line Chart Example");
-    //         example.setSize(800, 600);
-    //         example.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
-    //         example.setVisible(true);
-    //
-    //         // 开始模拟训练和实时图表更新
-    //         new Thread(example::simulateTraining).start();
-    //     });
-    // }
 }

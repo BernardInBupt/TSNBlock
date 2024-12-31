@@ -172,7 +172,7 @@ public class QueueingLengthPrediction {
                 long ScenarioEnd = System.currentTimeMillis();
                 // System.out.println("TimeCost:"+(ScenarioEnd-ScenarioStart));
 
-                if(ScenarioEnd - ScenarioStart > 500){//每轮不超过10s
+                if(ScenarioEnd - ScenarioStart > 500 || true){//每轮不超过10s
                 // if(NewScenario.size() < 200){
                     mergeSituations(NewScenario);// 这里JAVA参数是指针
                 }

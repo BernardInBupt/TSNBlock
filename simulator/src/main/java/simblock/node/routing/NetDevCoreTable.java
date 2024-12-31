@@ -86,6 +86,7 @@ public abstract class NetDevCoreTable extends AbstractRoutingTable {
       }
       else{
         index = index%PORTQUEUESIZE;
+        System.out.println("ERROR Out of INPUTPORTQUEUESIZE");
       }
       if(Objects.equals(node.identify(), "End")){
         nodeMacPortMap.put(node.getNodeID(), index);

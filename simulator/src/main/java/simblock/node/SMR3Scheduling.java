@@ -42,7 +42,7 @@ public class SMR3Scheduling {
     private static final Set<Request> OverTimeRequests = new HashSet<>();// 记录time shift过长的节点
 
     public static int InputQueueDelay = 500;// QUEUESHIFTLIMIT 2000 + QueLen 500
-    public static int OutputQueueDelay = 500;//
+    public static final int  OutputQueueDelay = 100;//
     public static int BlockPreTime = 0;// 调度是预测的共识时间
     public static class Request implements Comparable<Request> { //Request
         public int dataSize;
@@ -169,7 +169,7 @@ public class SMR3Scheduling {
         MAXQUEUESHIFT = 0 ;
         if(scheduleFlag){
             InputQueueDelay = 100;//
-            OutputQueueDelay = 0;//
+            // OutputQueueDelay = 0;//
             CYCLE = 10*TIMECONSTANT;// 10ms
             // if(NUM_OF_NODES>=10){
             //     QUEUESHIFTLIMIT = 1000;
@@ -239,19 +239,19 @@ public class SMR3Scheduling {
             ppRequestQueue.add(new Request(((End) NODE_MAP.get(L+1)),((End) NODE_MAP.get(j+1)),1,DATA_SIZE_PP,startTime + 0, -1, distanceGraph[L][j],
                     new ScheduledRequest(((End) NODE_MAP.get(L+1)),((End) NODE_MAP.get(j+1)),1,-1), priority));
         }
-        boolean Circular = true;// 进入第一次循环
-        while (Circular){
-            Circular = false;
-            if(Circular||!DeterminePhase(ppRequestQueue, pRequestQueue, MAXTIME, 1)){
-                Circular = true;
+        boolean CycleFlag = true;// 是否Cycle不足 进入第一次循环，用true冒险赋值
+        while (CycleFlag){
+            CycleFlag = false;
+            if(CycleFlag||!DeterminePhase(ppRequestQueue, pRequestQueue, MAXTIME, 1)){// 很难调度时返回false
+                CycleFlag = true;
             }
-            if(Circular||!DeterminePhase(pRequestQueue, cRequestQueue, MAXTIME, 2)){
-                Circular = true;
+            if(CycleFlag||!DeterminePhase(pRequestQueue, cRequestQueue, MAXTIME, 2)){
+                CycleFlag = true;
             }
-            if(Circular||!DeterminePhase(cRequestQueue, null, MAXTIME, 3)){
-                Circular = true;
+            if(CycleFlag||!DeterminePhase(cRequestQueue, null, MAXTIME, 3)){
+                CycleFlag = true;
             }
-            if(Circular){
+            if(CycleFlag){
                 CYCLE += TIMECONSTANT;
                 System.out.println("CYCLE Too Small:" + CYCLE);
                 ppRequestQueue.clear();
@@ -662,21 +662,20 @@ public class SMR3Scheduling {
                                 if(!FirstFlag && QUEUEPREDICTMODE){// 首次运行不适用
                                     InputQueueDelay = QUEUEMESSAGESCHEDULED.get(r.phase).get(r.from.getNodeID()).get(r.to.getNodeID()).get(nextNextDevID).toNumber();
                                 }
-                                if(NetDevNum == 0){firstHopDDL = getNextCycleTime(InputQueueDelay + occupationCycle*PROCESSCYCLE);}
+                                // TODO InputQueueDelay + occupationCycle*PROCESSCYCLE => occupationCycle*PROCESSCYCLE
+                                if(NetDevNum == 0){firstHopDDL = getNextCycleTime(occupationCycle*PROCESSCYCLE);}
                                 NetDevNum ++;
                                 prevNextDevID = nextNextDevID;
                                 nextNextDevID = next[prevNextDevID - 1][r.scheduledRequest.to.getNodeID() - 1] + 1;
                                 //  NETDEVOUTPUTDELAY
                                 preDDL = getNextCycleTime(InputQueueDelay + occupationCycle*PROCESSCYCLE) + OutputQueueDelay + (r.dataSize / RESERVED_BANDWIDTH) + distanceGraph[prevNextDevID -1][nextNextDevID -1] + (r.dataSize / RESERVED_BANDWIDTH);
-                                if(phase == 2){
-                                    // if(ENABLE_HOP_MEASURE)System.out.println("From:" + r.scheduledRequest.from.getNodeID() + "To:" + r.scheduledRequest.to.getNodeID() + "prevNextDevID: "+ prevNextDevID+ "occupationCycle:"+occupationCycle);
-                                    r.scheduledRequest.NetDevScheduleCycle.put(prevNextDevID,occupationCycle + (InputQueueDelay + OutputQueueDelay)/PROCESSCYCLE);
-                                }
-                                else{
-                                    r.scheduledRequest.NetDevScheduleCycle.put(prevNextDevID,occupationCycle + (InputQueueDelay + OutputQueueDelay)/PROCESSCYCLE);
-                                }
+                                if(ENABLE_HOP_MEASURE)System.out.println("From:" + r.scheduledRequest.from.getNodeID() + "To:" + r.scheduledRequest.to.getNodeID() + "prevNextDevID: "+ prevNextDevID+ "occupationCycle:"+occupationCycle);
+
+                                r.scheduledRequest.NetDevScheduleCycle.put(prevNextDevID,occupationCycle + (InputQueueDelay + OutputQueueDelay)/PROCESSCYCLE);
+
 
                                 if(firstHopDDL + NetDevNum*CYCLE < preDDL + InputQueueDelay){//如果无法安全在一个周期内传输，则报警
+                                    // firstHopDDL第二跳开始时间 + NetDevNum*CYCLE 中继Cycle
                                     preDDL = firstHopDDL + NetDevNum*CYCLE - InputQueueDelay;
                                     LargeTimes ++ ;
                                     if(ENABLE_preDDL_Alert)System.out.println("Error: preDDL too large");

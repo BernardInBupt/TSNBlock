@@ -9,7 +9,7 @@ import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryMXBean;
 import java.lang.management.MemoryUsage;
 import java.util.*;
-
+import java.util.concurrent.*;
 
 // import static simblock.math.Scenario.mergeSituations;
 import static java.lang.Math.ceil;
@@ -24,10 +24,15 @@ import static simblock.simulator.Simulator.SIMULATED_ENDS;
 import static simblock.simulator.Simulator.SIMULATED_NET_DEVS;
 
 public class QueueingLengthPrediction {
+    public static ExecutorService executor = Executors.newFixedThreadPool(20); // 创建线程池 您的 CPU 是 i7-12700，它有 12 个核心（8 性能核 + 4 效率核），并支持 20 个线程（由于开启了超线程技术）。
     public static long MaxUsedMemory = 0;
     public static Map<Integer,Map<Integer, Map<Integer, Map<Integer, Integer>>>> OLDMESSAGESCHEDULED = new HashMap<>();
-    public static Map<Integer,Map<Integer, Map<Integer, Map<Integer, QueueTime>>>> QUEUEMESSAGESCHEDULED = new HashMap<>();
+    public static Map<Integer,Map<Integer, Map<Integer, Map<Integer, QueueTime>>>> QUEUEMESSAGESCHEDULED = new HashMap<>();// 预测排队时间，不断覆写
     public QueueingLengthPrediction() {
+
+    }
+    public static void QUEUEMESSAGESCHEDULED_Reset() {
+        QUEUEMESSAGESCHEDULED.clear();
         Map<Integer, Map<Integer, Map<Integer, QueueTime>>> hafromMap;
         hafromMap = new HashMap<Integer, Map<Integer, Map<Integer, QueueTime>>>();
         QUEUEMESSAGESCHEDULED.put(1,hafromMap);
@@ -57,8 +62,7 @@ public class QueueingLengthPrediction {
                 timeMap.put(to.getNodeID(), atimeMap);
             }
             QUEUEMESSAGESCHEDULED.get(3).put(from.getNodeID(),timeMap);
-        }
-    }
+        }}
 
     public static class QueueTime {
         public ConfidenceTime StartQueueTime; // 传输时延
@@ -145,8 +149,6 @@ public class QueueingLengthPrediction {
         }
         Situation StartSituation = new Situation(PPMessageProbability,1.0, NetDevSet);
         Scenario Scenario = new Scenario(StartSituation);
-        boolean endDetectFlag = false; // 检测结束的指示器
-        // int NumberOfSituationsLastRound = Scenario.scenario.size(); // 前一轮情况数目
         Set<Situation>  FinishSituations = new HashSet<Situation>(); //
         // // 获取 Java 运行时的 Runtime 对象
         // Runtime runtime = Runtime.getRuntime();
@@ -156,7 +158,6 @@ public class QueueingLengthPrediction {
             Set<Situation> NewScenario = new HashSet<Situation>();
             //* 将NewScenario 移动到 Scenario.scenario 减少内存开销
             if(Scenario.scenario.containsKey(scenarioTime)){
-
                 for(int time = scenarioTime-SlotDuration;time > 0; time-=SlotDuration){
                     if(Scenario.scenario.containsKey(time)) {
                         System.out.println("Error ScenarioTimeTrigger"+Scenario.scenario.get(time));
@@ -165,9 +166,50 @@ public class QueueingLengthPrediction {
                 Set<Situation> currScenario = Scenario.scenario.get(scenarioTime);
                 //* TIMECOST 0
                 long ScenarioStart = System.currentTimeMillis();
-                while(!currScenario.isEmpty()){
-                    NewScenario.addAll(NetSlotSituation(currScenario.iterator().next(), FinishSituations));
+
+                Set<Integer> MHash = new HashSet<>();
+                Set<Integer> QueueHash = new HashSet<>();
+                Set<Integer> CQFHash = new HashSet<>();
+                // while (!currScenario.isEmpty()) {
+                //     Situation situation = currScenario.iterator().next();
+                //     NewScenario.addAll(NetSlotSituation(situation, FinishSituations, QueueHash));// scenario.get(scenarioTime).remove(OriginSituation);
+                //     // executor.submit(() -> NewScenario.addAll(NetSlotSituation(situation, FinishSituations, QueueHash)));// 这里面有remove(situation)
+                // }
+                // 多线程处理
+
+                List<Future<Set<Situation>>> futures = new ArrayList<>();
+                while (!currScenario.isEmpty()) {
+                    Situation situation = currScenario.iterator().next();
+                    // 提交任务到线程池
+                    futures.add(executor.submit(() -> NetSlotSituation(situation, FinishSituations, MHash, QueueHash, CQFHash)));
+                    currScenario.remove(situation); // 移除已处理的元素
                 }
+
+                // 等待所有任务完成，并将结果合并到 NewScenario
+                for (Future<Set<Situation>> future : futures) {
+                    try {
+                        NewScenario.addAll(future.get());
+                    } catch (InterruptedException | ExecutionException e) {
+                        e.printStackTrace();
+                    }
+                }
+                // 打印 MHash 集合的元素
+                System.out.println("MHash Elements:" + MHash.size());
+                // for (Integer element : MHash) {
+                //     System.out.println(element);
+                // }
+
+                // 打印 QueueHash 集合的元素
+                System.out.println("QueueHash Elements:" + QueueHash.size());
+                // for (Integer element : QueueHash) {
+                //     System.out.println(element);
+                // }
+
+                // 打印 CQFHash 集合的元素
+                System.out.println("CQFHash Elements:" + CQFHash.size());
+                // for (Integer element : CQFHash) {
+                //     System.out.println(element);
+                // }
                 System.out.println("Total Propability:" + Scenario.SumSituation(NewScenario));
                 long ScenarioEnd = System.currentTimeMillis();
                 // System.out.println("TimeCost:"+(ScenarioEnd-ScenarioStart));

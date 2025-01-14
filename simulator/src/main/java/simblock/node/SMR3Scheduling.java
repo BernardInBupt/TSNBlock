@@ -170,7 +170,7 @@ public class SMR3Scheduling {
         if(scheduleFlag){
             InputQueueDelay = 100;//
             // OutputQueueDelay = 0;//
-            CYCLE = 10*TIMECONSTANT;// 10ms
+            // CYCLE = 1*TIMECONSTANT;// 10ms
             // if(NUM_OF_NODES>=10){
             //     QUEUESHIFTLIMIT = 1000;
             //     InputQueueDelay = 0;//
@@ -362,7 +362,7 @@ public class SMR3Scheduling {
                 int NetDevNum = 0;// 经过交换机的数量
                 int firstHopDDL = 0;// 首跳接收后的转发时间，第二跳开始的时间
                 nextNextDevID = next[prevNextDevID - 1][r.scheduledRequest.to.getNodeID() - 1] + 1;
-                preDDL = (r.startTime + time_shift + PROCESSVOTETRADEOFF + distanceGraph[prevNextDevID -1][nextNextDevID -1] + (r.dataSize / RESERVED_BANDWIDTH));//下一节点接收的时间
+                preDDL = (r.startTime + time_shift + PROCESSVOTETRADEOFF + getDistance(prevNextDevID, nextNextDevID) + (r.dataSize / RESERVED_BANDWIDTH));//下一节点接收的时间
                 theCycleProcess = getProcessCycle(preDDL);
                 int preCycleProcess = theCycleProcess;
                 r.scheduledRequest.NetDevScheduleCycle.put(nextNextDevID,theCycleProcess);
@@ -420,7 +420,7 @@ public class SMR3Scheduling {
                                 prevNextDevID = nextNextDevID;
                                 nextNextDevID = next[prevNextDevID - 1][r.scheduledRequest.to.getNodeID() - 1] + 1;
                                 //  NETDEVOUTPUTDELAY
-                                preDDL = getNextCycleTime(InputQueueDelay + occupationCycle*PROCESSCYCLE) + OutputQueueDelay + (r.dataSize / RESERVED_BANDWIDTH) + distanceGraph[prevNextDevID -1][nextNextDevID -1] + (r.dataSize / RESERVED_BANDWIDTH);
+                                preDDL = getNextCycleTime(InputQueueDelay + occupationCycle*PROCESSCYCLE) + OutputQueueDelay + (r.dataSize / RESERVED_BANDWIDTH) + getDistance(prevNextDevID, nextNextDevID) + (r.dataSize / RESERVED_BANDWIDTH);
                                 if(phase == 2){
                                     // if(ENABLE_HOP_MEASURE)System.out.println("From:" + r.scheduledRequest.from.getNodeID() + "To:" + r.scheduledRequest.to.getNodeID() + "prevNextDevID: "+ prevNextDevID+ "occupationCycle:"+occupationCycle);
                                     r.scheduledRequest.NetDevScheduleCycle.put(prevNextDevID,occupationCycle + (InputQueueDelay + OutputQueueDelay)/PROCESSCYCLE);
@@ -457,7 +457,7 @@ public class SMR3Scheduling {
                             time_shift += PROCESSCYCLE;
                             prevNextDevID = r.scheduledRequest.from.getNodeID();
                             nextNextDevID = next[prevNextDevID - 1][r.scheduledRequest.to.getNodeID() - 1] + 1;
-                            preDDL = (r.startTime + time_shift + PROCESSVOTETRADEOFF + distanceGraph[prevNextDevID -1][nextNextDevID -1] + (r.dataSize / RESERVED_BANDWIDTH));//发送时间
+                            preDDL = (r.startTime + time_shift + PROCESSVOTETRADEOFF + getDistance(prevNextDevID, nextNextDevID) + (r.dataSize / RESERVED_BANDWIDTH));//发送时间
                             theCycleProcess = getProcessCycle(preDDL);
                             //TODO 37 35
                             //TODO 15001 15002
@@ -483,11 +483,11 @@ public class SMR3Scheduling {
                         }
                     }
                     else{//安排完成
-                        // preDDL = (PROCESSVOTETRADEOFF + r.startTime + time_shift + distanceGraph[prevNextDevID -1][nextNextDevID -1] + (r.dataSize / RESERVED_BANDWIDTH));
+                        // preDDL = (PROCESSVOTETRADEOFF + r.startTime + time_shift + getDistance(prevNextDevID, nextNextDevID) + (r.dataSize / RESERVED_BANDWIDTH));
                         // theCycleProcess = getProcessCycle(preDDL);
                         r.scheduledRequest.schduledTime = r.startTime + time_shift;
                         // System.out.println("From:"+ r.scheduledRequest.from.getNodeID() + "To:"+ r.scheduledRequest.to.getNodeID() + "Scheduling:" + r.scheduledRequest.schduledTime + " to:" + r.startTime);
-                        r.completeTime = firstHopDDL + (occupationCycles.keySet().size()-1)*CYCLE + OutputQueueDelay + distanceGraph[prevNextDevID -1][nextNextDevID -1];
+                        r.completeTime = firstHopDDL + (occupationCycles.keySet().size()-1)*CYCLE + OutputQueueDelay + getDistance(prevNextDevID, nextNextDevID);
                         ScheduledRequestQueue.add(r.scheduledRequest);
                         // if(r.scheduledRequest.phase == 2){//r.scheduledRequest.schduledTime < r.startTime &&
                         //     System.out.println("From:"+ r.scheduledRequest.from.getNodeID() + "To:"+ r.scheduledRequest.to.getNodeID() + "Scheduling:" + r.scheduledRequest.schduledTime + " to:" + r.startTime);
@@ -549,7 +549,7 @@ public class SMR3Scheduling {
                             }
                         }
                         if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("Phase:"+ r.scheduledRequest.phase +"From:" + r.scheduledRequest.from.getNodeID() + "EndID: "+ nextNextDevID+ "occupationCycle:" + r.completeTime/PROCESSCYCLE);
-                        if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("firstHopDDL:"+ firstHopDDL +"CYCLE:" + (occupationCycles.keySet().size()-1)*CYCLE + "distanceGraph: "+ distanceGraph[prevNextDevID -1][nextNextDevID -1]);
+                        if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("firstHopDDL:"+ firstHopDDL +"CYCLE:" + (occupationCycles.keySet().size()-1)*CYCLE + "distanceGraph: "+ getDistance(prevNextDevID, nextNextDevID));
                         if(phase == 2){
                             r.scheduledRequest.NetDevScheduleCycle.put(nextNextDevID,r.completeTime/PROCESSCYCLE);
                         }
@@ -612,7 +612,7 @@ public class SMR3Scheduling {
                 int NetDevNum = 0;// 经过交换机的数量
                 int firstHopDDL = 0;// 首跳接收后的转发时间，第二跳开始的时间
                 nextNextDevID = next[prevNextDevID - 1][r.scheduledRequest.to.getNodeID() - 1] + 1;
-                preDDL = (r.startTime + time_shift + PROCESSVOTETRADEOFF + distanceGraph[prevNextDevID -1][nextNextDevID -1] + (r.dataSize / RESERVED_BANDWIDTH));//下一节点接收的时间
+                preDDL = (r.startTime + time_shift + PROCESSVOTETRADEOFF + getDistance(prevNextDevID, nextNextDevID) + (r.dataSize / RESERVED_BANDWIDTH));//下一节点接收的时间
                 theCycleProcess = getProcessCycle(preDDL);
                 int preCycleProcess = theCycleProcess;
                 r.scheduledRequest.NetDevScheduleCycle.put(nextNextDevID,theCycleProcess);
@@ -663,36 +663,40 @@ public class SMR3Scheduling {
                                     InputQueueDelay = QUEUEMESSAGESCHEDULED.get(r.phase).get(r.from.getNodeID()).get(r.to.getNodeID()).get(nextNextDevID).toNumber();
                                 }
                                 // TODO InputQueueDelay + occupationCycle*PROCESSCYCLE => occupationCycle*PROCESSCYCLE
-                                if(NetDevNum == 0){firstHopDDL = getNextCycleTime(occupationCycle*PROCESSCYCLE);}
+                                if(NetDevNum == 0){firstHopDDL = getNextCycleTime(r.startTime + + InputQueueDelay);}
                                 NetDevNum ++;
+                                // 下一跳
                                 prevNextDevID = nextNextDevID;
                                 nextNextDevID = next[prevNextDevID - 1][r.scheduledRequest.to.getNodeID() - 1] + 1;
                                 //  NETDEVOUTPUTDELAY
-                                preDDL = getNextCycleTime(InputQueueDelay + occupationCycle*PROCESSCYCLE) + OutputQueueDelay + (r.dataSize / RESERVED_BANDWIDTH) + distanceGraph[prevNextDevID -1][nextNextDevID -1] + (r.dataSize / RESERVED_BANDWIDTH);
+                                preDDL = getNextCycleTime(InputQueueDelay + occupationCycle*PROCESSCYCLE) + OutputQueueDelay + (r.dataSize / RESERVED_BANDWIDTH) + getDistance(prevNextDevID, nextNextDevID) + (r.dataSize / RESERVED_BANDWIDTH);
                                 if(ENABLE_HOP_MEASURE)System.out.println("From:" + r.scheduledRequest.from.getNodeID() + "To:" + r.scheduledRequest.to.getNodeID() + "prevNextDevID: "+ prevNextDevID+ "occupationCycle:"+occupationCycle);
 
                                 r.scheduledRequest.NetDevScheduleCycle.put(prevNextDevID,occupationCycle + (InputQueueDelay + OutputQueueDelay)/PROCESSCYCLE);
-
-
-                                if(firstHopDDL + NetDevNum*CYCLE < preDDL + InputQueueDelay){//如果无法安全在一个周期内传输，则报警
-                                    // firstHopDDL第二跳开始时间 + NetDevNum*CYCLE 中继Cycle
-                                    preDDL = firstHopDDL + NetDevNum*CYCLE - InputQueueDelay;
-                                    LargeTimes ++ ;
-                                    if(ENABLE_preDDL_Alert)System.out.println("Error: preDDL too large");
-                                    if(NUM_OF_NODES < 10){
-                                        if(LargeTimes > 0){//NUM_OF_NODES*NUM_OF_NODES
-                                            return false;
-                                        }
-                                    }
-                                    if(NUM_OF_NODES < 40){
-                                        if(LargeTimes > 5){//NUM_OF_NODES*NUM_OF_NODES
-                                            return false;
-                                        }
-                                    }
-                                    if(LargeTimes > NUM_OF_NODES*NUM_OF_NODES){//NUM_OF_NODES*NUM_OF_NODES
-                                        return false;
-                                    }
-                                }
+                                
+                                // int NextInputQueueDelay = 0;
+                                // if(!FirstFlag && NODE_MAP.get(nextNextDevID).identify() == "NetDev"){
+                                //     nextNextDevID = QUEUEMESSAGESCHEDULED.get(r.phase).get(r.from.getNodeID()).get(r.to.getNodeID()).get(nextNextDevID).toNumber();
+                                // }
+                                // if(firstHopDDL + NetDevNum*CYCLE < preDDL + NextInputQueueDelay){//如果无法安全在一个周期内传输，则报警
+                                //     // firstHopDDL第二跳开始时间 + NetDevNum*CYCLE 中间条各一个Cycle
+                                //     preDDL = firstHopDDL + NetDevNum*CYCLE - NextInputQueueDelay;
+                                //     LargeTimes ++ ;
+                                //     if(ENABLE_preDDL_Alert)System.out.println("Error: preDDL too large");
+                                //     if(NUM_OF_NODES < 10){
+                                //         if(LargeTimes > 0){//NUM_OF_NODES*NUM_OF_NODES
+                                //             return false;
+                                //         }
+                                //     }
+                                //     if(NUM_OF_NODES < 40){
+                                //         if(LargeTimes > 5){//NUM_OF_NODES*NUM_OF_NODES
+                                //             return false;
+                                //         }
+                                //     }
+                                //     if(LargeTimes > NUM_OF_NODES*NUM_OF_NODES){//NUM_OF_NODES*NUM_OF_NODES
+                                //         return false;
+                                //     }
+                                // }
                                 preCycleProcess = theCycleProcess;
                                 theCycleProcess = getProcessCycle(preDDL);
                             }
@@ -703,7 +707,7 @@ public class SMR3Scheduling {
                             time_shift += PROCESSCYCLE;
                             prevNextDevID = r.scheduledRequest.from.getNodeID();
                             nextNextDevID = next[prevNextDevID - 1][r.scheduledRequest.to.getNodeID() - 1] + 1;
-                            preDDL = (r.startTime + time_shift + PROCESSVOTETRADEOFF + distanceGraph[prevNextDevID -1][nextNextDevID -1] + (r.dataSize / RESERVED_BANDWIDTH));//发送时间
+                            preDDL = (r.startTime + time_shift + PROCESSVOTETRADEOFF + getDistance(prevNextDevID, nextNextDevID) + (r.dataSize / RESERVED_BANDWIDTH));//发送时间
                             theCycleProcess = getProcessCycle(preDDL);
                             //TODO 37 35
                             //TODO 15001 15002
@@ -726,13 +730,13 @@ public class SMR3Scheduling {
                         }
                     }
                     else{//安排完成
-                        // preDDL = (PROCESSVOTETRADEOFF + r.startTime + time_shift + distanceGraph[prevNextDevID -1][nextNextDevID -1] + (r.dataSize / RESERVED_BANDWIDTH));
+                        // preDDL = (PROCESSVOTETRADEOFF + r.startTime + time_shift + getDistance(prevNextDevID, nextNextDevID) + (r.dataSize / RESERVED_BANDWIDTH));
                         // theCycleProcess = getProcessCycle(preDDL);
                         r.scheduledRequest.schduledTime = r.startTime + time_shift;
                         DEBUGGER_TEXT_FILE.println(" from:"+r.from.getNodeID()+" to:"+r.to.getNodeID()+" phase:"+r.phase+" Time:"+r.scheduledRequest.schduledTime);
                         DEBUGGER_TEXT_FILE.flush();
                         // System.out.println("From:"+ r.scheduledRequest.from.getNodeID() + "To:"+ r.scheduledRequest.to.getNodeID() + "Scheduling:" + r.scheduledRequest.schduledTime + " to:" + r.startTime);
-                        r.completeTime = firstHopDDL + (occupationCycles.keySet().size()-1)*CYCLE + OutputQueueDelay + distanceGraph[prevNextDevID -1][nextNextDevID -1];
+                        r.completeTime = firstHopDDL + (occupationCycles.keySet().size()-1)*CYCLE + OutputQueueDelay + getDistance(prevNextDevID, nextNextDevID);
                         ScheduledRequestQueue.add(r.scheduledRequest);
                         // if(r.scheduledRequest.phase == 2){//r.scheduledRequest.schduledTime < r.startTime &&
                         //     System.out.println("From:"+ r.scheduledRequest.from.getNodeID() + "To:"+ r.scheduledRequest.to.getNodeID() + "Scheduling:" + r.scheduledRequest.schduledTime + " to:" + r.startTime);
@@ -794,7 +798,7 @@ public class SMR3Scheduling {
                             }
                         }
                         if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("Phase:"+ r.scheduledRequest.phase +"From:" + r.scheduledRequest.from.getNodeID() + "EndID: "+ nextNextDevID+ "occupationCycle:" + r.completeTime/PROCESSCYCLE);
-                        if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("firstHopDDL:"+ firstHopDDL +"CYCLE:" + (occupationCycles.keySet().size()-1)*CYCLE + "distanceGraph: "+ distanceGraph[prevNextDevID -1][nextNextDevID -1]);
+                        if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("firstHopDDL:"+ firstHopDDL +"CYCLE:" + (occupationCycles.keySet().size()-1)*CYCLE + "distanceGraph: "+ getDistance(prevNextDevID, nextNextDevID));
                         if(phase == 2){
                             r.scheduledRequest.NetDevScheduleCycle.put(nextNextDevID,r.completeTime/PROCESSCYCLE);
                         }
@@ -855,7 +859,7 @@ public class SMR3Scheduling {
             int NetDevNum = 0;// 经过交换机的数量
             int firstHopDDL = 0;// 首跳接收后的转发时间，第二跳开始的时间
             nextNextDevID = next[prevNextDevID - 1][r.scheduledRequest.to.getNodeID() - 1] + 1;
-            preDDL = (r.startTime + PROCESSVOTETRADEOFF + distanceGraph[prevNextDevID -1][nextNextDevID -1] + (r.dataSize / RESERVED_BANDWIDTH));//下一节点接收的时间
+            preDDL = (r.startTime + PROCESSVOTETRADEOFF + getDistance(prevNextDevID, nextNextDevID) + (r.dataSize / RESERVED_BANDWIDTH));//下一节点接收的时间
             theCycleProcess = getProcessCycle(preDDL);
             while (NODE_MAP.get(nextNextDevID).identify()!="End"){//未安排完成，继续安排
                 if(NetDevNum == 0){firstHopDDL = getNextCycleTime(theCycleProcess*PROCESSCYCLE);}
@@ -866,14 +870,14 @@ public class SMR3Scheduling {
                 // //TODO InputQueueDelay 局部变量化
                 // InputQueueDelay = QUEUEMESSAGESCHEDULED.get(r.phase).get(r.from.getNodeID()).get(r.to.getNodeID()).get(nextNextDevID).toNumber();
                 //  NETDEVOUTPUTDELAY
-                preDDL = getNextCycleTime(InputQueueDelay) + (r.dataSize / RESERVED_BANDWIDTH)+ OutputQueueDelay + distanceGraph[prevNextDevID -1][nextNextDevID -1] + (r.dataSize / RESERVED_BANDWIDTH);
+                preDDL = getNextCycleTime(InputQueueDelay) + (r.dataSize / RESERVED_BANDWIDTH)+ OutputQueueDelay + getDistance(prevNextDevID, nextNextDevID) + (r.dataSize / RESERVED_BANDWIDTH);
                 theCycleProcess = getProcessCycle(preDDL);
                 occupationCycles.put(nextNextDevID, preDDL);
 
             }
             //安排完成
             r.scheduledRequest.schduledTime = r.startTime;
-            r.completeTime = firstHopDDL + (occupationCycles.keySet().size()-1)*CYCLE+ OutputQueueDelay + distanceGraph[prevNextDevID -1][nextNextDevID -1];
+            r.completeTime = firstHopDDL + (occupationCycles.keySet().size()-1)*CYCLE+ OutputQueueDelay + getDistance(prevNextDevID, nextNextDevID);
             ScheduledRequestQueue.add(r.scheduledRequest);
             r.scheduledRequest.NetDevScheduleCycle.put(nextNextDevID,r.completeTime/PROCESSCYCLE);
             System.out.println("From:"+ r.scheduledRequest.from.getNodeID() + "To:"+ r.scheduledRequest.to.getNodeID() + "Scheduling:" + r.scheduledRequest.schduledTime + " startTime:" + r.startTime);
@@ -890,7 +894,12 @@ public class SMR3Scheduling {
                 if((r.scheduledRequest.to.getNodeID() == 1 && VoteCountP.get(r.scheduledRequest.to.getNodeID()) == NUM_OF_NODES - 1)||
                         (r.scheduledRequest.to.getNodeID() != 1 && VoteCountP.get(r.scheduledRequest.to.getNodeID()) == NUM_OF_NODES - 2)){
                     Collections.sort(VoteP.get(r.scheduledRequest.to.getNodeID()));
-                    int StartTime = VoteP.get(r.scheduledRequest.to.getNodeID()).get(((int)Math.floor(((NUM_OF_NODES-1)/3.0))*2-1)-1);//
+                    int StartTime;
+                    if(r.scheduledRequest.to.getNodeID() == L){
+                        StartTime = VoteP.get(r.scheduledRequest.to.getNodeID()).get(((int)Math.floor(((NUM_OF_NODES-1)/3.0))*2)-1);//2f
+                    }else{
+                        StartTime = VoteP.get(r.scheduledRequest.to.getNodeID()).get(((int)Math.floor(((NUM_OF_NODES-1)/3.0))*2-1)-1);//2f-1
+                    }
                     if(ENABLE_SCHEDULED_PHASE)DEBUGGER_TEXT_FILE.println("TO:"+r.scheduledRequest.to.getNodeID()+"phase2 end Time Predicted:" + StartTime);
                     // System.out.println(StartTime);
                     // System.out.println(VoteP.get(r.scheduledRequest.to.getNodeID()));
@@ -907,13 +916,13 @@ public class SMR3Scheduling {
 
                 if(VoteCountC.get(r.scheduledRequest.to.getNodeID()) == NUM_OF_NODES - 1){
                     Collections.sort(VoteC.get(r.scheduledRequest.to.getNodeID()));
-                    int PreTime = VoteC.get(r.scheduledRequest.to.getNodeID()).get(((int)Math.floor(((NUM_OF_NODES-1)/3.0))*2)-1);
+                    int PreTime = VoteC.get(r.scheduledRequest.to.getNodeID()).get(((int)Math.floor(((NUM_OF_NODES-1)/3.0))*2)-1);//2f
                     CONSENSUS_PRE_TEXT_FILE.println("consensus Time Predicted:" + PreTime);
                     if(ENABLE_SCHEDULED_PHASE)DEBUGGER_TEXT_FILE.println("TO:"+r.scheduledRequest.to.getNodeID()+"phase3 end Predicted:" + PreTime);
                     BlockPreTimeList.add(PreTime);
                     if(BlockPreTimeList.size() == NUM_OF_NODES){
                         Collections.sort(BlockPreTimeList);
-                        BlockPreTime = BlockPreTimeList.get(((int)Math.floor(((NUM_OF_NODES-1)/3.0))+1)-1);
+                        BlockPreTime = BlockPreTimeList.get(((int)Math.floor(((NUM_OF_NODES-1)/3.0))+1)-1);//f+1
                         CONSENSUS_PRE_TEXT_FILE.println("Block consensus Time Predicted:" + BlockPreTime);
                         CONSENSUS_PRE_TEXT_FILE.flush();
                     }

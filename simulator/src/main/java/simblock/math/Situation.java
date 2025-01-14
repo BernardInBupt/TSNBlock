@@ -20,8 +20,7 @@ import static simblock.node.routing.AbstractRoutingTable.*;
 import static simblock.node.routing.AbstractRoutingTable.distanceGraph_Node;
 import static simblock.settings.SimulationConfiguration.*;
 import static simblock.settings.SimulationConfiguration.NUM_OF_NODES;
-import static simblock.simulator.Main.BLOCK_CONSENSUS_TEXT_FILE;
-import static simblock.simulator.Main.DifferenceSquare;
+import static simblock.simulator.Main.*;
 
 public class Situation {
     // TODO 因为合并所以临时取消final
@@ -259,8 +258,8 @@ public class Situation {
                 int nextHopDelay = distanceGraph_Node(Message.to, NODE_MAP.get(getIdOfNext(Message.to.getNodeID(), neighbor.getNodeID())));
                 int ScheduleTime = OLDMESSAGESCHEDULED.get(2).get(Message.to.getNodeID()).get(neighbor.getNodeID()).get(Message.to.getNodeID());
                 if(ScheduleTime < Scenario.scenarioTime){//
+                    DEBUGGER_TEXT_FILE.println("Warn ReStarting at " + Scenario.scenarioTime + " Diff: " + (Scenario.scenarioTime - ScheduleTime));
                     ScheduleTime = Scenario.scenarioTime;
-                    System.out.println("Warn ReStarting at " + ScheduleTime);
                 }
                 int startTime =  ScheduleTime + SendShift;
 
@@ -280,8 +279,8 @@ public class Situation {
                         ScheduledRequest NewSCHEDULEDREQUEST = new ScheduledRequest((Message.to), neighbor, 3, -1);
                         int ScheduleTime = OLDMESSAGESCHEDULED.get(3).get(Message.to.getNodeID()).get(neighbor.getNodeID()).get(Message.to.getNodeID());
                         if(ScheduleTime < Scenario.scenarioTime){//
+                            DEBUGGER_TEXT_FILE.println("Warn ReStarting at " + Scenario.scenarioTime + " Diff: " + (Scenario.scenarioTime - ScheduleTime));
                             ScheduleTime = Scenario.scenarioTime;
-                            System.out.println("ReStarting at " + ScheduleTime);
                         }
                         int startTime =  ScheduleTime + SendShift;
                         // 下一跳耗时
@@ -300,8 +299,8 @@ public class Situation {
                         ScheduledRequest NewSCHEDULEDREQUEST = new ScheduledRequest((Message.to), neighbor, 3, -1);
                         int ScheduleTime = OLDMESSAGESCHEDULED.get(3).get(Message.to.getNodeID()).get(neighbor.getNodeID()).get(Message.to.getNodeID());
                         if(ScheduleTime < Scenario.scenarioTime){//
+                            DEBUGGER_TEXT_FILE.println("Warn ReStarting at " + Scenario.scenarioTime + " Diff: " + (Scenario.scenarioTime - ScheduleTime));
                             ScheduleTime = Scenario.scenarioTime;
-                            System.out.println("ReStarting at " + ScheduleTime);
                         }
                         int startTime =  ScheduleTime + SendShift;
                         // 下一跳耗时
@@ -322,12 +321,18 @@ public class Situation {
                 int PreTime = Scenario.scenarioTime;
                 // int PreTime = this.Time + SlotDuration;
                 this.consensusFlag = true;
-                System.out.println("consensus Time Predicted:" + PreTime + SlotDuration);
+                System.out.println("consensus Time Predicted:" + (PreTime + SlotDuration));
                 // 最后会有NUM_OF_NODES乱序的数据包
-                if(ConsensusTimeDistribution.containsKey(PreTime + SlotDuration)){
-                    ConsensusTimeDistribution.put(PreTime + SlotDuration, ConsensusTimeDistribution.get(PreTime + SlotDuration)+this.SituationProbability);
-                }else{
-                    ConsensusTimeDistribution.put(PreTime + SlotDuration, this.SituationProbability);
+                synchronized(Scenario.class) {
+                    if (!ConsensusTimeDistribution.containsKey(PreTime + SlotDuration)) {
+                        BLOCK_CONSENSUS_TEXT_FILE.println("ArrivedMessages" + this.ArrivedMessages.toString());
+                        BLOCK_CONSENSUS_TEXT_FILE.flush();
+                    }
+                    if (ConsensusTimeDistribution.containsKey(PreTime + SlotDuration)) {
+                        ConsensusTimeDistribution.put(PreTime + SlotDuration, ConsensusTimeDistribution.get(PreTime + SlotDuration) + this.SituationProbability);
+                    } else {
+                        ConsensusTimeDistribution.put(PreTime + SlotDuration, this.SituationProbability);
+                    }
                 }
             }
             // System.out.println("L4 Size:" + this.ArrivedMessages.get(L).get(4).size());

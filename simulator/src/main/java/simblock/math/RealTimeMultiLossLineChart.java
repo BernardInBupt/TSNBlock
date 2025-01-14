@@ -41,6 +41,9 @@ public class RealTimeMultiLossLineChart extends JFrame {
         dataset.addSeries(series1);
         dataset.addSeries(series2);
         dataset.addSeries(series3);
+        dataset.addSeries(series4);
+        dataset.addSeries(series5);
+
 
 
         // 创建折线图

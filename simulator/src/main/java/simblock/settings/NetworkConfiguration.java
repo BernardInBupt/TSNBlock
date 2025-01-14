@@ -259,7 +259,7 @@ public class NetworkConfiguration {
     //         0.0038,    0.0068,    0.0117,    0.0194,    0.0310,    0.0478,    0.0712,    0.1026,    0.1431,    0.1931,    0.2525,    0.3204,    0.3949,    0.4734,    0.5530,    0.6306,    0.7031,
     //         0.7683,    0.8247,    0.8715,    0.9088,    0.9374,    0.9585,    0.9734,    0.9836,    0.9902,    0.9944,    0.9969,    0.9983,    0.9991,    0.9996,    0.9998,    0.9999,    1.0000
     // };
-    public static final double DELAYCOEFFICIENT = 0.1;
+    public static final double DELAYCOEFFICIENT = 0.005;// 所有链路延迟的系数 0.005对应0-500
     public static final double NETDELAYCOEFFICIENT = 0.33;//曾用于改变交换机连接的期望
 
     // public static final double[] LINKDELAY_DISTRIBUTION = {

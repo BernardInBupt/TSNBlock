@@ -8,6 +8,16 @@ import static simblock.settings.SimulationConfiguration.INF;
 public class FloydWarshallWithPath {
 
     public static void floydWarshallWithPath(int[][] dist, int V, int[][] next, PrintWriter File) {
+        File.println("Distances between every pair of vertices:");
+        for (int i = 0; i < V; i++) {
+            for (int j = 0; j < V; j++) {
+                if (dist[i][j] == INF)
+                    File.print("INF" + "\t\t");
+                else
+                    File.print(dist[i][j] + "\t\t");
+            }
+            File.println();
+        }
         // 核心算法
         for (int k = 0; k < V; k++) {
             for (int i = 0; i < V; i++) {
@@ -19,7 +29,7 @@ public class FloydWarshallWithPath {
                 }
             }
         }
-        // // 输出结果
+        // 输出结果
         printSolution(dist, V, next, File);
     }
 
@@ -27,17 +37,24 @@ public class FloydWarshallWithPath {
         File.println("Shortest distances between every pair of vertices:");
         for (int i = 0; i < V; i++) {
             for (int j = 0; j < V; j++) {
-                if (dist[i][j] == INF)
-                    File.print("INF ");
-                else
-                    File.print(dist[i][j] + "   ");
+                if (dist[i][j] == INF){
+                    File.print("INF" + "\t\t");
+                }
+                else{
+                    if(dist[i][j]>=1000) {
+                        File.print(dist[i][j] + "\t");
+                    }else {
+                        File.print(dist[i][j] + "\t\t");
+                    }
+                }
             }
             File.println();
         }
+
         File.println("Next vertices:");
         for (int i = 0; i < V; i++) {
             for (int j = 0; j < V; j++) {
-                File.print(next[i][j] + "\t");
+                File.print(next[i][j] + "\t\t");
             }
             File.println();
         }

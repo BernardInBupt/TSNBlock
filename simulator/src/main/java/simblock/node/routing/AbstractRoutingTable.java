@@ -163,6 +163,12 @@ public abstract class AbstractRoutingTable {
     // NodeID 以1开始
     return distanceGraph[from.getNodeID()-1][to.getNodeID()-1];
   }
+  public static int getDistance(int prevNextDevID, int nextNextDevID ) {
+    // long latency = getLatency(this.from.getRegionID(), this.to.getRegionID());
+    // Add 10 milliseconds here, why?
+    // NodeID 以1开始
+    return distanceGraph[prevNextDevID-1][nextNextDevID-1];
+  }
   // 得到下一跳节点的ID
   public static int getIdOfNext(int from, int to) {
     return next[from - 1][to - 1] + 1;

@@ -119,12 +119,45 @@ public class SimulatedAnnealing {
         Random random = new Random();
 
         // 初始化当前解（随机生成一个初始解）
-        currentSolution = new solution(); // 范围 [-50, 50]
+        currentSolution = new solution();
+        solution experimentSolution = new solution();
         bestSolution = currentSolution;
         newSolution = currentSolution;
-
+        // 选出优先级高的数据包
+        List<messageFlow> HighPriorityMessageList = selectHighPriorityPackets();
+        List<messageFlow> TempMessageList = experimentSolution.MessageList;
+        // 遍历 TempMessageList，将不在 HighPriorityMessageList 中的元素添加到结果列表中
+        for (messageFlow message : TempMessageList) {
+            if (!HighPriorityMessageList.contains(message)) {
+                HighPriorityMessageList.add(message);
+            }
+        }
+        experimentSolution.MessageList = HighPriorityMessageList;
+        //实验组
+        newSolution = experimentSolution;
+        scheduleProcess();
+        MESSAGEQUEUETIME_reset();
+        PropagationMain();// 仿真
+        PBFTLog();// 打印
+        HotResetSimulator();// 重启
+        scheduleProcess();
+        MESSAGEQUEUETIME_reset();
+        PropagationMain();// 仿真
+        PBFTLog();// 打印
+        double W_CLossZZ = QueueTimeLoss(QUEUEMESSAGESCHEDULED, MESSAGEQUEUETIME);//排队惩罚
+        double CD_LossZZ = GetCDFromConsensusTimeDistribution();//预测时间大小代价
+        double CD_CLossZZ = LossConsensusTimeDistribution();//预测时间差距惩罚
+        double CD_s_MeansZZ = calculateConsensusTimeAverage();// 仿真的共识时间平均值
+        int CD_s_MaxZZ = calculateConsensusTimeMax();// 仿真的共识时间平均值
+        double LossZZ =  CD_LossZZ * CD_CLossZZ;
+        double EnergyZZ = LossZZ;
+        BLOCK_CONSENSUS_TEXT_FILE.println(" W_CLossZZ: "+W_CLossZZ+" CD_LossZZ: "+CD_LossZZ+" CD_CLossZZ: " + CD_CLossZZ + " CD_s_MeansZZ: "+CD_s_MeansZZ+" CD_s_MaxZZ: "+CD_s_MaxZZ+" LossZZ: "+LossZZ);
+        BLOCK_CONSENSUS_TEXT_FILE.flush();
+        HotResetSimulator();// 重启
+        // 对照组
         // 初始温度
         double temperature = initialTemperature;
+        newSolution = currentSolution;
         scheduleProcess();
         MESSAGEQUEUETIME_reset();
         PropagationMain();// 仿真
@@ -134,13 +167,15 @@ public class SimulatedAnnealing {
         double CD_CLoss = LossConsensusTimeDistribution();//预测时间差距惩罚
         double CD_s_Means = calculateConsensusTimeAverage();// 仿真的共识时间平均值
         int CD_s_Max = calculateConsensusTimeMax();// 仿真的共识时间平均值
-        double BestLoss =  W_CLoss * CD_Loss * CD_CLoss;
-        HotResetSimulator();// 重启
-        // ConsensusTimeDistribution
+        double BestLoss =  CD_Loss * CD_CLoss;
         double currentEnergy = BestLoss;
+        HotResetSimulator();// 重启
         // 更新图表
-        RealTimeLossLineChart.updateChart(currentEnergy, currentEnergy);
+        RealTimeLossLineChart.updateChart(currentEnergy, currentEnergy, EnergyZZ);
         RealTimeMultiLossLineChart.updateChart(W_CLoss, CD_Loss, CD_CLoss, CD_s_Means, CD_s_Max);
+
+
+
 
         for (int i = 0; i < maxIterations; i++) {
             // 生成新解：在当前解附近随机产生一个新解
@@ -159,7 +194,7 @@ public class SimulatedAnnealing {
             CD_CLoss = LossConsensusTimeDistribution();//预测时间差距惩罚
             CD_s_Means = calculateConsensusTimeAverage();// 仿真的共识时间平均值
             CD_s_Max = calculateConsensusTimeMax();// 仿真的共识时间平均值
-            double newLoss =  W_CLoss * CD_Loss * CD_CLoss;
+            double newLoss =  CD_Loss * CD_CLoss;
             HotResetSimulator();// 重启
             double newEnergy = newLoss;
 
@@ -178,7 +213,7 @@ public class SimulatedAnnealing {
             }
 
             // 更新图表
-            RealTimeLossLineChart.updateChart(newEnergy, currentEnergy);
+            RealTimeLossLineChart.updateChart(newEnergy, currentEnergy, EnergyZZ);
             RealTimeMultiLossLineChart.updateChart(W_CLoss, CD_Loss, CD_CLoss, CD_s_Means, CD_s_Max);
 
             // 更新最佳解

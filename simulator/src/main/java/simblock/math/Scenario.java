@@ -1,10 +1,14 @@
 package simblock.math;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
 
 import static java.lang.Math.ceil;
 import static simblock.math.PoissonProbability.poissonProbability;
 import static simblock.math.QueueingLengthPrediction.QUEUEMESSAGESCHEDULED;
+import static simblock.math.QueueingLengthPrediction.executor;
 import static simblock.math.Situation.RelayingMessage;
 import static simblock.math.Situation.BipartiteQueue;
 
@@ -66,12 +70,24 @@ public class Scenario {
 
     // 计算下一个时刻的情况
     // 先入队，再出队。但是由于队长记录，不会计算刚入队请求的服务过程。
-    public static Set<Situation> NetSlotSituation(Situation situation, Set<Situation>  FinishSituations){
+    public static Set<Situation> NetSlotSituation(Situation situation, Set<Situation>  FinishSituations, Set<Integer> MHash, Set<Integer> QueueHash, Set<Integer> CQFHash){
         // 网络设备的队长 先寄存
         // NetDevId - QueueLength
         Map<Integer, Integer> NetDevQueueLength = new HashMap<Integer, Integer>();
         for (Integer NetDev : situation.NetDevsRecvQueue.keySet()) {
             NetDevQueueLength.put(NetDev, situation.NetDevsRecvQueue.get(NetDev).size());
+        }
+        synchronized(Scenario.class) {
+            if (!QueueHash.contains(NetDevQueueLength.values().hashCode())) {
+                QueueHash.add(NetDevQueueLength.values().hashCode());
+                // System.out.println("NetDevQueueLength: " + NetDevQueueLength.values());
+            }
+            if (!MHash.contains(Arrays.hashCode(situation.MessageProbability.toArray()))){
+                MHash.add(Arrays.hashCode(situation.MessageProbability.toArray()));
+            }
+            if (!CQFHash.contains(situation.CQFQueue.hashCode())) {
+                CQFHash.add(situation.CQFQueue.hashCode());
+            }
         }
 
         // 入队
@@ -184,7 +200,7 @@ public class Scenario {
         return NewSituations;
     }
 
-    public static Set<Situation> findDeQueueStates(Map<Integer, Integer> NetDevQueueLength, Map<Integer, Queue<RelayingMessage>> NetDevsQueue, int NetDevId ,Situation situation, Map<Integer, Situation.BipartiteQueue> CQFQueue) {
+    public static Set<Situation> findDeQueueStates(Map<Integer, Integer> NetDevQueueLength, Map<Integer, Queue<RelayingMessage>> NetDevsQueue, int NetDevId, Situation situation, Map<Integer, Situation.BipartiteQueue> CQFQueue) {
         Set<Situation> NewSituations = new HashSet<Situation>();
         int currentQueueLength = NetDevQueueLength.get(NetDevId);
         // System.out.println("NetDevId: " + NetDevId);
@@ -240,48 +256,50 @@ public class Scenario {
                     // System.out.println("Size" + newNetDevsQueue.get(NetDevId).size());
                     RelayingMessage Message = newNetDevsQueue.get(NetDevId).remove();
                     if((ceil((double)(scenarioTime+1)/CYCLE)%2) == 0){//偶周期，偶进奇出
-                        if(newCQFQueue.get(NetDevId).EvenQueue.contains(Message)){
-                            System.out.println("EvenQueue Error Duplicate:" + Message.toString());
-                        }
+                        // if(newCQFQueue.get(NetDevId).EvenQueue.contains(Message)){
+                        //     System.out.println("EvenQueue Error Duplicate:" + Message.toString());
+                        // }
                         newCQFQueue.get(NetDevId).EvenQueue.add(Message);
                     }else{//奇周期，奇进偶出
-                        if(newCQFQueue.get(NetDevId).OddQueue.contains(Message)){
-                            System.out.println("OddQueue Error Duplicate:" + Message.toString());
-                        }
+                        // if(newCQFQueue.get(NetDevId).OddQueue.contains(Message)){
+                        //     System.out.println("OddQueue Error Duplicate:" + Message.toString());
+                        // }
                         newCQFQueue.get(NetDevId).OddQueue.add(Message);
                     }
-                    double endQueuePro = QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).EndQueueTime.Probability;
-                    // System.out.println("EndQueuePro: " + endQueuePro + " Phase: " + Message.phase+ "From: " + Message.from.getNodeID() + " To: " + Message.to.getNodeID());
-                    if(endQueuePro < 1.0){
-                        endQueuePro = endQueuePro + situation.SituationProbability * SituationProbability;// 不断积累达到概率，直到超过阈值
-                        // System.out.println("AddedEndQueuePro: " + endQueuePro + " Phase: " + Message.phase+ "From: " + Message.from.getNodeID() + " To: " + Message.to.getNodeID()+
-                        // "situation.SituationProbability:"+situation.SituationProbability+"SituationProbability:"+SituationProbability + "plus:" +situation.SituationProbability * SituationProbability);
+                    synchronized(Scenario.class){
+                        double endQueuePro = QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).EndQueueTime.Probability;
+                        // System.out.println("EndQueuePro: " + endQueuePro + " Phase: " + Message.phase+ "From: " + Message.from.getNodeID() + " To: " + Message.to.getNodeID());
+                        if(endQueuePro < 1.0){
+                            endQueuePro = endQueuePro + situation.SituationProbability * SituationProbability;// 不断积累达到概率，直到超过阈值
+                            // System.out.println("AddedEndQueuePro: " + endQueuePro + " Phase: " + Message.phase+ "From: " + Message.from.getNodeID() + " To: " + Message.to.getNodeID()+
+                            // "situation.SituationProbability:"+situation.SituationProbability+"SituationProbability:"+SituationProbability + "plus:" +situation.SituationProbability * SituationProbability);
 
-                        QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).EndQueueTime.LastTime = scenarioTime;
-                        QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).EndQueueTime.Probability = endQueuePro;// 不断积累达到概率，直到超过阈值
+                            QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).EndQueueTime.LastTime = scenarioTime;
+                            QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).EndQueueTime.Probability = endQueuePro;// 不断积累达到概率，直到超过阈值
 
-                        if((endQueuePro > (1.0 - QueuingConfidenceLevel))){
-                            if(QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).EndQueueTime.FinalTime ==-1){
-                                QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).EndQueueTime.FinalTime = scenarioTime;
-                            }
-                        }else{
-                            // 超时还确定不了什么时候能按照概率发完，千万不要出现这种情况，如果出现就减少QueuingConfidenceLevel，不能高于0.5
-                            // 此外还可以
-                            if(QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).StartQueueTime.FinalTime > 1){
-                                if((scenarioTime - SlotDuration - QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).StartQueueTime.LastTime > 100*NETDEVPROCESSDURATION)&&
-                                        (QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).EndQueueTime.FinalTime ==-1)){
-                                    QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).EndQueueTime.FinalTime =
-                                            QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).EndQueueTime.LastTime;
-                                    System.out.println("Error QueuingConfidenceLevel is too small");
-                                    System.out.println("EndLastTime:" +QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).EndQueueTime.LastTime+
-                                            " ScenarioTime:" + scenarioTime);
+                            if((endQueuePro > (1.0 - QueuingConfidenceLevel))){
+                                if(QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).EndQueueTime.FinalTime ==-1){
+                                    QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).EndQueueTime.FinalTime = scenarioTime;
+                                }
+                            }else{
+                                // 超时还确定不了什么时候能按照概率发完，千万不要出现这种情况，如果出现就减少QueuingConfidenceLevel，不能高于0.5
+                                // 此外还可以
+                                if(QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).StartQueueTime.FinalTime > 1){
+                                    if((scenarioTime - SlotDuration - QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).StartQueueTime.LastTime > 100*NETDEVPROCESSDURATION)&&
+                                            (QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).EndQueueTime.FinalTime ==-1)){
+                                        QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).EndQueueTime.FinalTime =
+                                                QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).EndQueueTime.LastTime;
+                                        System.out.println("Error QueuingConfidenceLevel is too small");
+                                        System.out.println("EndLastTime:" +QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(NetDevId).EndQueueTime.LastTime+
+                                                " ScenarioTime:" + scenarioTime);
+
+                                    }
 
                                 }
-
                             }
+                        }else{
+                            System.out.println("Error End Probability > 1");
                         }
-                    }else{
-                        System.out.println("Error End Probability > 1");
                     }
                 }
             }
@@ -329,21 +347,23 @@ public class Scenario {
                 }
             } else {
                 // 进入队列
-                double startQueuePro = QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(IdOfNext).StartQueueTime.Probability;
-                if (startQueuePro < 1.0) {
-                    startQueuePro = startQueuePro + situation.SituationProbability;
-                    QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(IdOfNext).StartQueueTime.LastTime = scenarioTime;
-                    QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(IdOfNext).StartQueueTime.Probability = startQueuePro;
-                    if ((startQueuePro > QueuingConfidenceLevel)&&(QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(IdOfNext).StartQueueTime.FinalTime==-1)) {
-                        QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(IdOfNext).StartQueueTime.FinalTime = scenarioTime;
+                synchronized(Scenario.class) {
+                    double startQueuePro = QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(IdOfNext).StartQueueTime.Probability;
+                    if (startQueuePro < 1.0) {
+                        startQueuePro = startQueuePro + situation.SituationProbability;
+                        QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(IdOfNext).StartQueueTime.LastTime = scenarioTime;
+                        QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(IdOfNext).StartQueueTime.Probability = startQueuePro;
+                        if ((startQueuePro > QueuingConfidenceLevel) && (QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(IdOfNext).StartQueueTime.FinalTime == -1)) {
+                            QUEUEMESSAGESCHEDULED.get(Message.phase).get(Message.from.getNodeID()).get(Message.to.getNodeID()).get(IdOfNext).StartQueueTime.FinalTime = scenarioTime;
+                        }
+                    } else {
+                        System.out.println("Error Start Probability > 1");
                     }
-                }else{
-                    System.out.println("Error Start Probability > 1");
                 }
                 // System.out.println("situation:" + situation + " scenarioTime:" + scenarioTime);
 
                 if (situation.NetDevsRecvQueue.get(IdOfNext).contains(Message)) {
-                    System.out.println("Message:" + Message.toString());
+                    System.out.println("Error? Message:" + Message.toString());
                 }
                 situation.NetDevsRecvQueue.get(IdOfNext).add(Message);
                 // 执行删除缓存的所有元素
@@ -377,10 +397,64 @@ public class Scenario {
                 mergedSituationsMap.put(key, situation);
             }
         }
+        // Set<Situation> situations = scenario;
+        // Map<Integer, Situation> mergedSituationsMap = new ConcurrentHashMap<>();
+        // List<Future<Void>> futures = new ArrayList<>();
+        // // 遍历所有情况，生成唯一的Key进行合并
+        // for (Situation situation : situations) {
+        //     futures.add((Future<Void>) executor.submit(() -> {
+        //         int key = generateKey(situation);
+        //         // System.out.println("Key:" + key);
+        //
+        //         // 如果该Key已经存在，合并Situation
+        //         if (mergedSituationsMap.containsKey(key)) {
+        //             Situation existingSituation = mergedSituationsMap.get(key);
+        //             // mergeSituations(existingSituation, situation);
+        //             existingSituation.SituationProbability += situation.SituationProbability;
+        //         } else {
+        //             // 如果该Key不存在，直接放入Map
+        //             mergedSituationsMap.put(key, situation);
+        //         }
+        //     }));
+        // }
+        //
+        // // 等待所有任务完成
+        // for (Future<Void> future : futures) {
+        //     try {
+        //         future.get();
+        //     } catch (InterruptedException | ExecutionException e) {
+        //         e.printStackTrace();
+        //     }
+        // }
         scenario.clear();
         scenario.addAll(mergedSituationsMap.values());
         Runtime.getRuntime().gc();// 回收预测分析的内存，注意该条语句十分重要
         System.out.println("After Merged Situations...Size:" + scenario.size());
+        if(scenario.size()>20000){
+            int CompressedNum = 20000;
+            // if(scenario.size()>20000){
+            //     CompressedNum = (int) (scenario.size() * 0.5);
+            // }
+            List<Double> ProbabilityList = new ArrayList<Double>();
+            for (Situation situation : scenario) {
+                ProbabilityList.add(situation.SituationProbability);
+            }
+            Collections.sort(ProbabilityList, Collections.reverseOrder());
+            double CompressedProbability = ProbabilityList.get(CompressedNum);
+            // 遍历并移除概率小于 0.1 的元素
+            Iterator<Situation> iterator = scenario.iterator();
+
+            while (iterator.hasNext()) {
+                Situation situation = iterator.next();
+                if (situation.SituationProbability < CompressedProbability) { // 假设 getProbability() 方法获取概率
+                    iterator.remove(); // 使用迭代器安全地移除元素
+                }
+            }
+            Runtime.getRuntime().gc();// 回收预测分析的内存，注意该条语句十分重要
+            System.out.println("Compressed Size:" + scenario.size());
+
+
+        }
         // if (scenarioTime >= 6 * CYCLE) {
         //     // 使用 Iterator 安全删除符合条件的元素
         //     System.out.println("Before Finish:" + scenario.iterator().next().MessageProbability.toString());

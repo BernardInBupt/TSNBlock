@@ -20,6 +20,8 @@ public class RealTimeLossLineChart extends JFrame {
 
     private static XYSeries series1; // 第一条线的数据
     private static XYSeries series2; // 第二条线的数据
+    private static XYSeries series3; // 第二条线的数据
+
     private static int iteration = 0; // 迭代计数
     private static final int MAXITERATION = SET_MAXITERATION; // 迭代上限
 
@@ -27,11 +29,15 @@ public class RealTimeLossLineChart extends JFrame {
         super("Real-Time Line Chart Example");
 
         // 创建数据集
-        series1 = new XYSeries("Loss Function 1");
-        series2 = new XYSeries("Loss Function 2");
+        series1 = new XYSeries("New Loss");
+        series2 = new XYSeries("Best Loss");
+        series3 = new XYSeries("Exp Loss");
+
         XYSeriesCollection dataset = new XYSeriesCollection();
         dataset.addSeries(series1);
         dataset.addSeries(series2);
+        dataset.addSeries(series3);
+
 
         // 创建折线图
         JFreeChart chart = ChartFactory.createXYLineChart(
@@ -63,10 +69,12 @@ public class RealTimeLossLineChart extends JFrame {
     }
 
     // 更新图表中的数据点
-    public static void updateChart(double loss1, double loss2) {
+    public static void updateChart(double loss1, double loss2, double loss3) {
         // 添加新的数据点
         series1.add(iteration, loss1);
         series2.add(iteration, loss2);
+        series3.add(iteration, loss3);
+
 
         // 每次迭代增加
         iteration++;

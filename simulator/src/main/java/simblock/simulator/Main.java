@@ -622,6 +622,11 @@ public class Main {
 
         // Random distribution of nodes per region
         List<Integer> regionSizeList = generateRegions(REGIONSIZE_DISTRIBUTION, numNodes, true);
+        regionSizeList.clear();
+        regionSizeList.add(3);
+        regionSizeList.add(4);
+        // regionSizeList.add(3);
+        // regionSizeList.add(3);
         //#随机连接
 
         int regionID = 1;
@@ -647,7 +652,7 @@ public class Main {
 
             // Add the node to the list of simulated nodes
             addEnd(end);
-            newNetDev.buildConnection( end, (int) (generateLinkDelay(LINKDELAY_DISTRIBUTION) * TIMECONSTANT * DELAYCOEFFICIENT));
+            newNetDev.buildConnection( end, (int) (DELAYBASELEVEL + generateLinkDelay(LINKDELAY_DISTRIBUTION) * TIMECONSTANT * DELAYCOEFFICIENT));
             ROUTING_TEXT_FILE.print("{");
             ROUTING_TEXT_FILE.print("\"kind\":\"" + end.identify() + "\",");
             ROUTING_TEXT_FILE.print("\"node-id\":" + end.getNodeID() + ",");
@@ -693,7 +698,7 @@ public class Main {
                 neighbors.remove(netDevA);
                 for (NetDev netDevB : neighbors) {
                     if(!netDevA.getNeighbors().contains(netDevB)){
-                        netDevA.buildConnection(netDevB, (int) (generateLinkDelay(NETDEV_LINKDELAY_DISTRIBUTION) * TIMECONSTANT * DELAYCOEFFICIENT));
+                        netDevA.buildConnection(netDevB, (int) (DELAYBASELEVEL + generateLinkDelay(NETDEV_LINKDELAY_DISTRIBUTION) * TIMECONSTANT * DELAYCOEFFICIENT));
                     }else{
                         System.out.println("neighboring, Size:" + SIMULATED_NET_DEVS.size());
                     }
@@ -1281,7 +1286,7 @@ public class Main {
              Node NetDevB = NODE_MAP.get(NUM_OF_NODES + edge[1]+1);
              if(NetDevA.identify()=="NetDev"&&NetDevB.identify()=="NetDev"){
                  // ((NetDev)NetDevA).buildConnection(NetDevB, (int) (generateLinkDelay(NETDEV_LINKDELAY_DISTRIBUTION) * TIMECONSTANT * DELAYCOEFFICIENT * NETDELAYCOEFFICIENT));
-                 ((NetDev)NetDevA).buildConnection(NetDevB, (int) (generateLinkDelay(NETDEV_LINKDELAY_DISTRIBUTION) * TIMECONSTANT * DELAYCOEFFICIENT));
+                 ((NetDev)NetDevA).buildConnection(NetDevB, (int) (DELAYBASELEVEL + generateLinkDelay(NETDEV_LINKDELAY_DISTRIBUTION) * TIMECONSTANT * DELAYCOEFFICIENT));
 
              }else {
                  System.out.println("Error Not NetDev");

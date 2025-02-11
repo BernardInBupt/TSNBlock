@@ -247,7 +247,7 @@ public class Situation {
     public boolean ArrivedMessage(RelayingMessage Message) {
         int L = 1;// leader节点的节点ID
         this.ArrivedMessages.get(Message.to.getNodeID()).get(Message.phase).add(Message);
-        int SendShift = 1;// 终端传输延迟
+        int SendShift = MAKEVOTEPROCESSDURATION;// 终端传输延迟
         // pp抵达
         if (Message.phase == 1) {
             List<End> endList = new ArrayList<>(Message.to.getPeers());
@@ -266,7 +266,7 @@ public class Situation {
                 Transmission transmission = new Transmission(startTime+ nextHopDelay, Message.to.getNodeID());
                 this.MessageProbability.add(new SendingMessage(transmission, new RelayingMessage((Message.to), neighbor, 2, DATA_SIZE_P, startTime, -1, distanceGraph_Node(Message.to, neighbor),
                         NewSCHEDULEDREQUEST)));
-                SendShift++;
+                SendShift+=MAKEVOTEPROCESSDURATION;
             }
         }
         // p抵达
@@ -288,7 +288,7 @@ public class Situation {
                         Transmission transmission = new Transmission(startTime + nextHopDelay, Message.to.getNodeID());
                         this.MessageProbability.add(new SendingMessage(transmission, new RelayingMessage((Message.to), neighbor, 3, DATA_SIZE_C, startTime, -1, distanceGraph_Node(Message.to, neighbor),
                                 NewSCHEDULEDREQUEST)));
-                        SendShift++;
+                        SendShift+=MAKEVOTEPROCESSDURATION;
                     }
                 }
             } else {
@@ -308,7 +308,7 @@ public class Situation {
                         Transmission transmission = new Transmission(startTime + nextHopDelay, Message.to.getNodeID());
                         this.MessageProbability.add(new SendingMessage(transmission, new RelayingMessage((Message.to), neighbor, 3, DATA_SIZE_C, startTime, -1, distanceGraph_Node(Message.to, neighbor),
                                 NewSCHEDULEDREQUEST)));
-                        SendShift++;
+                        SendShift+=MAKEVOTEPROCESSDURATION;
                     }
                 }
             }
@@ -322,7 +322,6 @@ public class Situation {
                 // int PreTime = this.Time + SlotDuration;
                 this.consensusFlag = true;
                 System.out.println("consensus Time Predicted:" + (PreTime + SlotDuration));
-                // 最后会有NUM_OF_NODES乱序的数据包
                 synchronized(Scenario.class) {
                     if (!ConsensusTimeDistribution.containsKey(PreTime + SlotDuration)) {
                         BLOCK_CONSENSUS_TEXT_FILE.println("ArrivedMessages" + this.ArrivedMessages.toString());

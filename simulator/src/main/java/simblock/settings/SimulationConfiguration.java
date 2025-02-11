@@ -26,12 +26,12 @@ public class SimulationConfiguration {
     public static final boolean PBFTMode = true;
 
     public static final int TIMECONSTANT = 1000;// 时间基数，注意该常数是个冗余设计，在当前时间基数下1表示microsecond
-    public static final int MAKEVOTEPROCESSDURATION = 1;// 终端发送时延 TODO改成带宽
-    public static final int PROCESSVOTETRADEOFF = 0;// 验证开销
-    public static final int NETDEVPROCESSDURATION = 5;
+    public static final int MAKEVOTEPROCESSDURATION = 5;// 终端发送时延 TODO改成带宽
+    public static final int PROCESSVOTETRADEOFF = MAKEVOTEPROCESSDURATION;// 验证开销
+    public static final int NETDEVPROCESSDURATION = 10;
     public static final int NETDEVOUTPUTDELAY = 2;//为了防止下跳处理溢出，加入该值。相当于模拟门控电路的最小时隙。一般为NETDEVPROCESSDURATION两倍。10 20
     public static final int INF = 999999 * TIMECONSTANT;// 无穷的常数
-    public static int CYCLE = 500;// CQF Cycle
+    public static int CYCLE = 300;// CQF Cycle
     public static final int RTT = CYCLE * 10;// 拥塞重传时间 应当是3条X2=6CYCLE，但是由于排队延长设为10个
     public static final double CD_FACTOR = 1;// CD系数 CD loss 会乘以这个值
 
@@ -148,7 +148,7 @@ public class SimulationConfiguration {
      * The number of nodes participating in the blockchain network.
      */
     //TODO revert
-    public static int NUM_OF_NODES = 10;//00;//600;//800;//6000;
+    public static int NUM_OF_NODES = 7;//00;//600;//800;//6000;
     public static int L = 1;//主节点序号
     // public static final int NUM_OF_NODES = 600;//600;//800;//6000;
 
@@ -176,7 +176,7 @@ public class SimulationConfiguration {
     // Original number: 1.2345678901234567
     public static double ConfidenceLevel = 0.000000001; // 10e-9
     // 1/3 as double:                      0.3333333333333333
-    public static final double CONFIDENCE_CD = 0.1;
+    public static final double CONFIDENCE_CD = 0.9;
     // 排队时间统计的置信概率，高于该值时记录排队时间// 3sigma 99.57%
     public static final double QueuingConfidenceLevel = 0.2;// 3sigma 99%
     // public static final double QueuingConfidenceLevel = 0.005;// 3sigma 99%

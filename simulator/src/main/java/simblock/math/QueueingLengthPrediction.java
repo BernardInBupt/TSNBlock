@@ -163,7 +163,7 @@ public class QueueingLengthPrediction {
                         System.out.println("Error ScenarioTimeTrigger"+Scenario.scenario.get(time));
                     }
                 }
-                Set<Situation> currScenario = Scenario.scenario.get(scenarioTime);
+                Set<Situation> currScenario = Scenario.scenario.get(scenarioTime);// 浅拷贝
                 //* TIMECOST 0
                 long ScenarioStart = System.currentTimeMillis();
 
@@ -180,9 +180,10 @@ public class QueueingLengthPrediction {
                 List<Future<Set<Situation>>> futures = new ArrayList<>();
                 while (!currScenario.isEmpty()) {
                     Situation situation = currScenario.iterator().next();
+                    currScenario.remove(situation); // 移除已处理的元素
+
                     // 提交任务到线程池
                     futures.add(executor.submit(() -> NetSlotSituation(situation, FinishSituations, MHash, QueueHash, CQFHash)));
-                    currScenario.remove(situation); // 移除已处理的元素
                 }
 
                 // 等待所有任务完成，并将结果合并到 NewScenario

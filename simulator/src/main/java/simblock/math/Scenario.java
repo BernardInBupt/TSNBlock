@@ -178,7 +178,7 @@ public class Scenario {
     private static Set<Situation> DeQueue(Situation OriginSituation, Map<Integer, Integer> NetDevQueueLength) {
         Set<Situation> NewSituations = new HashSet<Situation>();
         NewSituations.add(OriginSituation);// 按照每个交换机依次分裂
-        scenario.get(scenarioTime).remove(OriginSituation);
+        // scenario.get(scenarioTime).remove(OriginSituation);
         // 生成所有队列状态0
         for (Integer NetDevId : NetDevQueueLength.keySet()) {
             // 复制以保护一下
@@ -430,8 +430,8 @@ public class Scenario {
         scenario.addAll(mergedSituationsMap.values());
         Runtime.getRuntime().gc();// 回收预测分析的内存，注意该条语句十分重要
         System.out.println("After Merged Situations...Size:" + scenario.size());
-        if(scenario.size()>20000){
-            int CompressedNum = 20000;
+        if(scenario.size()>40000){
+            int CompressedNum = 40000;
             // if(scenario.size()>20000){
             //     CompressedNum = (int) (scenario.size() * 0.5);
             // }

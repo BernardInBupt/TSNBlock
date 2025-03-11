@@ -24,6 +24,8 @@ E-mail: dsg-titech at googlegroups.com
 BUPT E-mail: a1696179007@163.com
 ## start In linux
 
+> ./gradlew run
+
 >生成
 >>gradle build
 

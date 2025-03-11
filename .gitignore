@@ -14,7 +14,7 @@ bin/
 build/
 
 # IntellJ related files 文伟
-.idea/
+simulator/.idea/
 
 # Simulator related files
 blockList.txt
@@ -37,27 +37,27 @@ out.txt
 # Reference: https://intellij-support.jetbrains.com/hc/en-us/articles/206544839
 
 # User-specific stuff
-.idea/**/workspace.xml
-.idea/**/tasks.xml
-.idea/**/usage.statistics.xml
-.idea/**/dictionaries
-.idea/**/shelf
+simulator/.idea/**/workspace.xml
+simulator/.idea/**/tasks.xml
+simulator/.idea/**/usage.statistics.xml
+simulator/.idea/**/dictionaries
+simulator/.idea/**/shelf
 
 # Generated files
-.idea/**/contentModel.xml
+simulator/.idea/**/contentModel.xml
 
 # Sensitive or high-churn files
-.idea/**/dataSources/
-.idea/**/dataSources.ids
-.idea/**/dataSources.local.xml
-.idea/**/sqlDataSources.xml
-.idea/**/dynamic.xml
-.idea/**/uiDesigner.xml
-.idea/**/dbnavigator.xml
+simulator/.idea/**/dataSources/
+simulator/.idea/**/dataSources.ids
+simulator/.idea/**/dataSources.local.xml
+simulator/.idea/**/sqlDataSources.xml
+simulator/.idea/**/dynamic.xml
+simulator/.idea/**/uiDesigner.xml
+simulator/.idea/**/dbnavigator.xml
 
 # Gradle
-.idea/**/gradle.xml
-.idea/**/libraries
+simulator/.idea/**/gradle.xml
+simulator/.idea/**/libraries
 
 # Gradle and Maven with auto-import
 # When using Gradle or Maven with auto-import, you should exclude module files,
@@ -76,7 +76,7 @@ out.txt
 cmake-build-*/
 
 # Mongo Explorer plugin
-.idea/**/mongoSettings.xml
+simulator/.idea/**/mongoSettings.xml
 
 # File-based project format
 *.iws
@@ -91,7 +91,7 @@ out/
 atlassian-ide-plugin.xml
 
 # Cursive Clojure plugin
-.idea/replstate.xml
+simulator/.idea/replstate.xml
 
 # Crashlytics plugin (for Android Studio and IntelliJ)
 com_crashlytics_export_strings.xml
@@ -100,10 +100,10 @@ crashlytics-build.properties
 fabric.properties
 
 # Editor-based Rest Client
-.idea/httpRequests
+simulator/.idea/httpRequests
 
 # Android studio 3.1+ serialized cache file
-.idea/caches/build_file_checksums.ser
+simulator/.idea/caches/build_file_checksums.ser
 
 # Virtual Environment
 PBFToverDN_Visualization\venv/

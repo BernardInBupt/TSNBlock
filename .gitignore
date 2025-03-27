@@ -14,7 +14,7 @@ bin/
 build/
 
 # IntellJ related files 文伟
-simulator/.idea/
+**/.idea/
 
 # Simulator related files
 blockList.txt
@@ -114,3 +114,4 @@ env/
 ENV/
 
 /PBFToverDN_Visualization/mnt/
+/PBFToverDN_Visualization/.idea

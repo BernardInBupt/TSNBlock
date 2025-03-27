@@ -1,0 +1,55 @@
+plugins {
+    id 'java'
+    id 'application'
+}
+
+repositories {
+    mavenCentral()
+}
+
+sourceCompatibility = '16'
+targetCompatibility = '16'
+
+compileJava.options.encoding = 'UTF-8'
+compileTestJava.options.encoding = 'UTF-8'
+
+tasks.withType(JavaCompile) {
+    options.encoding = 'UTF-8'
+    options.compilerArgs += ['-Xlint:unchecked', '-Xlint:deprecation']
+}
+
+application {
+    mainClass = 'simblock.simulator.Main'
+}
+
+dependencies {
+    implementation 'org.jfree:jfreechart:1.5.5'
+    implementation fileTree(dir: 'lib', include: ['*.jar'])
+}
+
+jar {
+    manifest {
+        attributes(
+            'Main-Class': 'simblock.simulator.Main'
+        )
+    }
+    from {
+        configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) }
+    }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+// Configure JVM arguments for run task
+run {
+    jvmArgs = ['-Xmx120g', '-Dfile.encoding=UTF-8', '-XX:+UseParallelGC', '-XX:ParallelGCThreads=20']
+}
+
+// 添加快捷任务
+task startSimulator {
+    group = 'simulator'
+    description = '运行PBFT simulator'
+    dependsOn 'run'
+}
+
+// 设置默认任务
+defaultTasks 'startSimulator'

@@ -45,7 +45,7 @@ with open(file_path2, 'r') as file:
                 consensus_time_Pre.append(np.mean(consensus_time_Pre_temp)*100)
                 consensus_time_Pre_temp.clear()
                 consensus_time_Pre_tempSize = 0
-plt.plot(NumberList, consensus_time_Pre, color='green', marker='None', linestyle='-', linewidth=2, markersize=5, label='STA-BS')
+plt.plot(NumberList, consensus_time_Pre, color='green', marker='None', linestyle='-', linewidth=2, markersize=5, label='STA-PBS')
 plt.legend(loc=2)
 plt.title('Retransmission Rate of Block Consensus Process under Different Systems')
 plt.ylabel('Retransmission Rate(%)')

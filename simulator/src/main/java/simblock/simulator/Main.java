@@ -13,12 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// TODO
-// 建立网络
-
-//      DJ路由表
-//      随机跳点生成
-// 调度仿真
 package simblock.simulator;
 
 // http://json-lib.sourceforge.net/
@@ -33,7 +27,7 @@ import simblock.math.QueueingLengthPrediction;
 import simblock.math.RealTimeLossLineChart;
 import simblock.math.RealTimeMultiLossLineChart;
 import simblock.node.SMR3Scheduling;
-        import simblock.node.node.*;
+import simblock.node.node.*;
 import simblock.node.structure.Block;
 import simblock.node.structure.PoW_GHOSTBlock;
 import simblock.node.task.AbstractMintingTask;
@@ -81,7 +75,7 @@ public class Main {
 
     // 中断次数
     public static long RSTTimes = 0;//RSTTimes = BusyTimes + SpareLinkTimes
-    // 无响应应答
+    // 无响应应答次数 for PoW
     public static long BusyTimes = 0;
     // 多余连接
     public static long SpareLinkTimes = 0;

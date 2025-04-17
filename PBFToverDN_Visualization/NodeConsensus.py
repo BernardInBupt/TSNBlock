@@ -21,7 +21,7 @@ def parse_data(file_path, key_phrase):
 systems = [
     ('mnt/data/BENodeConsensus1.txt', 'NodeNumber: 100Epoch: 3Consensus Time: ', '(a)BE Traditional'),
     ('mnt/data/DNNodeConsensus1.txt', 'NodeNumber: 100Epoch: 3Consensus Time: ', '(b)CQF DN'),
-    ('mnt/data/DNSNodeConsensus1.txt', 'NodeNumber: 100Epoch: 29Consensus Time: ', '(c)STA-BS')
+    ('mnt/data/DNSNodeConsensus1.txt', 'NodeNumber: 100Epoch: 29Consensus Time: ', '(c)STA-PBS')
 ]
 
 for i, (path, phrase, title) in enumerate(systems):

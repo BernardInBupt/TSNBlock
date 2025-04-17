@@ -4,7 +4,7 @@ matplotlib.use('TkAgg')
 import matplotlib.pyplot as plt
 
 # 数据文件路径
-file_paths = ['mnt/data/BEBlockConsensus1.txt', 'mnt/data/DNBlockConsensus1_adjusted.txt', 'mnt/data/DNSBlockConsensus1_adjusted.txt']
+file_paths = ['mnt/data/BEBlockConsensus1.txt', 'mnt/data/DNBlockConsensus1.txt', 'mnt/data/DNSBlockConsensus1.txt']
 pre_file_paths = ['mnt/data/DNConsensusPRE1.txt', 'mnt/data/DNSConsensusPRE1.txt']
 
 # 准备图表
@@ -75,8 +75,8 @@ def process_pre_file(file_path):
         for line in file:
             if line.startswith("Block consensus Time Predicted:"):
                 consensus_time_Pre_temp.append(int(line.strip().split(':')[1]))
-                if len(consensus_time_Pre_temp) == 30:
-                    if current_node <= 100 and current_node%10 == 0:
+                if len(consensus_time_Pre_temp) == 30 :
+                    if current_node <= 100 and current_node%10 ==0:
                         node_data[current_node].extend(consensus_time_Pre_temp)
                     current_node += 1
                     consensus_time_Pre_temp.clear()
@@ -93,7 +93,7 @@ def process_pre_file(file_path):
 
 # 处理文件并绘制图表
 titles = ['(a)BE Traditional', '(b)CQF DN', '(c)STA-PBS']
-colors = ['blue', 'black']
+colors = ['black', 'red']
 linestyles = ['-', '-']
 labels = ['Max', 'CD']
 
@@ -103,7 +103,7 @@ for i, file_path in enumerate(file_paths):
     # 绘制小提琴图
     violin_parts = axs[i].violinplot(AllTimesList, positions=NumberList, widths=10)
     for pc in violin_parts['bodies']:
-        pc.set_facecolor('lightgray')
+        pc.set_facecolor('blue')
         pc.set_alpha(0.7)
     
     # 绘制最大值曲线

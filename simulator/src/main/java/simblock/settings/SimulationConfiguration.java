@@ -28,8 +28,11 @@ public class SimulationConfiguration {
     public static final int TIMECONSTANT = 1000;// 时间基数，注意该常数是个冗余设计，在当前时间基数下1表示microsecond
     public static final int MAKEVOTEPROCESSDURATION = 5;// 终端发送时延 TODO改成带宽
     public static final int PROCESSVOTETRADEOFF = MAKEVOTEPROCESSDURATION;// 验证开销
+    // 5000000pps中端企业级交换机/路由器=100000*50
+    // 服务时间
     public static final int NETDEVPROCESSDURATION = 10;
-    public static final int NETDEVOUTPUTDELAY = 2;//为了防止下跳处理溢出，加入该值。相当于模拟门控电路的最小时隙。一般为NETDEVPROCESSDURATION两倍。10 20
+    // 处理线程数
+    public static final int NETDEVPROCESSTHREAD = 50;
     public static final int INF = 999999 * TIMECONSTANT;// 无穷的常数
     public static int CYCLE = 300;// CQF Cycle
     public static final int RTT = CYCLE * 10;// 拥塞重传时间 应当是3条X2=6CYCLE，但是由于排队延长设为10个
@@ -47,7 +50,7 @@ public class SimulationConfiguration {
      * MESSAGESCHEDULEDMODE     MESSAGESCHEDULEDMODE = true 代表启动应用层调度。
      */
     public static final boolean MESSAGESCHEDULEDMODE = true;// 启动后，广播前会执行STA调度算法 当前版本下如果需要改动该值为false请联系黄文伟
-    public static final boolean QUEUEPREDICTMODE = true;// 启动后，执行STA调度算法前会预测排队时间分布，并基于该时间分布进行调度
+    public static final boolean QUEUEPREDICTMODE = false;// 启动后，执行STA调度算法前会预测排队时间分布，并基于该时间分布进行调度
     public static final boolean KNOWNDNNETDEVMODE = false;// 启动后，DNNETDEV会根据下一个节点是否有队列发送数据包。 已经搁置
     public static final boolean TORRENTNETDEVMODE = false;// 启动后，DNNETDEV会根据发送量决定输出队列延迟时间。不过输出队列的延迟时间并不符合实际。相当于模拟门控电路的最小时隙。仅在处理时延大于传输时延时有用
     public static final String QUEUENETDEVMODE = "SINGLE";// 网络设备队列模式，"SINGLE"单队列，所有端口共用一个队列"PRIVATE"端口配备私有的队列
@@ -139,10 +142,16 @@ public class SimulationConfiguration {
     public static final int BANDWIDTH = 1000 * 1000000 / 8;//千兆带宽 最小帧长度64字节
     public static final int SENDVOTEBANDWIDTH = 1000 * 1000000 / 8;// 终端发送带宽
     public static final int PORTQUEUESIZE = 16;// 参考H3C H3C IE4320-10S L2工业以太网交换机主机 8
-    public static final int PORTQUEUELENGTHLIMIT = 100;// 没有参考
+    public static final int PORTQUEUELENGTHLIMIT = INF;// 没有参考
     public static final boolean ENABLE_OUTPUTPORT_CONGESTION = false;// 是否考虑输出队列拥塞
     public static final boolean ENABLE_INPUTPORT_CONGESTION = true;// 是否考虑输入队列拥塞
-    public final int MTU = 1500 ;//1500字节 https://info.support.huawei.com/info-finder/encyclopedia/zh/MTU.html
+    public static final int MTU = 1500 ;//1500字节 https://info.support.huawei.com/info-finder/encyclopedia/zh/MTU.html
+    public static final int MTU_TRANSMISSION_1Gpbs = 12;
+    public static final int MTU_TRANSMISSION_10Gpbs = 2;
+    public static final int MTU_TRANSMISSION_40Gpbs = 1;
+    public static final int MTU_TRANSMISSION_100Gpbs = 0;
+    public static final int EndMTUTransmissionDelay = MTU_TRANSMISSION_10Gpbs;
+    public static final int NetDevMTUTransmissionDelay = MTU_TRANSMISSION_40Gpbs;
 
     /**
      * The number of nodes participating in the blockchain network.
@@ -164,7 +173,8 @@ public class SimulationConfiguration {
      */
     public static final long BLOCK_SIZE = 1048576;//535000;//6110;//8000;
     // 535000;//0.5MB  //10485760 10MB //1048576 1MB // 314573;//0.5MB
-    public static final int DATA_SIZE_PP = 1024*1024;//1MB
+//    public static final int DATA_SIZE_PP = 1024*1024;//1MB
+    public static final int DATA_SIZE_PP = 700*1500;//1MB
     public static final int DATA_SIZE_P = 1*1024;//1KB
     public static final int DATA_SIZE_C = 1*1024;//1KB
     // 置信区间

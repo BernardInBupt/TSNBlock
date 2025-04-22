@@ -20,6 +20,7 @@ import static simblock.node.node.Node.NODE_MAP;
 import static simblock.node.routing.AbstractRoutingTable.*;
 import static simblock.settings.NetworkConfiguration.LINKDELAY_DISTRIBUTION;
 import static simblock.settings.SimulationConfiguration.ENABLE_HOP_MEASURE;
+import static simblock.settings.SimulationConfiguration.MTU;
 import static simblock.simulator.Main.generateLinkDelay;
 // import static simblock.simulator.Simulator.SIMULATED_NODES_MAP;
 import static simblock.simulator.Simulator.addSimulatedSendMesTimes;
@@ -32,7 +33,7 @@ import simblock.node.node.Node;
 /**
  * The type Abstract message task.
  */
-public abstract class AbstractMessageTask extends Task {
+public abstract class AbstractMessageTask extends Task implements Cloneable {
   /**
    * The sending entity.
    */
@@ -50,6 +51,20 @@ public abstract class AbstractMessageTask extends Task {
    * The Start Time.
    */
   public long StartTime;
+
+  /**
+   * MTU信息
+   * TotalFragment分片数
+   * FragmentNo第几号分片
+   * FragmentSize分片大小
+   * FragmentFlag是否分片
+   */
+  public AbstractMessageTask FragmentSource = this;
+  public int TotalFragment = 1;
+  public int FragmentNo = 1;
+  public int FragmentSize = MTU;//最后一片大小应该不足MTU，但是由于时间精度不考虑该影响
+  public boolean FragmentFlag = false;
+
   /**
    * 排队时间测量.
    */
@@ -112,8 +127,7 @@ public abstract class AbstractMessageTask extends Task {
     return this.from;
   }
   /**
-   *
-   * @param PosNodeID 路由的起始
+   * @param PosNodeID  路由的起始
    * @param DestNodeID 路由的终点
    * @return 下一个路由节点的NodeID
    */
@@ -132,7 +146,7 @@ public abstract class AbstractMessageTask extends Task {
     Node oldPosition = this.sendNode;// selfNode是发送节点
     Node NextPosition = NODE_MAP.get(getNextRouteNodeID(sendNode.getNodeID() ,to.getNodeID()));
     // next存的是ID-1
-    if(Flow){
+    if(Flow){//(弃用) 只有交换机在发送时会执行goToNextRouteNode();
       goToNextRouteNode();
       System.out.println("Error:experienceDuration with True parameter");
     }
@@ -167,7 +181,12 @@ public abstract class AbstractMessageTask extends Task {
     // if(selfNode == to){
     if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("Run message:" + this + "current time:" + getCurrentTime() + "selfNode:" + selfNode.getNodeID() + "next ID:" + (next[selfNode.getNodeID() - 1][to.getNodeID() - 1]+1));
     DEBUGGER_TEXT_FILE.flush();
-    this.selfNode.receiveMessage(this);
+    if(this.FragmentFlag == true && this.selfNode.identify() == "End"){
+      ((End)this.selfNode).receiveDataFragment(this);
+    }else{
+
+      this.selfNode.receiveMessage(this);
+    }
     // }
     // else{
     //   // 保护：中转必须是NetDev
@@ -183,5 +202,15 @@ public abstract class AbstractMessageTask extends Task {
     this.sendNode = this.selfNode;
     this.selfNode = NODE_MAP.get(getNextRouteNodeID(this.selfNode.getNodeID(), this.to.getNodeID()));
     if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("GotoSend message:" + this + "current time:" + getCurrentTime() + "sendNode:" + this.sendNode.getNodeID() + "selfNode:" + this.selfNode.getNodeID());
+  }
+
+  @Override
+  public AbstractMessageTask clone() {
+    try {
+      AbstractMessageTask cloned = (AbstractMessageTask) super.clone();
+      return cloned;//TODO 这个clone是父类还是子类
+    } catch (CloneNotSupportedException e) {
+      throw new AssertionError();
+    }
   }
 }

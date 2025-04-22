@@ -122,6 +122,54 @@ public abstract class End extends Node {
         this.TxnPool.clear();
         this.TxnSet.clear();
     }
+    // 记录分片接收情况
+    public final Map<AbstractMessageTask, Set<Integer>>MTUMessage = new HashMap<>();
+    /**
+     * 按MTU发送数据
+     * TODO Delay
+     */
+    public void sendDataFragment(AbstractMessageTask messageTask, long ScheduledTime) {
+        //Fragment Data
+        messageTask.FragmentFlag = true;
+        messageTask.TotalFragment = (int) Math.ceil((double) messageTask.getLength() / MTU);
+        int SendShift = 0;
+        putScheduledMesTask(messageTask, ScheduledTime + SendShift);// 第一个分片
+        for(int i = 2; i <= messageTask.TotalFragment; i++) {
+            AbstractMessageTask messageTaskFragment = messageTask.clone();
+            messageTaskFragment.FragmentSource = messageTask;
+            messageTaskFragment.FragmentNo = i;
+            SendShift += EndMTUTransmissionDelay;
+            putScheduledMesTask(messageTaskFragment, ScheduledTime + SendShift);// 第N个分片
+        }
+    }
+    /**
+     * 按MTU接收数据
+     * TODO Delay
+     */
+    public void receiveDataFragment(AbstractMessageTask messageTask) {
+        if(MTUMessage.containsKey(messageTask.FragmentSource)){
+            if(messageTask.from.getNodeID()==2 && messageTask.to.getNodeID()==1 && MTUMessage.get(messageTask.FragmentSource).contains(messageTask.FragmentNo)){
+                System.out.println("Error 2 to 1 Size:"+ MTUMessage.get(messageTask.FragmentSource).size() + " No:" + messageTask.FragmentNo);
+            }
+            MTUMessage.get(messageTask.FragmentSource).add(messageTask.FragmentNo);
+
+            if(messageTask.from.getNodeID()==2 && messageTask.to.getNodeID()==1){
+                System.out.println("2 to 1 Size:"+ MTUMessage.get(messageTask.FragmentSource).size());
+            }
+            if(MTUMessage.get(messageTask.FragmentSource).size()==messageTask.TotalFragment){
+                MTUMessage.remove(messageTask.FragmentSource);
+                this.receiveMessage(messageTask.FragmentSource);
+            }
+        }else{
+            MTUMessage.put(messageTask.FragmentSource, new HashSet<>());
+            MTUMessage.get(messageTask.FragmentSource).add(messageTask.FragmentNo);
+            if(MTUMessage.get(messageTask.FragmentSource).size()==messageTask.TotalFragment){//未分片就可以直接接收了
+                MTUMessage.remove(messageTask.FragmentSource);
+                this.receiveMessage(messageTask.FragmentSource);
+            }
+        }
+        //TODO 接收加入传输时延EndMTUTransmissionDelay
+    }
     /**
      * addBalance.
      */

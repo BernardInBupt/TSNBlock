@@ -198,7 +198,7 @@ public class ElectEnd extends End {
                         ScheduledTime = EarliestStartTime;
                     }
                     while(AssignedEndTimeSlot.contains(ScheduledTime + SendShift)){
-                        SendShift++;
+                        SendShift++;//1微秒的发送处理延迟
                     }
                     PBFTVoteBlockTask messageTask = new PBFTVoteBlockTask(this, (ElectEnd) electNode, ((Block)dataBlock), makeVoteProcessDuration, phase);
                     AssignedEndTimeSlot.add(ScheduledTime + SendShift);
@@ -207,7 +207,7 @@ public class ElectEnd extends End {
                     //     System.out.println("Warn ScheduledTime - getCurrentTime():"+(ScheduledTime - getCurrentTime()));
                     // }
                     // System.out.println(" Phase:" + phase + "From:"+ this.nodeID + " To:" + electNode.getNodeID());
-                    putScheduledMesTask(messageTask, ScheduledTime + SendShift);
+                    sendDataFragment(messageTask, ScheduledTime + SendShift);
                 }
                 else{// 保护
                     System.out.println("Error WithoutScheduled:"+electNode.getNodeID());

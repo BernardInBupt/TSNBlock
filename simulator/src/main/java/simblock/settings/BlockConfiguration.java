@@ -10,7 +10,7 @@ import java.util.Map;
  */
 public class BlockConfiguration {
 
-    public final static Map<String, Long> genesisSizeConf = new HashMap();
+    public final static Map<String, Long> genesisSizeConf = new HashMap<>();
     // TODO 待确认
     static {
         genesisSizeConf.put("BITCOIN", 160L);

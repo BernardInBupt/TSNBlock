@@ -21,17 +21,20 @@ import simblock.node.node.Node;
 /**
  * The type Abstract message task.
  */
-public class ScheduledNetDevProcessTask extends AbstractScheduledTask {
+public class Scheduled_NetDev_de_CQF_QueueTask extends AbstractScheduledTask {
   public final AbstractMessageTask messageTask;
+  public final boolean OddCycleTransFlag;
   /**
    * Instantiates a new Abstract message task.
    *
    * @param scheduledNode ; 被安排的节点
    */
-  public ScheduledNetDevProcessTask(Node scheduledNode, Integer Duration, long scheduledTime, AbstractMessageTask messageTask) {
+  public Scheduled_NetDev_de_CQF_QueueTask(Node scheduledNode, Integer Duration, long scheduledTime,boolean OddCycleTransFlag, AbstractMessageTask messageTask) {
     super(scheduledNode, Duration, scheduledTime);
     this.messageTask = messageTask;
+    this.OddCycleTransFlag = OddCycleTransFlag;
   }
+
 
   public void run(){
     super.run();

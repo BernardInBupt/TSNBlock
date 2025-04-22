@@ -18,23 +18,20 @@ package simblock.node.task;
 
 import simblock.node.node.Node;
 
-import static simblock.simulator.Timer.getCurrentTime;
-
 /**
  * The type Abstract message task.
  */
-public class ScheduledNetDevdeOutputQueueTask extends AbstractScheduledTask {
+public class Scheduled_NetDev_ProcessTask extends AbstractScheduledTask {
   public final AbstractMessageTask messageTask;
   /**
    * Instantiates a new Abstract message task.
    *
    * @param scheduledNode ; 被安排的节点
    */
-  public ScheduledNetDevdeOutputQueueTask(Node scheduledNode, Integer Duration, long scheduledTime, AbstractMessageTask messageTask) {
+  public Scheduled_NetDev_ProcessTask(Node scheduledNode, Integer Duration, long scheduledTime, AbstractMessageTask messageTask) {
     super(scheduledNode, Duration, scheduledTime);
     this.messageTask = messageTask;
   }
-
 
   public void run(){
     super.run();

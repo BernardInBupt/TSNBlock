@@ -3,8 +3,10 @@ package simblock.node.node;
 import simblock.node.routing.NetDevCoreTable;
 import simblock.node.task.*;
 
+import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.Queue;
+import java.util.Set;
 
 import static simblock.math.PoissonProbability.poissonProbability;
 import static simblock.node.node.End.messageScheduled;
@@ -52,12 +54,13 @@ public class BENetDev extends NetDev {
 
     public BENetDev(int nodeID, int regionID, String routingTableName, int numConnection) {
         super(nodeID, regionID, routingTableName, numConnection);
-
+        @SuppressWarnings("unchecked")
         Queue<AbstractMessageTask>[] tempInputPortQueue = (Queue<AbstractMessageTask>[]) new LinkedList<?>[PORTQUEUESIZE];
         for (int i = 0; i < PORTQUEUESIZE; i++) {
             tempInputPortQueue[i] = new LinkedList<AbstractMessageTask>();
         }
         inputPortQueue = tempInputPortQueue;
+        @SuppressWarnings("unchecked")
         Queue<AbstractMessageTask>[] tempOutputPortQueue = (Queue<AbstractMessageTask>[]) new LinkedList<?>[PORTQUEUESIZE];
         for (int i = 0; i < PORTQUEUESIZE; i++) {
             tempOutputPortQueue[i] = new LinkedList<AbstractMessageTask>();
@@ -83,6 +86,8 @@ public class BENetDev extends NetDev {
         this.inputPortLogicQueue.clear();
         this.outputPortLogicQueue.clear();
     }
+    public static Set<Integer> DebugSet1 = new HashSet<>();//用于MTU Debug 接收到的总数
+    public static Set<Integer> DebugSet2 = new HashSet<>();//用于MTU Debug 发送的总数
 
     /**
      * 接收的时间
@@ -90,12 +95,22 @@ public class BENetDev extends NetDev {
      * @param message the message
      */
     public void receiveMessage(AbstractMessageTask message) {
+        // 忽略接收时进入输入队列的拥塞情况
         // TODO slice MTU
         // int SliceNum = (int)Math.ceil((double) length / MTU);
         // 1接收延迟
         // DEBUGGER_TEXT_FILE.println("NODEID:" + this.getNodeID()+"selfNode:" + message.getSelfNode().getNodeID() + "next ID:" + (next[message.getSelfNode().getNodeID() - 1][message.to.getNodeID() - 1]+1));
         int length = message.getLength();
         int ReceptionDelay = (int) Math.round((double) length / BandWidth * TIMECONSTANT + 1);// 不存在撞车collision
+        if(message.FragmentFlag == true){
+            length = message.FragmentSize;
+
+            if(message.sendNode.identify() == "End"){// 终端汇聚数据
+                ReceptionDelay = EndMTUTransmissionDelay;
+            }else{// 网络设备汇聚数据
+                ReceptionDelay = NetDevMTUTransmissionDelay;
+            }
+        }
         if(ENABLE_HOP_MEASURE&&MESSAGESCHEDULEDMODE)if(message instanceof PBFTVoteBlockTask){
             int ScheduledTime = messageScheduled.get(((PBFTVoteBlockTask) message).getPhase()).get(message.getFrom().getNodeID()).get(message.getTo().getNodeID()).
                     get(this.nodeID);
@@ -105,10 +120,10 @@ public class BENetDev extends NetDev {
             }
             System.out.println("NODEID:" + this.nodeID + "Receive PBFTVoteBlockTask at" + ScheduledTime + "CurrentTime Is" + getCurrentTime()%PBFTBLOCKINTERVAL);
         }
-        putTask(new ScheduledNetDevenInputQueueTask(this, ReceptionDelay, getCurrentTime()+ReceptionDelay, message));
+        putTask(new Scheduled_NetDev_en_Input_QueueTask(this, ReceptionDelay, getCurrentTime()+ReceptionDelay, message));
 
     }
-    public void doScheduledNetDevenInputQueueTask(ScheduledNetDevenInputQueueTask task){
+    public void doScheduledNetDevenInputQueueTask(Scheduled_NetDev_en_Input_QueueTask task){
         AbstractMessageTask message = task.messageTask;
         if(ENABLE_DEBBUGER_LOG)if(message.from.getNodeID()==2&&message.to.getNodeID()==1) {
             DEBUGGER_TEXT_FILE.println("selfNode:" + message.getSelfNode().getNodeID() + "next ID:" + (next[message.getSelfNode().getNodeID() - 1][message.to.getNodeID() - 1]+1));
@@ -216,7 +231,7 @@ public class BENetDev extends NetDev {
         }
         return scheduleMessage;
     }
-    // TODO 待验证代码////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    // TODO 已验证代码 待稳定////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     /**
      * scheduledMessage message.处理时间
      *
@@ -233,7 +248,7 @@ public class BENetDev extends NetDev {
             delay ++;
         }
         // 第一次处理要链式处理，以关闭出队轮询
-        putTask(new ScheduledNetDevProcessTask(this, delay, getCurrentTime()+delay, message));
+        putTask(new Scheduled_NetDev_ProcessTask(this, delay, getCurrentTime()+delay, message));
         // 第二次处理不要链式处理
         int randomProcessNum = 2;//本次处理的量
         double SumProbability = poissonProbability(Lambda,0,1) + poissonProbability(Lambda,1,1) +
@@ -244,7 +259,7 @@ public class BENetDev extends NetDev {
                 if(scheduleMessage==null){
                     break;
                 }else{
-                    enOutputQueueMessage(scheduleMessage);
+                    en_Output_QueueMessage(scheduleMessage);
                     randomProcessNum++;
                     SumProbability += poissonProbability(Lambda,randomProcessNum,1);
                 }
@@ -258,7 +273,7 @@ public class BENetDev extends NetDev {
     // TODO 待验证代码////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
     public void doScheduledNetDevProcessTask(AbstractScheduledTask task){
-        enOutputQueueMessage(((ScheduledNetDevProcessTask) task).messageTask);
+        en_Output_QueueMessage(((Scheduled_NetDev_ProcessTask) task).messageTask);
         AbstractMessageTask scheduleMessage = scheduleMessage();// 下一个处理的数据包
 
         if(scheduleMessage==null){
@@ -286,14 +301,14 @@ public class BENetDev extends NetDev {
      *
      * @param message the message
      */
-    public void enOutputQueueMessage(AbstractMessageTask message) {
+    public void en_Output_QueueMessage(AbstractMessageTask message) {
         // 进入输出队列
         // ***<没有排队过程>
         // ***因为处理时间大于最大传输时间，所以每次进入输出队列的包必然直接进入输出接口不需要排队。
         // 离开输出队列
         Pre_enOutputQueueMessage(message);
         if(QUEUENETDEVMODE == "PRIVATE"){
-            putTask(new ScheduledNetDevdeOutputQueueTask(this, 0, getCurrentTime(), message));
+            putTask(new Scheduled_NetDev_de_Output_QueueTask(this, 0, getCurrentTime(), message));
         }
         else if(QUEUENETDEVMODE == "SINGLE"){
             if(OutputProcessStatus == false && outputPortLogicQueue.isEmpty()){
@@ -316,18 +331,17 @@ public class BENetDev extends NetDev {
         int length = message.getLength();
         int TransmissionDelay = (int) Math.round((double) length / BandWidth * TIMECONSTANT + 1);
         long scheduledTime = getCurrentTime() + TransmissionDelay;
-        putTask((new ScheduledNetDevdeOutputQueueTask(this, TransmissionDelay, scheduledTime, message)));
+        putTask((new Scheduled_NetDev_de_Output_QueueTask(this, TransmissionDelay, scheduledTime, message)));
     }
     public void doScheduledNetDevdeOutputQueueTask(AbstractScheduledTask task){
-        AbstractMessageTask message = ((ScheduledNetDevdeOutputQueueTask) task).messageTask;
+        AbstractMessageTask message = ((Scheduled_NetDev_de_Output_QueueTask) task).messageTask;
         if(ENABLE_DEBBUGER_LOG)if(message.from.getNodeID()==2&&message.to.getNodeID()==1) {
             DEBUGGER_TEXT_FILE.println("selfNode:" + message.getSelfNode().getNodeID() + "next ID:" + (next[message.getSelfNode().getNodeID() - 1][message.to.getNodeID() - 1]+1));
         }
         int length = message.getLength();
 
         // 传输时延
-        int TransmissionDelay = (int) Math.round((double) length / BandWidth * TIMECONSTANT + 1);
-        super.sendMessage(message, TransmissionDelay);
+        super.sendMessage(message);
         AbstractMessageTask scheduleMessage = outputPortLogicQueue.poll();// 下一个处理的数据包
         if(scheduleMessage==null){
             setOutputProcessStatus(false);
@@ -344,20 +358,20 @@ public class BENetDev extends NetDev {
      */
     public void doSchedule(AbstractScheduledTask task) {
         // 输入队列入队
-        if(task instanceof ScheduledNetDevenInputQueueTask){
-            doScheduledNetDevenInputQueueTask((ScheduledNetDevenInputQueueTask)task);
-            // AbstractMessageTask message = ((ScheduledNetDevenInputQueueTask) task).messageTask;
+        if(task instanceof Scheduled_NetDev_en_Input_QueueTask){
+            doScheduledNetDevenInputQueueTask((Scheduled_NetDev_en_Input_QueueTask)task);
+            // AbstractMessageTask message = ((Scheduled_NetDev_en_Input_QueueTask) task).messageTask;
             // if(message.from.getNodeID()==2&&message.to.getNodeID()==1) {
             //     DEBUGGER_TEXT_FILE.println("selfNode:" + message.getSelfNode().getNodeID() + "next ID:" + (next[message.getSelfNode().getNodeID() - 1][message.to.getNodeID() - 1]+1));
             // }
-            // enInputQueueMessage(((ScheduledNetDevenInputQueueTask) task).messageTask);
+            // enInputQueueMessage(((Scheduled_NetDev_en_Input_QueueTask) task).messageTask);
             return;
         }
 
         // 输入队列出队，输出队列入队。之间隔着处理时延
-        if(task instanceof ScheduledNetDevProcessTask){
+        if(task instanceof Scheduled_NetDev_ProcessTask){
             doScheduledNetDevProcessTask(task);
-            // enOutputQueueMessage(((ScheduledNetDevProcessTask) task).messageTask);
+            // enOutputQueueMessage(((Scheduled_NetDev_ProcessTask) task).messageTask);
             // AbstractMessageTask scheduleMessage = scheduleMessage(null);
             // if(scheduleMessage==null){
             //     setProcessStatus(false);
@@ -370,7 +384,7 @@ public class BENetDev extends NetDev {
 
         //* deOutputQueue();
         // 输出队列出队
-        if(task instanceof ScheduledNetDevdeOutputQueueTask){
+        if(task instanceof Scheduled_NetDev_de_Output_QueueTask){
             doScheduledNetDevdeOutputQueueTask(task);
             return;
         }

@@ -196,11 +196,12 @@ public class Timer {
   public static void putTask(Task task) {
     putTaskAbsoluteTime(task, currentTime + task.getDuration());
   }
-  public static void putScheduledMesTask(Task task, long scheduledTime) {
+  public static void putScheduledMesTask(AbstractMessageTask messageTask, long scheduledTime) {
     if (scheduledTime < currentTime) {
-      System.out.println("Error Time-Travel putTask:" + task + "\tscheduledTime:" + scheduledTime + "\tCurrentTime:" + getCurrentTime());
+      System.out.println("Error Time-Travel putTask:" + messageTask + "\tscheduledTime:" + scheduledTime + "\tCurrentTime:" + getCurrentTime());
     }
-    putTaskAbsoluteTime(task, scheduledTime + ((AbstractMessageTask)task).experienceDuration(false));
+    // 忽略输入拥塞情况，即使传播延时比传输时延更长，也不考虑HOL情况
+    putTaskAbsoluteTime(messageTask, scheduledTime + (messageTask).experienceDuration(false));
     // System.out.println("Sended Time:"+(scheduledTime));
     // System.out.println("Arrived Time:"+(scheduledTime + ((AbstractMessageTask)task).experienceDuration(false)));
   }

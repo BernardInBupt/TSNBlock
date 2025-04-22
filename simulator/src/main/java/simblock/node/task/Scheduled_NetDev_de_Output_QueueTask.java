@@ -16,23 +16,23 @@
 
 package simblock.node.task;
 
-import simblock.node.node.End;
 import simblock.node.node.Node;
 
 /**
  * The type Abstract message task.
  */
-public class ScheduledInputPortQueueTask extends AbstractScheduledTask {
+public class Scheduled_NetDev_de_Output_QueueTask extends AbstractScheduledTask {
   public final AbstractMessageTask messageTask;
   /**
    * Instantiates a new Abstract message task.
    *
    * @param scheduledNode ; 被安排的节点
    */
-  public ScheduledInputPortQueueTask(Node scheduledNode, Integer Duration, long scheduledTime, AbstractMessageTask messageTask) {
+  public Scheduled_NetDev_de_Output_QueueTask(Node scheduledNode, Integer Duration, long scheduledTime, AbstractMessageTask messageTask) {
     super(scheduledNode, Duration, scheduledTime);
     this.messageTask = messageTask;
   }
+
 
   public void run(){
     super.run();

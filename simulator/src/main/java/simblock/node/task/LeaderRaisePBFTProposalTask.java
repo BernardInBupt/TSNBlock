@@ -17,11 +17,15 @@
 package simblock.node.task;
 
 import simblock.node.consensus.PBFT;
-import simblock.node.node.ElectEnd;
-import simblock.node.node.End;
-import simblock.node.node.Node;
+import simblock.node.node.*;
 import simblock.node.structure.Block;
 
+import java.util.Set;
+import java.util.TreeSet;
+
+import static simblock.node.node.BENetDev.DebugSet1;
+import static simblock.node.node.BENetDev.DebugSet2;
+import static simblock.node.node.Node.NODE_MAP;
 import static simblock.settings.SimulationConfiguration.*;
 import static simblock.simulator.Timer.*;
 
@@ -42,6 +46,10 @@ public class LeaderRaisePBFTProposalTask extends AbstractScheduledTask {
   }
 
   public void run(){
+//    printSortedSet(DebugSet1);
+//    System.out.println("Size: " + DebugSet1.size());
+//    printSortedSet(DebugSet2);
+//    System.out.println("Size: " + DebugSet2.size());
     if(((End)this.scheduledNode).getBlock().getHeight() < END_BLOCK_HEIGHT){
       super.run();
       long LeaderRaiseTime = getCurrentTime()+PBFTBlockInterval;
@@ -55,6 +63,20 @@ public class LeaderRaisePBFTProposalTask extends AbstractScheduledTask {
       }else{
         putTaskAbsoluteTime(new LeaderRaisePBFTProposalTask(this.getScheduledNode(), 0, getCurrentTime(), LeaderRaiseTime),LeaderRaiseTime);
       }
+    }
+  }
+
+  /**
+   * 将一个 Set 的元素按顺序打印
+   * @param set 要打印的 Set
+   */
+  public static void printSortedSet(Set<Integer> set) {
+    // 将 HashSet 的元素添加到 TreeSet，TreeSet 会自动排序
+    TreeSet<Integer> sortedSet = new TreeSet<>(set);
+
+    // 遍历排序后的 TreeSet 并打印
+    for (Integer element : sortedSet) {
+      System.out.println(element);
     }
   }
 }

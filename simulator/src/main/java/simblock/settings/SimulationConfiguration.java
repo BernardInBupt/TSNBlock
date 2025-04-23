@@ -33,6 +33,7 @@ public class SimulationConfiguration {
     public static final int NETDEVPROCESSDURATION = 10;
     // 处理线程数
     public static final int NETDEVPROCESSTHREAD = 50;
+    public static final double ToleranceProcessFactor = 0.2;
     public static final int INF = 999999 * TIMECONSTANT;// 无穷的常数
     public static int CYCLE = 300;// CQF Cycle
     public static final int RTT = CYCLE * 10;// 拥塞重传时间 应当是3条X2=6CYCLE，但是由于排队延长设为10个
@@ -146,6 +147,7 @@ public class SimulationConfiguration {
     public static final boolean ENABLE_OUTPUTPORT_CONGESTION = false;// 是否考虑输出队列拥塞
     public static final boolean ENABLE_INPUTPORT_CONGESTION = true;// 是否考虑输入队列拥塞
     public static final int MTU = 1500 ;//1500字节 https://info.support.huawei.com/info-finder/encyclopedia/zh/MTU.html
+    public static final boolean MTUMode = true ;// 是否考虑MTU
     public static final int MTU_TRANSMISSION_1Gpbs = 12;
     public static final int MTU_TRANSMISSION_10Gpbs = 2;
     public static final int MTU_TRANSMISSION_40Gpbs = 1;

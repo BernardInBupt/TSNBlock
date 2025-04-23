@@ -1,6 +1,5 @@
 package simblock.node.node;
 
-import simblock.node.SMR3Scheduling;
 import simblock.node.routing.AbstractRoutingTable;
 import simblock.node.routing.EndRoutingTable;
 import simblock.node.structure.Block;

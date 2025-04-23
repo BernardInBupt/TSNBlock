@@ -60,6 +60,7 @@ public class SimulatedAnnealing {
         // TODO 相同的对象
 
         public List<messageFlow> MessageList = new ArrayList<>();// 消息调度优先级
+        // DEBUGGER_TEXT_FILE.println("Solution:" + newSolution.MessageList);
         public solution() {
             for (End neighbor: NODE_MAP.get(1).getRoutingTable().getPeers()) {
                 this.MessageList.add(new messageFlow(L, neighbor.getNodeID(), 1));

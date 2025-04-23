@@ -1,7 +1,7 @@
 package simblock.math;
 
 
-import simblock.node.SMR3Scheduling;
+import simblock.node.SMR3SchedulingWithQueue;
 import simblock.node.node.End;
 import simblock.node.node.NetDev;
 
@@ -15,7 +15,7 @@ import java.util.concurrent.*;
 import static java.lang.Math.ceil;
 import static simblock.math.Scenario.*;
 import static simblock.math.Situation.AbandonSituationProbability;
-import static simblock.node.SMR3Scheduling.startTime;
+import static simblock.node.SMR3SchedulingWithQueue.startTime;
 import static simblock.node.node.Node.NODE_MAP;
 import static simblock.node.routing.AbstractRoutingTable.*;
 import static simblock.node.routing.AbstractRoutingTable.distanceGraph_Node;
@@ -133,7 +133,7 @@ public class QueueingLengthPrediction {
         int SendShift = 1;
 
         for(int j = 2; j <= NUM_OF_NODES; j++) {
-            SMR3Scheduling.ScheduledRequest NewSCHEDULEDREQUEST = new SMR3Scheduling.ScheduledRequest((End) NODE_MAP.get(L), (End) NODE_MAP.get(j), 1, -1);
+            SMR3SchedulingWithQueue.ScheduledRequest NewSCHEDULEDREQUEST = new SMR3SchedulingWithQueue.ScheduledRequest((End) NODE_MAP.get(L), (End) NODE_MAP.get(j), 1, -1);
             // 下一跳耗时
             int nextHopDelay = distanceGraph_Node(NODE_MAP.get(L), NODE_MAP.get(getIdOfNext(L, j)));
             Situation.Transmission transmission = new Situation.Transmission(startTime + OLDMESSAGESCHEDULED.get(1).get(L).get(j).get(L) + SendShift + nextHopDelay, L);

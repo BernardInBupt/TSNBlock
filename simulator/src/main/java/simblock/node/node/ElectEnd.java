@@ -1,5 +1,5 @@
 package simblock.node.node;
-import simblock.node.SMR3Scheduling;
+import simblock.node.SMR3SchedulingNoQueue;
 import simblock.node.structure.*;
 import simblock.node.consensus.AbstractConsensusAlgo;
 import simblock.node.routing.AbstractRoutingTable;
@@ -7,7 +7,7 @@ import simblock.node.task.*;
 
 import java.util.*;
 
-import static simblock.node.SMR3Scheduling.BlockPreTime;
+import static simblock.node.SMR3SchedulingNoQueue.BlockPreTime;
 import static simblock.node.routing.AbstractRoutingTable.getDistance;
 import static simblock.node.task.LeaderRaisePBFTProposalTask.PBFTBlockInterval;
 import static simblock.settings.SimulationConfiguration.*;
@@ -260,12 +260,12 @@ public class ElectEnd extends End {
                                 System.out.println("BlockPreTime:" + BlockPreTime + "(getCurrentTime() - LeaderRaiseTime)" + (getCurrentTime() - LeaderRaiseTime));
                                 System.out.println("OVERTIME");
                                 BlockPreTime = -1;
-                                SMR3Scheduling.main((int) PBFTBLOCKINTERVAL, false);
+                                SMR3SchedulingNoQueue.main((int) PBFTBLOCKINTERVAL, false);
                             }
                             if (BlockPreTime - (getCurrentTime() - LeaderRaiseTime) < 0) {
                                 System.out.println("BlockPreTime:" + BlockPreTime + "(getCurrentTime() - LeaderRaiseTime)" + (getCurrentTime() - LeaderRaiseTime));
                                 BlockPreTime = -1;
-                                SMR3Scheduling.main((int) PBFTBLOCKINTERVAL, false);
+                                SMR3SchedulingNoQueue.main((int) PBFTBLOCKINTERVAL, false);
                             }
                         }
                         long ConsensusTime = (getCurrentTime() - LeaderRaiseTime);

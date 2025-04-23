@@ -1,6 +1,5 @@
 package simblock.node;
 
-import com.sun.source.tree.IfTree;
 import simblock.math.HeuristicAlgorithms.SimulatedAnnealing;
 import simblock.node.node.End;
 import simblock.node.node.NetDev;
@@ -19,7 +18,7 @@ import static simblock.simulator.Main.*;
 import static simblock.simulator.Simulator.*;
 
 //https://blog.csdn.net/weixin_51326478/article/details/134130795 java常见的8种数据结构
-public class SMR3Scheduling {
+public class SMR3SchedulingWithQueue {
     private static final int MaxDelay = INF;   //
     private static final int PROCESSCYCLE = NETDEVPROCESSDURATION;
     private static final int RESERVED_BANDWIDTH = BANDWIDTH;//125*1024*1024;
@@ -30,7 +29,7 @@ public class SMR3Scheduling {
     private static int QUEUESHIFTLIMIT = 200;
     public static boolean FirstFlag = true;
 
-
+    private static Map<Integer, Set<Integer>> EndTransmissionStatus = new HashMap<Integer, Set<Integer>>();// 终端网卡发送使用情况ID-timeFeet
     private static Map<Integer, Map<Integer, Map<Integer, Integer>>> NetDevProcessCapacity = new HashMap<Integer, Map<Integer, Map<Integer, Integer>>>();// 网络设备队列长度的时间分布ID-Port-Cycle-Length
     private static Map<Integer, Set<Integer>> NetDevProcessStatus = new HashMap<Integer, Set<Integer>>();// 网络设备处理器空闲情况ID-Cycles
     private static final Map<Integer,Integer> VoteCountP = new HashMap<>();//
@@ -403,7 +402,7 @@ public class SMR3Scheduling {
             // CopyPhaseQueue.addAll(PhaseQueue);
             Map<Integer, Set<Integer>> occupation = new HashMap<>();//记录队列占用情况 NetDevID-Cycles
             Map<Integer, Integer> occupationCycles = new HashMap<>();// 网络设备处理器空闲占用周期 NetDevID-Cycles
-            Map<Integer, Set<Integer>> EndProcessResource = new HashMap<>();//记录队列占用情况 NetDevID-Cycles// 按周期占有,实际上应该按时间段占有TODO
+            Map<Integer, Set<Integer>> EndProcessResource = new HashMap<>();//记录队列占用情况 EndID-Cycles// 按周期占有,实际上应该按时间段占有TODO
             for (End end:getSimulatedEnds()){
                 EndProcessResource.put(end.getNodeID(), new HashSet<>());
             }

@@ -1,0 +1,607 @@
+package simblock.node;
+
+import simblock.math.HeuristicAlgorithms.SimulatedAnnealing;
+import simblock.node.node.End;
+import simblock.node.node.NetDev;
+import simblock.node.routing.NetDevCoreTable;
+
+import java.io.*;
+import java.util.*;
+
+import static simblock.math.HeuristicAlgorithms.SimulatedAnnealing.newSolution;
+import static simblock.math.QueueingLengthPrediction.QUEUEMESSAGESCHEDULED;
+import static simblock.node.SMR3SchedulingWithQueue.DeterminePBFTRequestWithoutSchedule;
+import static simblock.node.node.End.messageScheduled;
+import static simblock.node.node.Node.NODE_MAP;
+import static simblock.node.routing.AbstractRoutingTable.*;
+import static simblock.node.task.AbstractMessageTask.getNextRouteNodeID;
+import static simblock.settings.SimulationConfiguration.*;
+import static simblock.settings.SimulationConfiguration.L;
+import static simblock.simulator.Main.*;
+import static simblock.simulator.Simulator.*;
+
+// 忽略输入的排队时间存在互信息问题：先安排的晚到数据包可能会抢不到后安排的早到数据包分配的处理资源，导致排队时间异常
+// TODO 输出的排队时间，完成输入服务的数据包怎么确定输出队列的排队时间。 - OccupationCycle记忆
+// https://blog.csdn.net/weixin_51326478/article/details/134130795 java常见的8种数据结构
+public class SMR3SchedulingNoQueue {
+    private static final int MaxDelay = INF;   //
+    private static final int PROCESSCYCLE = NETDEVPROCESSDURATION;
+    private static final int RESERVED_BANDWIDTH = BANDWIDTH;//125*1024*1024;
+    public static final int startTime = 0;// 起始时间戳
+    public static int PreDictTime = 0;
+    private static int MAXQUEUESHIFT = 0 ;
+    private static int RequestNum = 0 ;
+    private static int QUEUESHIFTLIMIT = 200;
+    public static boolean FirstFlag = true;
+
+    private static Map<Integer, Set<Integer>> EndTransmissionStatus = new HashMap<Integer, Set<Integer>>();// 终端网卡发送使用情况ID-TimeFeet
+    private static Map<Integer, Map<Integer, Set<Integer>>> NetDevTransmissionStatus = new HashMap<Integer, Map<Integer, Set<Integer>>>();// 网络设备发送使用情况ID-PortToNode-TimeFeet
+    private static Map<Integer, Map<Integer, Integer>> NetDevProcessStatus = new HashMap<Integer, Map<Integer, Integer>>();// 网络设备处理器空闲情况ID-Cycles-NETDEVPROCESSTHREAD
+    private static final Map<Integer,Integer> VoteCountP = new HashMap<>();//
+    private static final Map<Integer,Integer> VoteCountC = new HashMap<>();//
+    private static final Map<Integer,List<Integer>> VoteC = new HashMap<>();//
+    private static final Map<Integer,List<Integer>> VoteP = new HashMap<>();//
+    private static final Map<Integer,Map<Integer,Integer>> NetDevArrivalMap = new HashMap<>();//记录抵达数，推算队列长度ID-Cycle-Num
+    private static final PriorityQueue<Request> RequestScheduleOccupation = new PriorityQueue<>();//记录抵达数，推算队列长度ID-Cycle-Num
+
+
+    private static final Queue<Request> ScheduledRequestQueue = new LinkedList<>();
+    private static final Set<Request> OverTimeRequests = new HashSet<>();// 记录time shift过长的节点
+
+    // public static int InputQueueDelay = 500;// (弃用)QUEUESHIFTLIMIT 2000 + QueLen 500
+    // public static int InputQueuePreDict = -1;// 预测算法的排队时间预测
+    // TODO
+    public static final int  OutputQueueDelay = 5;//
+    public static int BlockPreTime = 0;// 调度是预测的共识时间
+    public static class Request implements Comparable<Request>,Cloneable { //Request
+        public int dataSize;
+        public int startTime;
+        public int completeTime;
+        public int delay;
+        public End from;
+        public End to;
+        public int phase;
+        public int priority = INF;
+        public int TotalFragment = 1;
+        public Request FragmentSource = this;
+        private int scheduledTime = -1;
+        public int FragmentNo = 1;// MTU No
+        public Map<Integer, Integer> NetDevScheduleCycle = new HashMap<Integer, Integer>();// 预计离开设备的时间NetDev Cycle
+        Map<Integer, Integer> occupationCycles = new HashMap<>();// 涉及网络设备处理器空闲占用周期 NetDevID-Cycles
+        public Request(End from, End to, int phase,int dataSize, int startTime, Integer completeTime, int delay) {
+            this.from = from;
+            this.to = to;
+            this.phase = phase;
+            this.dataSize = dataSize;
+            this.startTime = startTime;
+            this.completeTime = completeTime;
+            this.delay = delay;
+        }
+        public Request(End from, End to, int phase,int dataSize, int startTime, Integer completeTime, int delay, int priority) {
+            this.from = from;
+            this.to = to;
+            this.phase = phase;
+            this.dataSize = dataSize;
+            this.startTime = startTime;
+            this.completeTime = completeTime;
+            this.delay = delay;
+            this.priority = priority;
+        }
+
+        public void SetScheduleTime(int schduledTime){
+            this.scheduledTime = schduledTime;
+        }
+
+        public String toString() {
+            return "Request{" +
+                    "dataSize=" + dataSize +
+                    ", startTime='" + startTime + '\''  +
+                    ", completeTime='" + completeTime + '\'' +
+                    '}';
+        }
+        /**
+         * Compares the two Block Height.
+         */
+        @Override
+        public int compareTo(Request o) {// 没有优先级时比起始时间
+            if(this.priority == INF && o.priority == INF){
+                return (this.startTime - o.startTime);
+            }
+            else {// 有优先级比优先级
+                if(this.priority == o.priority){
+                    return (this.priority - o.priority);// 分片也要比
+                }else{
+                    return (this.priority - o.priority);
+                }
+            }
+        }
+        @Override
+        public Request clone() {
+            try {
+                Request cloned = (Request) super.clone();
+                return cloned;
+            } catch (CloneNotSupportedException e) {
+                throw new AssertionError();
+            }
+        }
+    }
+    public static class SchedulingRequest implements Comparable<SchedulingRequest> { //Request
+        public Request request;
+        int FinishedTime = INF;
+        Map<Integer, Integer> occupationCycles = new HashMap<>();// 涉及网络设备处理器空闲占用周期 NetDevID-Cycles
+        public SchedulingRequest(Request r) {
+            this.request = r;
+        }
+        /**
+         *
+         */
+        @Override
+        public int compareTo(SchedulingRequest o) {//
+            return (this.FinishedTime - o.FinishedTime);
+        }
+    }
+
+    public static void initialMap(){
+        // 初始化Map
+        for(NetDev dev:SIMULATED_NET_DEVS){
+            if(QUEUENETDEVMODE == "PRIVATE"){
+                System.out.println("Error Unsupport Private QUEUENETDEVMODE");
+            }else if (QUEUENETDEVMODE == "SINGLE"){// 多口改为"0"
+                NetDevProcessStatus.put(dev.getNodeID(), new HashMap<>());
+                NetDevTransmissionStatus.put(dev.getNodeID(), new HashMap<>());
+                NetDevArrivalMap.put(dev.getNodeID(), new TreeMap<>());
+                for(int QueueIndex : ((NetDevCoreTable) dev.getRoutingTable()).nodeMacPortMap.values()){
+                    NetDevTransmissionStatus.get(dev.getNodeID()).put(QueueIndex, new TreeSet<>());
+                }
+            }
+        }
+        for(End end:SIMULATED_ENDS){
+            EndTransmissionStatus.put(end.getNodeID(), new HashSet<>());
+            VoteCountP.put(end.getNodeID() ,0);
+            VoteCountC.put(end.getNodeID() ,0);
+            VoteP.put(end.getNodeID() ,new ArrayList<>());
+            VoteC.put(end.getNodeID() ,new ArrayList<>());
+        }
+    }
+    public static void clearMap(){
+        // 清空Map
+        NetDevProcessStatus.clear();
+        NetDevTransmissionStatus.clear();
+        EndTransmissionStatus.clear();
+        VoteCountP.clear();
+        VoteCountC.clear();
+        VoteP.clear();
+        VoteC.clear();
+        NetDevArrivalMap.clear();
+        ScheduledRequestQueue.clear();
+        OverTimeRequests.clear();
+        RequestScheduleOccupation.clear();
+    }
+    public static void main(int MAXTIME, boolean scheduleFlag) {
+        clearMap();
+        initialMap();
+        RequestNum = 0;
+        MAXQUEUESHIFT = 0 ;
+        if(scheduleFlag){
+            DeterminePBFTRequest(MAXTIME);
+        }else{
+            DeterminePBFTRequestWithoutSchedule(MAXTIME);
+        }
+        System.out.println("OverTimeRequests.Size:" + OverTimeRequests.size());
+    }
+
+
+
+    // TODO 优化N方的遍历方法
+    public static void DeterminePBFTRequest(int MAXTIME) {
+        if(QUEUEPREDICTMODE) {
+            DEBUGGER_TEXT_FILE.println("Solution:" + newSolution.MessageList);
+            DEBUGGER_TEXT_FILE.flush();
+        }
+
+        boolean CycleFlag;
+        do {
+            // *关键代码* //
+            CycleFlag = DeterminePBFTPhase(MAXTIME);
+
+            if (!CycleFlag) {
+                CYCLE += 100;
+                System.out.println("CYCLE Too Small: " + CYCLE);
+                MAXQUEUESHIFT = 0;
+                RequestNum = 0;
+                clearMap();
+                initialMap();
+            }
+        } while (!CycleFlag);
+        printNetDevProcessCapacity();
+        // 给调度指令赋值
+        for (Request Sr: ScheduledRequestQueue) {
+            messageScheduled.get(Sr.phase).get(Sr.from.getNodeID()).get(Sr.to.getNodeID()).put(Sr.from.getNodeID(), Sr.scheduledTime);
+            System.out.println("Phase: " + Sr.phase + " From: " + Sr.from.getNodeID() + " To: " + Sr.to.getNodeID() + " scheduleTime: " + Sr.scheduledTime);
+            for (Map.Entry<Integer, Integer> NetDevEntry : Sr.NetDevScheduleCycle.entrySet()) {
+                messageScheduled.get(Sr.phase).get(Sr.from.getNodeID()).get(Sr.to.getNodeID()).put(NetDevEntry.getKey(), NetDevEntry.getValue()*PROCESSCYCLE);
+            }
+        }
+        System.out.println("RequestNum:" + RequestNum);
+        System.out.println("MAXQUEUESHIFT:" + MAXQUEUESHIFT);
+    }
+    public static boolean DeterminePBFTPhase(int MAXTIME){
+        PriorityQueue<Request> PhaseQueue = new PriorityQueue<>();
+        Map<Request,Set<Integer>> TransmittingRequests = new HashMap<>();
+        for(int j = 1; j < NUM_OF_NODES; j++) {
+            int priority = INF;
+            if(QUEUEPREDICTMODE){
+                priority = newSolution.MessageList.indexOf(new SimulatedAnnealing.messageFlow(L+1, j+1, 1));
+            }
+            Request NewREQUEST = new Request(((End) NODE_MAP.get(L)),((End) NODE_MAP.get(j+1)),1,DATA_SIZE_PP, startTime, -1, distanceGraph[L][j],
+                    priority);
+            if(MTUMode){
+                for(Request NewRequest:DataFragment(NewREQUEST)){
+                    PhaseQueue.add(NewRequest);
+                    RequestNum++;
+                }
+            }else{
+                PhaseQueue.add(NewREQUEST);
+                RequestNum++;
+            }
+        }
+        if(QUEUENETDEVMODE == "SINGLE") {
+            Map<Integer, Integer> occupationCycles = new HashMap<>();// 本轮涉及的网络设备处理器空闲占用周期 NetDevID-Cycles
+            int MAXTIMESHIFT = 0 ;// 用于调试，记录最大的偏置
+            Request r;
+            List<Integer> BlockPreTimeList = new ArrayList<>();
+            while(PhaseQueue.isEmpty() == false) {
+                r = PhaseQueue.remove();
+                int NodeTransQueueDelay = 0;// 发送排队
+                int time_shift = 0;// 整流偏置
+                while(EndTransmissionStatus.get(r.from.getNodeID()).contains(Time2EndTransmissionCycle(r.startTime + time_shift + NodeTransQueueDelay))){
+                    // NodeProceeShift += Math.max(EndMTUTransmissionDelay, PROCESSCYCLE);
+                    NodeTransQueueDelay += EndMTUTransmissionDelay;
+                }
+                int theCycleArrival;// 节点处理的小周期
+                int prevNextDevID = r.from.getNodeID();// 当前检查资源的设备上游设备ID
+                int thisNextDevID = next[prevNextDevID - 1][r.to.getNodeID() - 1] + 1;;// 当前检查资源的设备ID
+                int preDDL;
+                int ToleranceProcessLen = (int)(ToleranceProcessFactor*NETDEVPROCESSTHREAD);//每个时隙保留多少处理容量
+                int occupationCycle = -1;
+                int NetDevNum = 0;// 经过交换机的数量
+                int firstHopDDL = 0;// 首跳接收后的转发时间，第二跳开始的时间
+                int finalOutputDelay = 0;// 末跳输出排队时间
+                preDDL = calculateFirstArriveTime(r, NodeTransQueueDelay, time_shift, prevNextDevID, thisNextDevID);//下一节点接收的时间
+                theCycleArrival = getProcessCycle(preDDL);
+                int preCycleProcess = theCycleArrival;
+                r.NetDevScheduleCycle.put(thisNextDevID,theCycleArrival);
+                while (time_shift < MAXTIME){//对一个time_shift遍历所有节点检查是否有空闲资源，没有资源则增加time_shift
+                    if (NODE_MAP.get(thisNextDevID).identify()!="End"){//未安排完成，继续安排
+                        if(!NetDevArrivalMap.get(thisNextDevID).containsKey(theCycleArrival)){
+                            NetDevArrivalMap.get(thisNextDevID).put(theCycleArrival, 1);
+                        }else {
+                            NetDevArrivalMap.get(thisNextDevID).compute(theCycleArrival, (k, originNum) -> originNum + 1);
+                        }
+                        occupationCycle = -1;// 预计占有的处理周期时隙
+                        if(checkQueueAvailable(thisNextDevID, theCycleArrival)){//(不需要检查排队资源)下一节点有空闲但需要排队的带宽资源，安排
+                            int InputQueueDelay = 0;// 预测算法饭排队时间预测值
+                            int processCycleShift = 0;
+                            if(!FirstFlag&&QUEUEPREDICTMODE){// 首次运行没有预测，不适用
+                                InputQueueDelay = QUEUEMESSAGESCHEDULED.get(r.phase).get(r.from.getNodeID()).get(r.to.getNodeID()).get(thisNextDevID).toNumber();
+                                processCycleShift = InputQueueDelay/PROCESSCYCLE;
+                            }
+                            while(occupationCycle == -1){// 有排队或没有进入，则队长加一
+                                if(NetDevProcessStatus.get(thisNextDevID).containsKey(theCycleArrival + processCycleShift)){
+                                    if(NetDevProcessStatus.get(thisNextDevID).get(theCycleArrival + processCycleShift)>ToleranceProcessLen){
+                                        occupationCycle = theCycleArrival + processCycleShift;
+                                    }else{
+                                        processCycleShift++;
+                                    }
+                                }
+                                else{
+                                    occupationCycle = theCycleArrival + processCycleShift;
+                                    NetDevProcessStatus.get(thisNextDevID).put(theCycleArrival + processCycleShift, NETDEVPROCESSTHREAD);
+                                    // 时隙偏置有上限 穷尽后，未完成
+                                    if(processCycleShift > QUEUESHIFTLIMIT){
+                                        System.out.println("Error QUEUESHIFTLIMIT is over");
+                                        break;
+                                    }
+                                }
+                                processCycleShift++;
+                            }
+
+                            if(occupationCycle == -1){//穷尽后，未完成该节点安排
+                                System.out.println("Error: occupationCycle not valid");
+                                // 从头开始检查节点资源
+                                firstHopDDL = 0;
+                                NetDevNum = 0;//经过交换机归零
+                                time_shift += PROCESSCYCLE;
+                                prevNextDevID = thisNextDevID;// 过去指向现在
+                                thisNextDevID = getNextRouteNodeID(prevNextDevID,r.to.getNodeID());// 现在更新到下一跳
+                                preDDL = calculateFirstArriveTime(r, NodeTransQueueDelay, time_shift, prevNextDevID, thisNextDevID);//发送节点的下一节点接收的时间;
+                                theCycleArrival = getProcessCycle(preDDL);
+                                // TODO 撤回队列占用情况
+                                // for (Map.Entry<Integer, Integer> CycleEntry : occupationCycles.entrySet()) {
+                                //     NetDevProcessStatus.get(CycleEntry.getKey()).remove(CycleEntry.getValue());
+                                // }
+                                occupationCycles.clear();
+                            }else{//完成一个节点安排
+                                occupationCycles.put(thisNextDevID, occupationCycle);
+                                if(NetDevNum == 0){firstHopDDL = getNextCycleTime(occupationCycle*PROCESSCYCLE);}
+                                NetDevNum ++;
+                                // 下一跳
+                                prevNextDevID = thisNextDevID;// 过去指向现在
+                                thisNextDevID = getNextRouteNodeID(prevNextDevID,r.to.getNodeID());// 现在更新到下一跳
+                                // *关键语句*下一个数据的接受时刻
+                                int TransmissionDelay = EndMTUTransmissionDelay;// 终端传输
+                                if(NODE_MAP.get(prevNextDevID).identify()!="NetDev" && NODE_MAP.get(thisNextDevID).identify()!="NetDev"){// 网络设备汇聚数据
+                                    TransmissionDelay = NetDevMTUTransmissionDelay;// 交换机间传输
+                                }
+
+                                preDDL = getNextCycleTime(occupationCycle*PROCESSCYCLE) + OutputQueueDelay + TransmissionDelay + getDistance(prevNextDevID, thisNextDevID) + TransmissionDelay;
+                                // *关键语句*
+                                if(ENABLE_HOP_MEASURE)System.out.println("From:" + r.from.getNodeID() + "To:" + r.to.getNodeID() + "prevNextDevID: "+ prevNextDevID+ "occupationCycle:"+occupationCycle);
+                                r.NetDevScheduleCycle.put(prevNextDevID, occupationCycle + OutputQueueDelay/PROCESSCYCLE);// 预测的离开时间
+                                theCycleArrival = getProcessCycle(preDDL);
+                            }
+                        }
+                    }
+                    else{//安排完成
+                        EndTransmissionStatus.get(r.from.getNodeID()).add(Time2EndTransmissionCycle(r.startTime + time_shift + NodeTransQueueDelay));
+                        r.SetScheduleTime(r.startTime + time_shift);
+                        DEBUGGER_TEXT_FILE.println(" from:"+r.from.getNodeID()+" to:"+r.to.getNodeID()+" phase:"+r.phase+" Time:"+r.scheduledTime);
+                        DEBUGGER_TEXT_FILE.flush();
+                        r.completeTime = firstHopDDL + (occupationCycles.keySet().size()-1)*CYCLE + finalOutputDelay + getDistance(prevNextDevID, thisNextDevID) + EndMTUTransmissionDelay;
+                        ScheduledRequestQueue.add(r);
+                        // TODO 完全统计完数据包再分配数据包会破坏优先级，收够数据包就产生数据包会导致数据包延迟
+                        // 如果采用优先级方案。没有产生的数据包轮空，直到轮空的数据包产生再抢占。(还是不对)
+                        // 目前采用是完全统计完数据包再分配数据包
+                        if(MTUMode){
+                            // 统计数量
+                            if(!TransmittingRequests.containsKey(r.FragmentSource)){
+                                Set<Integer> FragmentSet = new HashSet<>();
+                                FragmentSet.add(r.FragmentNo);
+                                TransmittingRequests.put(r.FragmentSource, FragmentSet);
+                            }else{
+                                TransmittingRequests.get(r.FragmentSource).add(r.FragmentNo);
+                            }
+                            // 触发完成接收事件
+                            if(TransmittingRequests.get(r.FragmentSource).size() == r.TotalFragment){
+                                TransmittingRequests.remove(r.FragmentSource);
+                                if(r.phase == 1){
+                                    for(End neighbor:r.to.getPeers()){
+                                        int priority = INF;
+                                        if(QUEUEPREDICTMODE){
+                                            priority = newSolution.MessageList.indexOf(new SimulatedAnnealing.messageFlow(r.to.getNodeID(), neighbor.getNodeID(), 2));
+                                        }
+                                        Request NewREQUEST = new Request((r.to), neighbor, 2, DATA_SIZE_P, r.completeTime , -1, distanceGraph_Node(r.to, neighbor),priority);
+                                        if(MTUMode){
+                                            for(Request NewRequest:DataFragment(NewREQUEST)){
+                                                PhaseQueue.add(NewRequest);
+                                                RequestNum++;
+                                            }
+                                        }else{
+                                            PhaseQueue.add(NewREQUEST);
+                                            RequestNum++;
+                                        }
+                                    }
+                                }else if(r.phase == 2){
+                                    VoteCountP.put(r.to.getNodeID(), VoteCountP.get(r.to.getNodeID())+1 );
+                                    VoteP.get(r.to.getNodeID()).add(r.completeTime);
+                                    if(VoteCountP.get(r.to.getNodeID()) == NUM_OF_NODES - 2){
+                                        Collections.sort(VoteP.get(r.to.getNodeID()));
+                                        int StartTime = VoteP.get(r.to.getNodeID()).get(((int)Math.floor(((NUM_OF_NODES-1)/3.0))*2-1)-1);//VoteP的值是list所以要减一才能获得对应索引的值 收到2f-1个即可
+                                        int L = 1;
+                                        if(r.to.getNodeID() == L){
+                                            StartTime = VoteP.get(r.to.getNodeID()).get(((int)Math.floor(((NUM_OF_NODES-1)/3.0))*2)-1);//主节点收到2f个
+                                        }
+                                        for(End neighbor:r.to.getPeers()){
+                                            int priority = INF;
+                                            if(QUEUEPREDICTMODE){
+                                                priority = newSolution.MessageList.indexOf(new SimulatedAnnealing.messageFlow(r.to.getNodeID(), neighbor.getNodeID(), 3));
+                                            }
+                                            Request NewREQUEST = new Request((r.to), neighbor, 3, DATA_SIZE_C, r.completeTime , -1, distanceGraph_Node(r.to, neighbor),
+                                                    priority);
+                                            if(MTUMode){
+                                                for(Request NewRequest:DataFragment(NewREQUEST)){
+                                                    PhaseQueue.add(NewRequest);
+                                                    RequestNum++;
+                                                }
+                                            }else{
+                                                PhaseQueue.add(NewREQUEST);
+                                                RequestNum++;
+                                            }
+
+                                        }
+                                    }
+                                }else if(r.phase == 3){
+                                    VoteCountC.put(r.to.getNodeID(), VoteCountC.get(r.to.getNodeID())+1 );
+                                    VoteC.get(r.to.getNodeID()).add(r.completeTime);
+
+                                    if(VoteCountC.get(r.to.getNodeID()) == NUM_OF_NODES - 1){
+                                        Collections.sort(VoteC.get(r.to.getNodeID()));
+                                        int PreTime = VoteC.get(r.to.getNodeID()).get(((int)Math.floor(((NUM_OF_NODES-1)/3.0))*2)-1);// 收到2f个即可
+                                        CONSENSUS_PRE_TEXT_FILE.println("consensus Time Predicted:" + PreTime);
+                                        BlockPreTimeList.add(PreTime);
+                                        if(BlockPreTimeList.size() == NUM_OF_NODES){
+                                            Collections.sort(BlockPreTimeList);
+                                            int BlockPreTime = BlockPreTimeList.get(((int)Math.floor(((NUM_OF_NODES-1)/3.0))+1)-1);// 收到f+1个即可
+                                            CONSENSUS_PRE_TEXT_FILE.println("Block consensus Time Predicted:" + BlockPreTime);
+                                            PreDictTime = BlockPreTime;
+                                            CONSENSUS_PRE_TEXT_FILE.flush();
+                                        }
+
+                                    }
+                                }
+                            }
+                        }else{
+                            System.out.println("Error: Unsuported Mode");
+                        }
+
+                        if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("Phase:"+ r.phase +"From:" + r.from.getNodeID() + "EndID: "+ thisNextDevID+ "occupationCycle:" + r.completeTime/PROCESSCYCLE);
+                        if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("firstHopDDL:"+ firstHopDDL +"CYCLE:" + (occupationCycles.keySet().size()-1)*CYCLE + "distanceGraph: "+ getDistance(prevNextDevID, thisNextDevID));
+                        if(r.phase == 2){
+                            r.NetDevScheduleCycle.put(thisNextDevID,r.completeTime/PROCESSCYCLE);
+                        }
+                        else{
+                            r.NetDevScheduleCycle.put(thisNextDevID,r.completeTime/PROCESSCYCLE);
+                        }
+                        break;//完成安排跳出循环
+                    }
+                    if(NUM_OF_NODES < 60){
+                        if(time_shift > (2 * CYCLE) && ToleranceProcessLen==(int)(0.2*NETDEVPROCESSTHREAD)){
+                            time_shift = 0;
+                            ToleranceProcessLen = (int)(0.1*NETDEVPROCESSTHREAD);
+                            System.out.println("Warn: time_shift overflow,ToleranceQueueLen:"+ToleranceProcessLen);
+                        }
+                        if(time_shift > (3 * CYCLE) && ToleranceProcessLen==(int)(0.1*NETDEVPROCESSTHREAD)){
+                            time_shift = 1 * CYCLE;
+                            ToleranceProcessLen = (int)(0.0*NETDEVPROCESSTHREAD);
+                            System.out.println("Warn: time_shift overflow,ToleranceQueueLen:"+ToleranceProcessLen);
+                        }
+                    }
+                    if(time_shift > (1 * CYCLE)){
+                        OverTimeRequests.add(r);
+                    }
+                    if(time_shift > MAXTIME){
+                        System.out.println("Error time_shift Out of Limit");
+                    }
+                    occupationCycles.clear();
+                }
+            }
+            System.out.println("MAXTIMESHIFT："+MAXTIMESHIFT);
+            return true;
+        }
+        return false;
+    }
+    public static int getNextCycleTime(int time){
+        return getCycle(time)*CYCLE;
+        // return time;
+    }
+    public static int Time2EndTransmissionCycle(int time){
+        return time/EndMTUTransmissionDelay + 1;// 0-Cycle is Cycle One
+    }
+    public static int EndTransmissionCycle2Time(int Cycle) {
+        return Cycle * EndMTUTransmissionDelay;
+    }
+    public static int getCycle(int Time){
+        return Time/CYCLE + 1;// 0-Cycle is Cycle One
+
+    }
+    public static int getProcessCycle(int Time){
+        return Time/PROCESSCYCLE + 1;// 0-Cycle is Cycle One
+
+    }
+    // 计算第一跳抵达时间
+    public static int calculateFirstArriveTime(Request r, int NodeProceeShift, int time_shift, int prevDevID, int thisDevID){
+        return  (r.startTime + PROCESSVOTETRADEOFF + NodeProceeShift + time_shift
+                + getDistance(prevDevID, thisDevID)
+                + EndMTUTransmissionDelay);//下一节点接收的时间
+    }
+    public static boolean checkQueueAvailable(int thisDevID, int theCycleArrival){
+        int ToleranceQueueLen = (int) (PORTQUEUELENGTHLIMIT * 0.8);
+        int DownCycleShift = 0;
+        int UpCycleShift = 0;
+        int SpareGuard = NETDEVPROCESSTHREAD * 10;//如果预留了10个时隙资源就不再检测是否空闲
+        int ArrivalNum = NetDevArrivalMap.get(thisDevID).getOrDefault(theCycleArrival - DownCycleShift, 0);
+        int SpareQueueSource = NETDEVPROCESSTHREAD - ArrivalNum;
+        if(SpareQueueSource > 0){//不一定会排队
+            while(SpareQueueSource <= SpareGuard){// 先查旧账，再算新账
+                DownCycleShift ++;
+                ArrivalNum = NetDevArrivalMap.get(thisDevID).getOrDefault(theCycleArrival - DownCycleShift, 0);
+                SpareQueueSource += (NETDEVPROCESSTHREAD - ArrivalNum);
+                if(DownCycleShift >= 30){//旧账无法确认是否足够排队资源，向上检查排队队长
+                    int QueueLen = NetDevArrivalMap.get(thisDevID).getOrDefault(theCycleArrival - DownCycleShift, 0) - NETDEVPROCESSTHREAD;
+                    if(SpareQueueSource<0){// 旧账还得算
+                        QueueLen -= SpareQueueSource;// 负数的队长减去多出来的负数余度。相当于当前余度缓解旧账后还有多少队长。
+                    }
+                    while(UpCycleShift < QUEUESHIFTLIMIT || QueueLen > ToleranceQueueLen){// 在排队极限中是否有机会排上队.容忍时间内，不超过排队队长
+                        UpCycleShift++;
+                        ArrivalNum = NetDevArrivalMap.get(thisDevID).getOrDefault(theCycleArrival - UpCycleShift, 0);
+                        if(QueueLen + ArrivalNum < NETDEVPROCESSTHREAD){//旧账加现有安排，依然有机会处理
+                            return true;
+                        }else{
+                            QueueLen += ArrivalNum - NETDEVPROCESSTHREAD;//步进
+                        }
+                    }
+                    return false;
+                }
+            }
+            return true;
+        }else{//一定排队
+            int QueueLen = NetDevArrivalMap.get(thisDevID).getOrDefault(theCycleArrival - DownCycleShift, 0) - NETDEVPROCESSTHREAD;
+            while(DownCycleShift <= 30) {// 查旧账
+                DownCycleShift++;
+                ArrivalNum = NetDevArrivalMap.get(thisDevID).getOrDefault(theCycleArrival - DownCycleShift, 0);
+                SpareQueueSource += (NETDEVPROCESSTHREAD - ArrivalNum);
+            }
+            if(SpareQueueSource<0){// 旧账还得算
+                QueueLen -= SpareQueueSource;// 正数的队长减去多出来的负数余度。相当于当前队长加上旧账队长后还有多少队长。
+            }
+            while(UpCycleShift < QUEUESHIFTLIMIT || QueueLen > ToleranceQueueLen){// 在排队极限中是否有机会排上队.容忍时间内，不超过排队队长
+                UpCycleShift++;
+                ArrivalNum = NetDevArrivalMap.get(thisDevID).getOrDefault(theCycleArrival - UpCycleShift, 0);
+                if(QueueLen + ArrivalNum < NETDEVPROCESSTHREAD){//旧账加现有安排，依然有机会处理
+                    return true;
+                }else{
+                    QueueLen += ArrivalNum - NETDEVPROCESSTHREAD;//步进
+                }
+            }
+            return false;//排队没有尽头
+        }
+
+        // int queueNum = NetDevProcessCapacity.get(nextNextDevID).get(FromPortNum).getOrDefault(theCycleProcess, 0);
+        // int queueCycleShift = 0;
+        // boolean processStatus = false;
+        // while(queueNum >= 0 || processStatus == false){
+        //     if(NetDevProcessStatus.get(nextNextDevID).contains(theCycleProcess + queueCycleShift)){
+        //         if(NetDevProcessCapacity.get(nextNextDevID).get(FromPortNum).containsKey(theCycleProcess + queueCycleShift)){
+        //             if(!(NetDevProcessCapacity.get(nextNextDevID).get(FromPortNum).get(theCycleProcess + queueCycleShift) < ToleranceQueueLen)){
+        //                 return false;
+        //             }
+        //         }
+        //     }
+        //     else{
+        //         processStatus = true;
+        //     }
+        //     queueNum--;
+        //     queueCycleShift++;
+        //     if(queueCycleShift > QUEUESHIFTLIMIT){
+        //         return false;
+        //     }
+        //     if(queueCycleShift > MAXQUEUESHIFT){
+        //         MAXQUEUESHIFT = queueCycleShift;
+        //     }
+        // }
+        // return true;
+    }
+    //
+    public static Queue<Request> DataFragment(Request r){
+        Queue<Request> requests = new LinkedList<>();
+        r.TotalFragment = (int) Math.ceil((double) r.dataSize / MTU);
+        r.dataSize = MTU;
+        requests.add(r);
+        int SendShift = EndMTUTransmissionDelay;
+        for(int i = 2; i <= r.TotalFragment; i++) {
+            Request requestFragment = r.clone();
+            requestFragment.FragmentSource = r;
+            requestFragment.FragmentNo = i;
+            requestFragment.startTime = r.startTime + SendShift;
+            SendShift += EndMTUTransmissionDelay;
+            requests.add(requestFragment);
+        }
+        return requests;
+    }
+    public static void printNetDevProcessCapacity(){
+        // 通过迭代器按升序输出键值对
+        try {
+            PrintWriter NETDEVPROCESSCAPACITY_TEXT_FILE = new PrintWriter(
+                    new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./netdevprocesscapacity%d.json",SimulationEpoch))))));
+            for(NetDev dev:SIMULATED_NET_DEVS){
+                for (Map.Entry<Integer, Integer> StatusEntry : NetDevProcessStatus.get(dev.getNodeID()).entrySet()) {
+                    NETDEVPROCESSCAPACITY_TEXT_FILE.println(dev.getNodeID() + ": " + StatusEntry.getKey() + ": " + StatusEntry.getValue());
+                }
+            }
+            NETDEVPROCESSCAPACITY_TEXT_FILE.flush();
+            NETDEVPROCESSCAPACITY_TEXT_FILE.close();
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+    }
+}

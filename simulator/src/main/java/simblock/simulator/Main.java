@@ -26,7 +26,7 @@ package simblock.simulator;
 import simblock.math.QueueingLengthPrediction;
 import simblock.math.RealTimeLossLineChart;
 import simblock.math.RealTimeMultiLossLineChart;
-import simblock.node.SMR3Scheduling;
+import simblock.node.SMR3SchedulingNoQueue;
 import simblock.node.node.*;
 import simblock.node.structure.Block;
 import simblock.node.structure.PoW_GHOSTBlock;
@@ -44,7 +44,7 @@ import static simblock.math.HeuristicAlgorithms.SimulatedAnnealing.*;
 import static simblock.math.QueueingLengthPrediction.QUEUEMESSAGESCHEDULED;
 import static simblock.math.QueueingLengthPrediction.QUEUEMESSAGESCHEDULED_Reset;
 import static simblock.math.Situation.ConsensusTimeDistribution;
-import static simblock.node.SMR3Scheduling.*;
+import static simblock.node.SMR3SchedulingNoQueue.*;
 import static simblock.node.node.ElectEnd.*;
 import static simblock.node.node.End.messageScheduled;
 import static simblock.node.node.Node.NODE_MAP;
@@ -939,7 +939,7 @@ public class Main {
 
         if(MESSAGESCHEDULEDMODE){// 调度的嵌套矩阵初始化
             long startSchduTime = System.currentTimeMillis();
-            SMR3Scheduling.main((int) PBFTBLOCKINTERVAL, true);// 带有调度算法的共识时间预测
+            SMR3SchedulingNoQueue.main((int) PBFTBLOCKINTERVAL, true);// 带有调度算法的共识时间预测
             FirstFlag = false;// 启动时为真，之后不断赋值为false 首次保护
             long endSchedulingTime = System.currentTimeMillis();
             System.out.println("1Total SMR3Scheduling time taken: " + (endSchedulingTime - startSchduTime));
@@ -966,7 +966,7 @@ public class Main {
         }else{
             if(NETDEV == "simblock.node.node.DNNetDev"){
                 long startSchduTime = System.currentTimeMillis();
-                SMR3Scheduling.main((int) PBFTBLOCKINTERVAL, false);
+                SMR3SchedulingNoQueue.main((int) PBFTBLOCKINTERVAL, false);
                 long endSchedulingTime = System.currentTimeMillis();
                 System.out.println("Total SMR3Scheduling time taken: " + (endSchedulingTime - startSchduTime));
             }

@@ -1,7 +1,7 @@
 package simblock.math.HeuristicAlgorithms;
 
 import simblock.math.Situation;
-import simblock.node.SMR3Scheduling;
+import simblock.node.SMR3SchedulingWithQueue;
 import simblock.node.node.End;
 
 import java.util.*;

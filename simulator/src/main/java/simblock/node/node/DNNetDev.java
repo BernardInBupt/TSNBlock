@@ -173,7 +173,7 @@ public class DNNetDev extends BENetDev {
                     }
                     MAXCQFQueueLength = outputPortLogicQueue.size();
                 }
-                System.out.println("OddQueue:" + outputPortLogicQueue.size());
+                // System.out.println("OddQueue:" + outputPortLogicQueue.size());
             }
             else {
                 //congestion
@@ -200,7 +200,7 @@ public class DNNetDev extends BENetDev {
                     }
                     MAXCQFQueueLength = outputPortLogicQueueTwin.size();
                 }
-                System.out.println("EvenQueue:" + outputPortLogicQueueTwin.size());
+                // System.out.println("EvenQueue:" + outputPortLogicQueueTwin.size());
             }
         }
     }
@@ -417,8 +417,8 @@ public class DNNetDev extends BENetDev {
             }
         }
         else {// 偶数周期
+            // System.out.println("OddQueue:" + outputPortLogicQueue.size());
             if(oddCycleTransFlag == oddCycleStatus){// 偶数周期的数据包合法发送
-                System.out.println("OddQueue:" + outputPortLogicQueue.size());
                 if(CQF_Odd_OutputStatus.get(0)==true){//偶数周期的数据包合法发送
                     if(Congestion_CQF_Odd_OutputStatus.get(0)==true){
                         set_Congestion_CQF_Odd_OutputStatus(0,false);

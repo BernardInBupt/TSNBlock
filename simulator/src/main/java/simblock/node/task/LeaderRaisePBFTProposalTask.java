@@ -46,25 +46,24 @@ public class LeaderRaisePBFTProposalTask extends AbstractScheduledTask {
   }
 
   public void run(){
-    // printSortedSet(DebugSet1);
-    System.out.println("Size: " + DebugSet1.size());
-    // printSortedSet(DebugSet2);
-    System.out.println("Size: " + DebugSet2.size());
-    // printSortedSet(DebugSet1);
-    System.out.println("Size: " + DebugSet3.size());
-    // printSortedSet(DebugSet2);
-    System.out.println("Size: " + DebugSet4.size());
-    System.out.println("Size: " + DebugSet5.size());
+    // // printSortedSet(DebugSet1);
+    // System.out.println("Size: " + DebugSet1.size());
+    // // printSortedSet(DebugSet2);
+    // System.out.println("Size: " + DebugSet2.size());
+    // // printSortedSet(DebugSet1);
+    // System.out.println("Size: " + DebugSet3.size());
+    // // printSortedSet(DebugSet2);
+    // System.out.println("Size: " + DebugSet4.size());
+    // System.out.println("Size: " + DebugSet5.size());
+    //
+    // // 计算对称差集
+    // Set<Integer> symmetricDifference = new HashSet<>(DebugSet1);
+    // symmetricDifference.addAll(DebugSet1);      // 先合并A和B
+    // Set<Integer> intersection = new HashSet<>(DebugSet2);
+    // intersection.retainAll(DebugSet2);          // 找出交集
+    // symmetricDifference.removeAll(intersection); // 移除交集，保留差异
 
-    // 计算对称差集
-    Set<Integer> symmetricDifference = new HashSet<>(DebugSet1);
-    symmetricDifference.addAll(DebugSet1);      // 先合并A和B
-    Set<Integer> intersection = new HashSet<>(DebugSet2);
-    intersection.retainAll(DebugSet2);          // 找出交集
-    symmetricDifference.removeAll(intersection); // 移除交集，保留差异
-
-    // 输出结果：1, 2, 5, 6
-    System.out.println("Difference:" + symmetricDifference);
+    // System.out.println("Difference:" + symmetricDifference);
     if(((End)this.scheduledNode).getBlock().getHeight() < END_BLOCK_HEIGHT){
       super.run();
       long LeaderRaiseTime = getCurrentTime()+PBFTBlockInterval;

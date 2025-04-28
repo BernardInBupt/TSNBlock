@@ -20,11 +20,11 @@ import simblock.node.consensus.PBFT;
 import simblock.node.node.*;
 import simblock.node.structure.Block;
 
+import java.util.HashSet;
 import java.util.Set;
 import java.util.TreeSet;
 
-import static simblock.node.node.BENetDev.DebugSet1;
-import static simblock.node.node.BENetDev.DebugSet2;
+import static simblock.node.node.BENetDev.*;
 import static simblock.node.node.Node.NODE_MAP;
 import static simblock.settings.SimulationConfiguration.*;
 import static simblock.simulator.Timer.*;
@@ -46,10 +46,25 @@ public class LeaderRaisePBFTProposalTask extends AbstractScheduledTask {
   }
 
   public void run(){
-//    printSortedSet(DebugSet1);
-//    System.out.println("Size: " + DebugSet1.size());
-//    printSortedSet(DebugSet2);
-//    System.out.println("Size: " + DebugSet2.size());
+    // printSortedSet(DebugSet1);
+    System.out.println("Size: " + DebugSet1.size());
+    // printSortedSet(DebugSet2);
+    System.out.println("Size: " + DebugSet2.size());
+    // printSortedSet(DebugSet1);
+    System.out.println("Size: " + DebugSet3.size());
+    // printSortedSet(DebugSet2);
+    System.out.println("Size: " + DebugSet4.size());
+    System.out.println("Size: " + DebugSet5.size());
+
+    // 计算对称差集
+    Set<Integer> symmetricDifference = new HashSet<>(DebugSet1);
+    symmetricDifference.addAll(DebugSet1);      // 先合并A和B
+    Set<Integer> intersection = new HashSet<>(DebugSet2);
+    intersection.retainAll(DebugSet2);          // 找出交集
+    symmetricDifference.removeAll(intersection); // 移除交集，保留差异
+
+    // 输出结果：1, 2, 5, 6
+    System.out.println("Difference:" + symmetricDifference);
     if(((End)this.scheduledNode).getBlock().getHeight() < END_BLOCK_HEIGHT){
       super.run();
       long LeaderRaiseTime = getCurrentTime()+PBFTBlockInterval;

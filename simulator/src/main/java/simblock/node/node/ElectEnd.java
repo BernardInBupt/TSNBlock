@@ -167,6 +167,10 @@ public class ElectEnd extends End {
             case 2:
                 // 向其他节点发送Prepare
                 packetBroadcast(dataBlock, phase, message);
+                if(message.from.getNodeID()==1&&message.to.getNodeID()==2){
+                    System.out.println("OK");
+                }
+                System.out.println("Prepare Phase ID:" + message.to.getNodeID());
                 break;
             case 3:
                 // 向其他节点发送Commit

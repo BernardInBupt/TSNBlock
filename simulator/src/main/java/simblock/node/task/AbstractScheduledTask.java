@@ -30,8 +30,8 @@ public abstract class AbstractScheduledTask extends Task {
   /**
    * The sending entity.
    */
-  public final Integer Duration;
-  public final long scheduledTime;
+  public final Integer Duration;//从现在Current到执行时间的时间
+  public final long scheduledTime;//执行时间
 
   /**
    * Instantiates a new Abstract message task.

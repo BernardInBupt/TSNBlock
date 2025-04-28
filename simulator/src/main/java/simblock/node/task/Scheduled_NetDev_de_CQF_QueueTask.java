@@ -18,25 +18,38 @@ package simblock.node.task;
 
 import simblock.node.node.Node;
 
+import static simblock.node.node.BENetDev.DebugSet2;
+import static simblock.node.node.BENetDev.DebugSet3;
+
 /**
  * The type Abstract message task.
  */
-public class Scheduled_NetDev_de_CQF_QueueTask extends AbstractScheduledTask {
+public class Scheduled_NetDev_de_CQF_QueueTask extends AbstractScheduledTask implements Comparable<Scheduled_NetDev_de_CQF_QueueTask> {
   public final AbstractMessageTask messageTask;
   public final boolean OddCycleTransFlag;
+  public final boolean PreemtingFlag;// 调试用 是否是拥塞调度包
   /**
    * Instantiates a new Abstract message task.
    *
    * @param scheduledNode ; 被安排的节点
    */
-  public Scheduled_NetDev_de_CQF_QueueTask(Node scheduledNode, Integer Duration, long scheduledTime,boolean OddCycleTransFlag, AbstractMessageTask messageTask) {
+  public Scheduled_NetDev_de_CQF_QueueTask(Node scheduledNode, Integer Duration, long scheduledTime,boolean OddCycleTransFlag, AbstractMessageTask messageTask,boolean PreemtingFlag) {
     super(scheduledNode, Duration, scheduledTime);
     this.messageTask = messageTask;
     this.OddCycleTransFlag = OddCycleTransFlag;
+    this.PreemtingFlag = PreemtingFlag;
+    if(this.messageTask.from.getNodeID()==1 && this.messageTask.to.getNodeID()==2){
+      DebugSet3.add(this.messageTask.FragmentNo);
+    }
   }
 
 
   public void run(){
     super.run();
+  }
+
+  @Override
+  public int compareTo(Scheduled_NetDev_de_CQF_QueueTask o) {
+    return (int) (this.scheduledTime - o.scheduledTime);
   }
 }

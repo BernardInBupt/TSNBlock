@@ -617,8 +617,8 @@ public class Main {
         // Random distribution of nodes per region
         List<Integer> regionSizeList = generateRegions(REGIONSIZE_DISTRIBUTION, numNodes, true);
         regionSizeList.clear();
-        regionSizeList.add(3);
-        regionSizeList.add(4);
+        regionSizeList.add(7);
+        // regionSizeList.add(4);
         // regionSizeList.add(3);
         // regionSizeList.add(3);
         //#随机连接

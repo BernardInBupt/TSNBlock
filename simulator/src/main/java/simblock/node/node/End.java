@@ -9,6 +9,8 @@ import simblock.node.task.*;
 
 import java.util.*;
 
+import static simblock.node.node.BENetDev.DebugSet4;
+import static simblock.node.node.BENetDev.DebugSet5;
 import static simblock.settings.SimulationConfiguration.*;
 import static simblock.simulator.Main.*;
 import static simblock.simulator.Timer.*;
@@ -146,6 +148,11 @@ public abstract class End extends Node {
      * TODO Delay
      */
     public void receiveDataFragment(AbstractMessageTask messageTask) {
+        if(messageTask.from.getNodeID()==1 && messageTask.to.getNodeID()==2){
+            DebugSet5.add(messageTask.FragmentNo);
+        }
+        // if(messageTask.getFrom().getNodeID() == 1 && messageTask.getTo().getNodeID() == 2)
+        //     System.out.println("End From: " + messageTask.getFrom().getNodeID() + " To: " + messageTask.getTo().getNodeID() + "No:" + messageTask.FragmentNo);
         if(MTUMessage.containsKey(messageTask.FragmentSource)){
             if(messageTask.from.getNodeID()==2 && messageTask.to.getNodeID()==1 && MTUMessage.get(messageTask.FragmentSource).contains(messageTask.FragmentNo)){
                 System.out.println("Error 2 to 1 Size:"+ MTUMessage.get(messageTask.FragmentSource).size() + " No:" + messageTask.FragmentNo);

@@ -87,7 +87,12 @@ public class BENetDev extends NetDev {
         this.outputPortLogicQueue.clear();
     }
     public static Set<Integer> DebugSet1 = new HashSet<>();//用于MTU Debug 接收到的总数
-    public static Set<Integer> DebugSet2 = new HashSet<>();//用于MTU Debug 发送的总数
+    public static Set<Integer> DebugSet2 = new HashSet<>();//用于MTU Debug
+    public static Set<Integer> DebugSet3 = new HashSet<>();//用于MTU Debug 接收到的总数
+    public static Set<Integer> DebugSet4 = new HashSet<>();//用于MTU Debug 接收到的总数
+    public static Set<Integer> DebugSet5 = new HashSet<>();//用于MTU Debug 接收到的总数
+
+
 
     /**
      * 接收的时间
@@ -180,9 +185,10 @@ public class BENetDev extends NetDev {
                 setInputProcessStatus(true);// 该布尔值确定了处理数据包的链式过程，如果为真则正在处理于是进入排队池等待，处理完成的触发器
                 if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("message EnInputQueue:"+ message + "CurrentTime:" + getCurrentTime());
                 processMessage(message);
-                if(scheduleMessage()!=null){
-                    System.out.println("Error");
-                }
+                // TODO 忘记意义了
+                // if(scheduleMessage()!=null){
+                //     System.out.println("Error");
+                // }
             }
             // Queue
             else{
@@ -239,35 +245,76 @@ public class BENetDev extends NetDev {
      */
     public void processMessage(AbstractMessageTask message) {
         if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("message DeInputQueue:"+ message + "CurrentTime:" + getCurrentTime());
-        double r = Math.random();
-        double aPoissonProbability = poissonProbability(Lambda,1,1);
-        int delay = 1;
-        // 空处理
-        while(r < poissonProbability(Lambda,0,1)){
-            r = Math.random();
-            delay ++;
-        }
-        // 第一次处理要链式处理，以关闭出队轮询
-        putTask(new Scheduled_NetDev_ProcessTask(this, delay, getCurrentTime()+delay, message));
-        // 第二次处理不要链式处理
-        int randomProcessNum = 2;//本次处理的量
-        double SumProbability = poissonProbability(Lambda,0,1) + poissonProbability(Lambda,1,1) +
-                poissonProbability(Lambda,2,1);
-        if(SumProbability>0 && SumProbability<= 1.0) {
-            while(r > SumProbability){
-                AbstractMessageTask scheduleMessage = scheduleMessage();// 下一个处理的数据包
-                if(scheduleMessage==null){
-                    break;
-                }else{
-                    en_Output_QueueMessage(scheduleMessage);
+        // 代码1 该代码有高概率冒险
+        int ProcessNum = 0;
+        int ServerIndex = 1;
+        int delay = 0;
+        while(ProcessNum == 0){
+            while(ServerIndex <= NETDEVPROCESSTHREAD){
+                double r = Math.random();
+                int randomProcessNum = 0;//本次处理的量
+                double SumProbability = poissonProbability(Lambda,0,1);
+                while(r > SumProbability){
+                    ProcessNum ++;
                     randomProcessNum++;
                     SumProbability += poissonProbability(Lambda,randomProcessNum,1);
                 }
+                ServerIndex ++ ;
             }
+            ServerIndex = 1;
+            delay ++;
         }
-        else {
-            System.out.println("Error Setting");
+        // 最后一次要链式处理，以关闭出队轮询
+
+        AbstractMessageTask Lastmessage = message;
+        while(ProcessNum > 0) {
+            AbstractMessageTask processMessage = scheduleMessage();// 下一个处理的数据包
+            if(processMessage==null){
+                break;
+            }else{
+                en_Output_QueueMessage(Lastmessage);
+                Lastmessage = processMessage;
+                if(Lastmessage.from.getNodeID()==1 && Lastmessage.to.getNodeID()==2){
+                    DebugSet1.add(Lastmessage.FragmentNo);
+                }
+                // if(Lastmessage.getFrom().getNodeID() == 1 && Lastmessage.getTo().getNodeID() == 2)
+                //     System.out.println("Input From: " + Lastmessage.getFrom().getNodeID() + " To: " + Lastmessage.getTo().getNodeID() + "No:" + Lastmessage.FragmentNo);
+            }
+            ProcessNum --;
         }
+        putTask(new Scheduled_NetDev_ProcessTask(this, delay, getCurrentTime()+delay, Lastmessage));
+
+
+        //代码2 该代码有低概率冒险
+        // double r = Math.random();
+        // double aPoissonProbability = poissonProbability(Lambda,1,1);
+        // int delay = 1;
+        // // 空处理
+        // while(r < poissonProbability(Lambda,0,1)){
+        //     r = Math.random();
+        //     delay ++;
+        // }
+        // // 第一次处理要链式处理，以关闭出队轮询
+        // putTask(new Scheduled_NetDev_ProcessTask(this, delay, getCurrentTime()+delay, message));
+        // // 第二次处理不要链式处理
+        // int randomProcessNum = 2;//本次处理的量
+        // double SumProbability = poissonProbability(Lambda,0,1) + poissonProbability(Lambda,1,1) +
+        //         poissonProbability(Lambda,2,1);
+        // if(SumProbability>0 && SumProbability<= 1.0) {
+        //     while(r > SumProbability){
+        //         AbstractMessageTask scheduleMessage = scheduleMessage();// 下一个处理的数据包
+        //         if(scheduleMessage==null){
+        //             break;
+        //         }else{
+        //             en_Output_QueueMessage(scheduleMessage);
+        //             randomProcessNum++;
+        //             SumProbability += poissonProbability(Lambda,randomProcessNum,1);
+        //         }
+        //     }
+        // }
+        // else {
+        //     System.out.println("Error Setting");
+        // }
 
     }
     // TODO 待验证代码////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -302,6 +349,8 @@ public class BENetDev extends NetDev {
      * @param message the message
      */
     public void en_Output_QueueMessage(AbstractMessageTask message) {
+
+
         // 进入输出队列
         // ***<没有排队过程>
         // ***因为处理时间大于最大传输时间，所以每次进入输出队列的包必然直接进入输出接口不需要排队。
@@ -315,9 +364,10 @@ public class BENetDev extends NetDev {
                 setOutputProcessStatus(true);// 该布尔值确定了处理数据包的链式过程，如果为真则正在处理于是进入排队池等待，处理完成的触发器
                 if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("message EnInputQueue:"+ message + "CurrentTime:" + getCurrentTime());
                 deOutputQueue(message);
-                if(scheduleMessage()!=null){
-                    System.out.println("Error");
-                }
+                // TODO 忘记意义了
+                // if(scheduleMessage()!=null){
+                //     System.out.println("Error");
+                // }
             }
             // Queue
             else{

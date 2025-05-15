@@ -115,7 +115,7 @@ public abstract class AbstractMessageTask extends Task implements Cloneable {
     this.sendNode = from;
     this.to = to;
     this.StartTime = getCurrentTime();
-    goToNextRouteNode();
+    goToNextRouteNode();// 发送
   }
 
   /**
@@ -146,10 +146,10 @@ public abstract class AbstractMessageTask extends Task implements Cloneable {
     Node oldPosition = this.sendNode;// selfNode是发送节点
     Node NextPosition = NODE_MAP.get(getNextRouteNodeID(sendNode.getNodeID() ,to.getNodeID()));
     // next存的是ID-1
-    if(Flow){//(弃用) 只有交换机在发送时会执行goToNextRouteNode();
-      goToNextRouteNode();
-      System.out.println("Error:experienceDuration with True parameter");
-    }
+    // if(Flow){//(弃用) 只有交换机在发送时会执行goToNextRouteNode();
+    //   goToNextRouteNode();
+    //   System.out.println("Error:experienceDuration with True parameter");
+    // }
     int Duration = (int) (getDistance(oldPosition, NextPosition) + RandomDelay);
     if(ENABLE_HOP_MEASURE)System.out.println("oldPosition"+oldPosition.getNodeID()+"NextPosition"+NextPosition.getNodeID()+ "Duration:" + Duration + "Message:" + this);
     return Duration;

@@ -11,6 +11,7 @@ import static simblock.node.SMR3SchedulingNoQueue.BlockPreTime;
 import static simblock.node.routing.AbstractRoutingTable.getDistance;
 import static simblock.node.task.LeaderRaisePBFTProposalTask.PBFTBlockInterval;
 import static simblock.settings.SimulationConfiguration.*;
+import static simblock.simulator.Main.BLOCK_CONSENSUS_TEXT_FILE;
 import static simblock.simulator.Timer.*;
 import static simblock.simulator.Main.DEBUGGER_TEXT_FILE;
 import static simblock.node.routing.AbstractRoutingTable.distanceGraph;
@@ -167,10 +168,6 @@ public class ElectEnd extends End {
             case 2:
                 // 向其他节点发送Prepare
                 packetBroadcast(dataBlock, phase, message);
-                if(message.from.getNodeID()==1&&message.to.getNodeID()==2){
-                    System.out.println("OK");
-                }
-                System.out.println("Prepare Phase ID:" + message.to.getNodeID());
                 break;
             case 3:
                 // 向其他节点发送Commit
@@ -247,6 +244,7 @@ public class ElectEnd extends End {
         if(phase==3){//2
             if(theVoteCount.get(Vote.getBlock()).get(phase)==((int)Math.floor(((NUM_OF_NODES-1)/3.0))*2)){//theVoteCount足够票数后BlockConsensus计票，BlockConsensus足够后BlockConsensus计时
                 receiveBlock((Block)Vote.getBlock());
+                // BLOCK_CONSENSUS_TEXT_FILE.println("共识完成 节点"+this.nodeID+"完成时间："+getCurrentTime()%PBFTBLOCKINTERVAL);
                 if(ENABLE_DEBBUGER_LOG)DEBUGGER_TEXT_FILE.println("共识完成 节点"+this.nodeID+"完成时间："+getCurrentTime());
                 // 节点共识时间
                 NodeConsensus.get((Block)Vote.getBlock()).put(this, getCurrentTime() - LeaderRaiseTime);

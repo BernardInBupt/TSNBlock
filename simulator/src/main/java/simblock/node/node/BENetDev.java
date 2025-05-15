@@ -3,10 +3,7 @@ package simblock.node.node;
 import simblock.node.routing.NetDevCoreTable;
 import simblock.node.task.*;
 
-import java.util.HashSet;
-import java.util.LinkedList;
-import java.util.Queue;
-import java.util.Set;
+import java.util.*;
 
 import static simblock.math.PoissonProbability.poissonProbability;
 import static simblock.node.node.End.messageScheduled;
@@ -47,26 +44,13 @@ public class BENetDev extends NetDev {
             outputPortSelIndex = 0;
         }
     }
-    protected final Queue<AbstractMessageTask>[] inputPortQueue;
+
+
     protected final Queue<AbstractMessageTask> inputPortLogicQueue = new LinkedList<AbstractMessageTask>();;// 模拟逻辑单队列
-    protected final Queue<AbstractMessageTask>[] outputPortQueue;
     protected final Queue<AbstractMessageTask> outputPortLogicQueue= new LinkedList<AbstractMessageTask>();;// 模拟逻辑单队列
 
     public BENetDev(int nodeID, int regionID, String routingTableName, int numConnection) {
         super(nodeID, regionID, routingTableName, numConnection);
-        @SuppressWarnings("unchecked")
-        Queue<AbstractMessageTask>[] tempInputPortQueue = (Queue<AbstractMessageTask>[]) new LinkedList<?>[PORTQUEUESIZE];
-        for (int i = 0; i < PORTQUEUESIZE; i++) {
-            tempInputPortQueue[i] = new LinkedList<AbstractMessageTask>();
-        }
-        inputPortQueue = tempInputPortQueue;
-        @SuppressWarnings("unchecked")
-        Queue<AbstractMessageTask>[] tempOutputPortQueue = (Queue<AbstractMessageTask>[]) new LinkedList<?>[PORTQUEUESIZE];
-        for (int i = 0; i < PORTQUEUESIZE; i++) {
-            tempOutputPortQueue[i] = new LinkedList<AbstractMessageTask>();
-        }
-        outputPortQueue = tempOutputPortQueue;
-
     }
     /**
      * 重置回起始状态,不改组网络
@@ -443,8 +427,10 @@ public class BENetDev extends NetDev {
     // * 超时重传
     public void reTransmission(AbstractMessageTask message){
         message.ReSetSelfNode();
-        putScheduledMesTask(message, (int)(message.StartTime + RTT));
-        message.goToNextRouteNode();
+        // TODO 重传时需要占用带宽
+        // message.from.AvailableTransmissionTime =
+        putScheduledMesTask(message, (int)(message.StartTime + RTT), EndMTUTransmissionDelay);
+        message.goToNextRouteNode();//重传
         message.retransmitFlag = true;
         message.StartTime = message.StartTime + RTT;
         if(ENABLE_DEBBUGER_LOG)DEBUGGER_TEXT_FILE.println("reTransmission:" + message.StartTime);

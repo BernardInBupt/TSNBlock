@@ -21,6 +21,8 @@ public abstract class End extends Node {
      * 应用层消息调度 Phase - FromNodeID - ToNodeID - Node到达哪个节点的时间，From代表起始，To代表结束 - ScheduledTime
      */
     public final static Map<Integer,Map<Integer, Map<Integer, Map<Integer, Integer>>>>messageScheduled = new HashMap<Integer,Map<Integer, Map<Integer, Map<Integer, Integer>>>>();
+    // 最近可用传输时间。在该时间采用空闲的传输带宽。
+    public long AvailableTransmissionTime = 0;
 
     // /**
     //  * 调度指令是否抵达。MESSAGESCHEDULEDMODE = True代表启动调度。
@@ -129,18 +131,28 @@ public abstract class End extends Node {
      * 按MTU发送数据
      * TODO Delay
      */
-    public void sendDataFragment(AbstractMessageTask messageTask, long ScheduledTime) {
+    public void sendDataFragment(AbstractMessageTask messageTask, long FragementTime) {
         //Fragment Data
         messageTask.FragmentFlag = true;
         messageTask.TotalFragment = (int) Math.ceil((double) messageTask.getLength() / MTU);
-        int SendShift = 0;
-        putScheduledMesTask(messageTask, ScheduledTime + SendShift);// 第一个分片
+        int TransmissionDelay = EndMTUTransmissionDelay;
+        int SendShift = EndMTUTransmissionDelay;
+        SendShift += EndMTUTransmissionDelay;
+        long ScheduleTime = FragementTime + SendShift;
+        // 如果安排时间不能传输，则修改调度时间
+        if(AvailableTransmissionTime > ScheduleTime){
+            ScheduleTime = AvailableTransmissionTime;
+            AvailableTransmissionTime += EndMTUTransmissionDelay;
+        }else{
+            AvailableTransmissionTime = ScheduleTime;
+        }
+        putScheduledMesTask(messageTask, ScheduleTime, TransmissionDelay);// 第一个分片
         for(int i = 2; i <= messageTask.TotalFragment; i++) {
             AbstractMessageTask messageTaskFragment = messageTask.clone();
             messageTaskFragment.FragmentSource = messageTask;
             messageTaskFragment.FragmentNo = i;
-            SendShift += EndMTUTransmissionDelay;
-            putScheduledMesTask(messageTaskFragment, ScheduledTime + SendShift);// 第N个分片
+            AvailableTransmissionTime += EndMTUTransmissionDelay;// 先占有再发送
+            putScheduledMesTask(messageTaskFragment, AvailableTransmissionTime, TransmissionDelay);// 第N个分片
         }
     }
     /**

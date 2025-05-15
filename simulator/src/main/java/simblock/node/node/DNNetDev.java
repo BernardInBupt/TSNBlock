@@ -10,8 +10,7 @@ import static simblock.node.routing.AbstractRoutingTable.next;
 import static simblock.node.task.AbstractMessageTask.getNextRouteNodeID;
 import static simblock.settings.SimulationConfiguration.*;
 import static simblock.simulator.Main.DEBUGGER_TEXT_FILE;
-import static simblock.simulator.Timer.getCurrentTime;
-import static simblock.simulator.Timer.putTask;
+import static simblock.simulator.Timer.*;
 
 public class DNNetDev extends BENetDev {
     public static int MAXCQFQueueLength = 0;
@@ -33,6 +32,7 @@ public class DNNetDev extends BENetDev {
     public void set_Congestion_CQF_Even_OutputStatus(int index , boolean Status) {
         this.Congestion_CQF_Even_OutputStatus.put(index ,Status);
     }
+
     // outputPortLogicQueueTwin偶队列
     protected final Queue<AbstractMessageTask>[] outputPortQueueTwin;
     protected final Queue<AbstractMessageTask> outputPortLogicQueueTwin = new LinkedList<AbstractMessageTask>();;
@@ -92,6 +92,8 @@ public class DNNetDev extends BENetDev {
         if(message.from.getNodeID()==1 && message.to.getNodeID()==2){
             DebugSet1.add(message.FragmentNo);
         }
+        // System.out.println("EnCQF scheduledTime:" + getCurrentTime() + "Source:" + message.FragmentSource);
+
         boolean oddCycleStatus = ((getCurrentTime()/CYCLE)%2 == 0);// 当前周期为奇周期吗？
         if(QUEUENETDEVMODE == "PRIVATE"){
             int QueueIndex = ((NetDevCoreTable)this.routingTable).nodeMacPortMap.get(message.sendNode.getNodeID());
@@ -161,10 +163,10 @@ public class DNNetDev extends BENetDev {
                     putTask(new Scheduled_NetDev_de_CQF_QueueTask(this, (int) (CYCLE - getCurrentTime()%CYCLE), (CYCLE - getCurrentTime()%CYCLE) + getCurrentTime(), !oddCycleStatus ,message, false));// 奇数收偶数传
                     if(ENABLE_DEBBUGER_LOG)DEBUGGER_TEXT_FILE.println("Header Arrived dequeueMessage：" + message);
                     set_CQF_Odd_OutputStatus(0, true);
-                    // System.out.println("En Fire scheduledTime:" + getCurrentTime());
+                    if(ENABLE_CQF_QUEUE_DEBUGGERLOG)System.out.println("En Fire scheduledTime:" + getCurrentTime());
                 }else{
                     outputPortLogicQueue.add(message);
-                    // System.out.println("En scheduledTime:" + getCurrentTime());
+                    if(ENABLE_CQF_QUEUE_DEBUGGERLOG)System.out.println("En scheduledTime:" + getCurrentTime());
 
                 }
                 if(outputPortLogicQueueTwin.size()>MAXCQFQueueLength){
@@ -173,7 +175,7 @@ public class DNNetDev extends BENetDev {
                     }
                     MAXCQFQueueLength = outputPortLogicQueue.size();
                 }
-                // System.out.println("OddQueue:" + outputPortLogicQueue.size());
+                if(ENABLE_CQF_QUEUE_DEBUGGERLOG)System.out.println("EnOddQueue:" + outputPortLogicQueue.size());
             }
             else {
                 //congestion
@@ -189,10 +191,10 @@ public class DNNetDev extends BENetDev {
                     putTask(new Scheduled_NetDev_de_CQF_QueueTask(this, (int) (CYCLE - getCurrentTime()%CYCLE), (CYCLE - getCurrentTime()%CYCLE) + getCurrentTime(), !oddCycleStatus ,message ,false));
                     if(ENABLE_DEBBUGER_LOG)DEBUGGER_TEXT_FILE.println("Header Arrived dequeueMessage：" + message);
                     set_CQF_Even_OutputStatus(0, true);
-                    // System.out.println("En Fire scheduledTime Even:" + getCurrentTime());
+                    if(ENABLE_CQF_QUEUE_DEBUGGERLOG)System.out.println("En Fire scheduledTime Even:" + getCurrentTime());
                  }else{
                     outputPortLogicQueueTwin.add(message);
-                    // System.out.println("En scheduledTime Even:" + getCurrentTime());
+                    if(ENABLE_CQF_QUEUE_DEBUGGERLOG)System.out.println("En scheduledTime Even:" + getCurrentTime());
                 }
                 if(outputPortLogicQueueTwin.size()>MAXCQFQueueLength){
                     if(outputPortLogicQueueTwin.size()>PORTQUEUELENGTHLIMIT){
@@ -200,7 +202,7 @@ public class DNNetDev extends BENetDev {
                     }
                     MAXCQFQueueLength = outputPortLogicQueueTwin.size();
                 }
-                // System.out.println("EvenQueue:" + outputPortLogicQueueTwin.size());
+                if(ENABLE_CQF_QUEUE_DEBUGGERLOG)System.out.println("EnEvenQueue:" + outputPortLogicQueueTwin.size());
             }
         }
     }
@@ -351,6 +353,7 @@ public class DNNetDev extends BENetDev {
         }
         boolean oddCycleTransFlag = ((Scheduled_NetDev_de_CQF_QueueTask) task).OddCycleTransFlag;
         boolean oddCycleStatus = ((getCurrentTime()/CYCLE)%2 == 0);
+
         if(ENABLE_DEBBUGER_LOG)if(message.from.getNodeID()==2&&message.to.getNodeID()==1) {
             DEBUGGER_TEXT_FILE.println("selfNode:" + message.getSelfNode().getNodeID() + "next ID:" + (next[message.getSelfNode().getNodeID() - 1][message.to.getNodeID() - 1]+1));
         }
@@ -379,21 +382,7 @@ public class DNNetDev extends BENetDev {
                     // System.out.println("DeOutPut:" + this.outputPortLogicQueue.toString());
                     // System.out.println("CurrentTime:" + getCurrentTime());
                     // 下一个处理的数据包
-                    AbstractMessageTask scheduleMessage;
-                    if(PreDeQueueOddTransTasks.isEmpty()){
-                        scheduleMessage = outputPortLogicQueueTwin.poll();
-                    }else{
-                        scheduleMessage = PreDeQueueOddTransTasks.remove().messageTask;
-                    }
-                    if(scheduleMessage==null){
-                        set_CQF_Even_OutputStatus(0, false);
-                        // System.out.println("Stop scheduledTime Odd:" + getCurrentTime());
-                    }
-                    else{
-                        long scheduledTime = getCurrentTime() + TransmissionDelay;
-                        putTask((new Scheduled_NetDev_de_CQF_QueueTask(this, TransmissionDelay, scheduledTime, oddCycleTransFlag ,scheduleMessage, false)));
-                        // System.out.println("Next scheduledTime Odd:" + scheduledTime);
-                    }
+                    scheduleOutputPortStatus(PreDeQueueOddTransTasks, outputPortLogicQueueTwin, oddCycleStatus);
                 }
                 else{
                     System.out.println("DNNet Error");
@@ -402,6 +391,7 @@ public class DNNetDev extends BENetDev {
             else{// 偶数周期的数据包触发拥塞
                 if(CQF_Odd_OutputStatus.get(0)==true){
                     if(Congestion_CQF_Odd_OutputStatus.get(0)==false){// 偶数周期的数据包拥塞，触发拥塞机制
+                        // TODO putTaskAbsoluteTime
                         putTask(new Scheduled_NetDev_de_CQF_QueueTask(this, (int) (CYCLE - getCurrentTime()%CYCLE), (CYCLE - getCurrentTime()%CYCLE) + getCurrentTime(), oddCycleTransFlag, message, true));
                         set_Congestion_CQF_Odd_OutputStatus(0,true);
                         // System.out.println("Congestion Even:" + task.scheduledTime);
@@ -422,28 +412,15 @@ public class DNNetDev extends BENetDev {
                 if(CQF_Odd_OutputStatus.get(0)==true){//偶数周期的数据包合法发送
                     if(Congestion_CQF_Odd_OutputStatus.get(0)==true){
                         set_Congestion_CQF_Odd_OutputStatus(0,false);
-                        // System.out.println("EndCongestion Even:" + task.scheduledTime);
+                        System.out.println("EndCongestion Even:" + task.scheduledTime);
                     }
                     // 传输时延
                     super.sendMessage(message);
                     // outputPortLogicQueueTwin.remove(message);
                     // System.out.println("DeOutPut:" + this.outputPortLogicQueueTwin.toString());
                     // System.out.println("CurrentTime:" + getCurrentTime());
-                    AbstractMessageTask scheduleMessage;
-                    if(PreDeQueueEvenTransTasks.isEmpty()){
-                        scheduleMessage = outputPortLogicQueue.poll();
-                    }else{
-                        scheduleMessage = PreDeQueueEvenTransTasks.remove().messageTask;
-                    }
-                    if(scheduleMessage==null){
-                        set_CQF_Odd_OutputStatus(0, false);
-                        // System.out.println("Stop scheduledTime Even:" + getCurrentTime());
-                    }
-                    else{
-                        long scheduledTime = getCurrentTime() + TransmissionDelay;
-                        putTask((new Scheduled_NetDev_de_CQF_QueueTask(this, TransmissionDelay, scheduledTime, oddCycleTransFlag ,scheduleMessage, false)));
-                        // System.out.println("Next scheduledTime Even:" + scheduledTime);
-                    }
+                    // 下一个处理的数据包
+                    scheduleOutputPortStatus(PreDeQueueEvenTransTasks, outputPortLogicQueue, oddCycleStatus);
                 }
                 else{
                     System.out.println("DNNet Error");
@@ -528,5 +505,87 @@ public class DNNetDev extends BENetDev {
             setOutputPortSelIndex();
         }
         return scheduleMessage;
+    }
+    /**
+     * 调度抢占 Preempting
+     *
+     * @param congestionQueue PreDeQueueOddTransTasks 假设为奇数拥塞
+     * @param LogicQueue outputPortLogicQueueTwin 假设为偶数队列
+     * @param oddCycleStatus == oddCycleTransFlag 当前执行时间是什么奇偶周期？ 假设为奇数
+     */
+    public void scheduleOutputPortStatus(PriorityQueue<Scheduled_NetDev_de_CQF_QueueTask> congestionQueue, Queue<AbstractMessageTask> LogicQueue, boolean oddCycleStatus) {
+        // 先出拥塞包
+        Set<Scheduled_NetDev_de_CQF_QueueTask> DeQueueTasks = new HashSet<>();
+        for(Scheduled_NetDev_de_CQF_QueueTask scheduleTask:congestionQueue){
+            AbstractMessageTask scheduleMessage = scheduleTask.messageTask;
+            int nextNodeID = getNextRouteNodeID(this.nodeID, scheduleMessage.to.nodeID);
+            int PortID= ((NetDevCoreTable)this.routingTable).nodeMacPortMap.get(nextNodeID);
+            if(!SerialStatus.contains(PortID)){// 阻塞状态值
+                // 移除PortID后，AvailableTransmissionTime就更新了 见SendMessage
+                SerialStatus.add(PortID);
+                long ScheduleTime = AvailableTransmissionTime.get(PortID);
+                if(ScheduleTime < getCurrentTime()){
+                    ScheduleTime = getCurrentTime();
+                }
+                boolean ScheduleOddFlag = ((ScheduleTime/CYCLE)%2 == 0);
+                if(ScheduleOddFlag != oddCycleStatus){
+                    ScheduleTime = (CYCLE - ScheduleTime%CYCLE) + ScheduleTime;// 下一个周期
+                }
+                putTaskAbsoluteTime((new Scheduled_NetDev_de_CQF_QueueTask(this, -1, ScheduleTime, oddCycleStatus ,scheduleMessage, false)),
+                        ScheduleTime);
+                DeQueueTasks.add(scheduleTask);
+            }
+            // 端口连接数
+            Set<Integer> Neighbors = new HashSet<>(((NetDevCoreTable)this.routingTable).nodeMacPortMap.keySet());
+            // 所有端口都在发送，不需要再检查
+            if(SerialStatus.size()==Neighbors.size()){
+                break;
+            }
+
+        }
+        for(Scheduled_NetDev_de_CQF_QueueTask DeQueueTask:DeQueueTasks){
+            congestionQueue.remove(DeQueueTask);
+        }
+        // 再出正常流
+        Set<AbstractMessageTask> DeQueueMessages = new HashSet<>();
+        for(AbstractMessageTask scheduleMessage:LogicQueue){
+            int nextNodeID = getNextRouteNodeID(this.nodeID, scheduleMessage.to.nodeID);
+            int PortID= ((NetDevCoreTable)this.routingTable).nodeMacPortMap.get(nextNodeID);
+            if(!SerialStatus.contains(PortID)){// 阻塞状态值
+                // 移除PortID后，AvailableTransmissionTime就更新了 见sendMessage
+                SerialStatus.add(PortID);
+                long ScheduleTime = AvailableTransmissionTime.get(PortID);
+                if(ScheduleTime < getCurrentTime()){
+                    ScheduleTime = getCurrentTime();
+                }
+                boolean ScheduleOddFlag = ((ScheduleTime/CYCLE)%2 == 0);
+                if(ScheduleOddFlag != oddCycleStatus){
+                    ScheduleTime = (CYCLE - ScheduleTime%CYCLE) + ScheduleTime;// 下一个周期
+                }
+                putTaskAbsoluteTime((new Scheduled_NetDev_de_CQF_QueueTask(this, -1, ScheduleTime, oddCycleStatus ,scheduleMessage, false)),
+                        ScheduleTime);
+                DeQueueMessages.add(scheduleMessage);
+            }
+            // 所有端口都在发送，不需要再检查
+            if(SerialStatus.size()==((NetDevCoreTable)this.routingTable).nodeMacPortMap.keySet().size()){
+                break;
+            }
+        }
+        for(AbstractMessageTask DeQueueMessage:DeQueueMessages){
+            LogicQueue.remove(DeQueueMessage);
+        }
+        if(SerialStatus.isEmpty()){
+            if(oddCycleStatus){// 奇数周期偶数出
+                set_CQF_Even_OutputStatus(0, false);
+            }else{
+                set_CQF_Odd_OutputStatus(0, false);
+            }
+        }
+        // else{// 没有后续流，要停止发送，设置链流为false 有一点冗余，且冒险
+        //     Neighbors.removeAll(SerialStatus);      // 全集移除交集
+        //     for(Integer neighborPortIDStop : Neighbors) {
+        //         set_CQF_Even_OutputStatus(neighborPortIDStop, false);
+        //     }
+        // }
     }
 }

@@ -30,6 +30,8 @@ public abstract class AbstractScheduledTask extends Task {
   /**
    * The sending entity.
    */
+  // TODO 没有用
+  // Scheduled_NetDev_de_CQF_QueueTask
   public final Integer Duration;//从现在Current到执行时间的时间
   public final long scheduledTime;//执行时间
 

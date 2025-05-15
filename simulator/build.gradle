@@ -1,55 +1,160 @@
 plugins {
     id 'java'
     id 'application'
+    // Protobuf Gradle 插件，当前最新稳定版本是 0.9.5，这里使用 0.9.4，也可以更新到 0.9.5
+    id 'com.google.protobuf' version '0.9.4'
 }
+
+// --- 将 ext 代码块放在顶部，定义版本号 ---
+ext {
+    // gRPC 和 Protobuf 的版本，当前最新稳定版本就是 1.63.0 和 3.25.3
+    grpcVersion = '1.63.0'
+    protobufVersion = '3.25.3'
+    protocVersion = protobufVersion
+}
+// --- ext 代码块结束 ---
+
 
 repositories {
-    mavenCentral()
+    mavenCentral() // Maven 中央仓库以下载依赖
 }
 
-sourceCompatibility = '16'
-targetCompatibility = '16'
-
-compileJava.options.encoding = 'UTF-8'
-compileTestJava.options.encoding = 'UTF-8'
+java {
+    // 设置 Java 编译工具链，推荐使用 Java 11 或更高版本
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(16) // 根据你的 JDK 版本调整，例如 16, 17, 21
+    }
+}
 
 tasks.withType(JavaCompile) {
-    options.encoding = 'UTF-8'
-    options.compilerArgs += ['-Xlint:unchecked', '-Xlint:deprecation']
+    options.encoding = 'UTF-8' // 设置编译编码
+    options.compilerArgs += ['-Xlint:unchecked', '-Xlint:deprecation'] // 可选：添加警告
 }
+
+// --- Protobuf Gradle 插件配置 ---
+protobuf {
+    protoc {
+        // 配置 protoc 编译器，确保版本与 protobufVersion 兼容
+        artifact = "com.google.protobuf:protoc:${protocVersion}"
+    }
+    plugins {
+        grpc {
+            // 配置 gRPC Java 代码生成插件，确保版本与 grpcVersion 兼容
+            artifact = "io.grpc:protoc-gen-grpc-java:${grpcVersion}"
+        }
+    }
+    generateProtoTasks {
+        // 为所有源集（如 main, test）启用 gRPC 插件来生成代码
+        all()*.plugins {
+            grpc { }
+        }
+    }
+    // 指定生成的 Java 代码的输出基础目录
+    // 生成的文件将位于 build/generated/source/proto/main/java/... 和 build/generated/source/proto/main/grpc/...
+    generatedFilesBaseDir = layout.buildDirectory.dir("generated/source/proto").get().asFile
+}
+// --- Protobuf Gradle 插件配置结束 ---
+
+
+// 告诉 Java 编译器在哪里找到生成的代码
+// 将生成的 Java 代码目录添加到 main 源集的源代码目录中
+sourceSets {
+    main {
+        java {
+            srcDirs 'src/main/java', layout.buildDirectory.dir("generated/source/proto/main/java").get().asFile, layout.buildDirectory.dir("generated/source/proto/main/grpc").get().asFile
+        }
+    }
+}
+
 
 application {
-    mainClass = 'simblock.simulator.Main'
+    // 定义应用程序的主类，用于运行 gRPC 服务器 (默认的 'run' 任务会运行这个类)
+    mainClass = 'com.yourcompany.rl.RLEnvironmentServer' // 替换为你的 gRPC 服务器主类完整名称
 }
 
+
+// --- 项目依赖 ---
 dependencies {
+    // 你原有的依赖
     implementation 'org.jfree:jfreechart:1.5.5'
+    // 如果 lib 目录下有额外的 jar 包，请保留这行
     implementation fileTree(dir: 'lib', include: ['*.jar'])
-}
 
-jar {
+    // gRPC 和 Protobuf 核心依赖
+    // 建议使用 shaded 版本以避免依赖冲突
+    implementation "io.grpc:grpc-netty-shaded:${grpcVersion}"
+    implementation "io.grpc:grpc-protobuf:${grpcVersion}"
+    implementation "io.grpc:grpc-stub:${grpcVersion}"
+
+    // Protobuf Java 运行时库
+    implementation "com.google.protobuf:protobuf-java:${protobufVersion}"
+    // Protobuf 工具类，如果使用了 Any, Timestamp 等类型，需要这个
+    implementation "com.google.protobuf:protobuf-java-util:${protobufVersion}"
+
+    // 添加 javax.annotation-api 依赖，解决 @Generated 注解找不到的问题 (Java 9+)
+    implementation 'javax.annotation:javax.annotation-api:1.3.2'
+
+    // 用于日志，gRPC 内部会用到。这里使用 slf4j-simple 作为简单实现
+    runtimeOnly 'org.slf4j:slf4j-simple:2.0.13' // 你也可以换成 logback, log4j2 等其他实现
+
+    // JUnit Jupiter (Java 测试框架，可选)
+    testImplementation platform('org.junit:junit-bom:5.10.0')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+
+    // ... 其他你需要的依赖 ...
+}
+// --- 依赖结束 ---
+
+
+// 配置 JAR 包，使其可独立运行（包含所有依赖，形成 Fat JAR）
+tasks.named('jar') {
     manifest {
         attributes(
-            'Main-Class': 'simblock.simulator.Main'
+                'Main-Class': application.mainClass.get() // 使用 application 插件定义的主类
         )
     }
+    // 从运行时类路径中收集所有依赖的 jar 包并打包到你的 jar 中
     from {
         configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) }
     }
-    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE // 处理依赖中的重复文件
 }
 
-// Configure JVM arguments for run task
-run {
-    jvmArgs = ['-Xmx120g', '-Dfile.encoding=UTF-8', '-XX:+UseParallelGC', '-XX:ParallelGCThreads=20']
+
+// 配置应用程序 'run' 任务的 JVM 参数（如果通过 gradle run 运行）
+// application 插件已经提供了 run 任务，这里只是可以配置其 JVM 参数
+tasks.named('run') {
+    // jvmArgs = ['-Xmx120g', '-Dfile.encoding=UTF-8'] // 根据需要配置
 }
 
-// 添加快捷任务
+
+// JUnit 测试配置 (可选)
+test {
+    useJUnitPlatform()
+}
+
+// --- 自定义任务 ---
+
+// 添加一个专门运行 gRPC 服务器的任务
+// 相比默认的 'run' 任务，这个任务名称更明确
+tasks.register('runGrpcServer', JavaExec) {
+    group = 'application' // 将其归类到 application 任务组
+    description = 'Runs the gRPC Reinforcement Learning Environment Server'
+    classpath = sourceSets.main.runtimeClasspath // 使用 main 源集的运行时类路径
+    mainClass = application.mainClass.get() // 使用 application 插件定义的主类
+    // jvmArgs = ['-Dfile.encoding=UTF-8'] // 根据需要配置
+}
+
+// 如果您还需要运行原来的模拟器主类的任务，可以保留这个
 task startSimulator {
     group = 'simulator'
     description = '运行PBFT simulator'
-    dependsOn 'run'
+    // 这里假设原来的模拟器主类是通过 run 任务启动的
+    // 如果原来的模拟器主类不是 application.mainClass 定义的类，你需要调整这里的 mainClass 或依赖
+    dependsOn tasks.named('run') // 依赖于默认的 run 任务
 }
 
-// 设置默认任务
-defaultTasks 'startSimulator'
+// --- 自定义任务结束 ---
+
+// 设置默认任务，当只运行 gradle 命令时会执行这些任务
+// defaultTasks 'startSimulator' // 根据需要设置默认任务，例如只执行 build: defaultTasks 'build'

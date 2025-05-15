@@ -26,16 +26,17 @@ public class SimulationConfiguration {
     public static final boolean PBFTMode = true;
 
     public static final int TIMECONSTANT = 1000;// 时间基数，注意该常数是个冗余设计，在当前时间基数下1表示microsecond
-    public static final int MAKEVOTEPROCESSDURATION = 5;// 终端发送时延 TODO改成带宽
+    public static final int MAKEVOTEPROCESSDURATION = 0;// 终端序列化前的处理时延
     public static final int PROCESSVOTETRADEOFF = MAKEVOTEPROCESSDURATION;// 验证开销
     // 5000000pps中端企业级交换机/路由器=100000*50
     // 服务时间
-    public static final int NETDEVPROCESSDURATION = 10;
+    public static final int NETDEVPROCESSDURATION = 10;// TODO 仿真的服务时间不是多服务员模型 服务员应是进入时-1，完成时+1
     // 处理线程数
     public static final int NETDEVPROCESSTHREAD = 50;
-    public static final double ToleranceProcessFactor = 0.2;
+    public static final double ToleranceProcessFactor = 0.5;//调度是处理余量
     public static final int INF = 999999 * TIMECONSTANT;// 无穷的常数
     public static int CYCLE = 300;// CQF Cycle
+    public static int QueueProcessGuardTime_S = 2 * NETDEVPROCESSDURATION;// 调度中处理时延的保护时间 Cycle
     public static final int RTT = CYCLE * 10;// 拥塞重传时间 应当是3条X2=6CYCLE，但是由于排队延长设为10个
     public static final double CD_FACTOR = 1;// CD系数 CD loss 会乘以这个值
 
@@ -86,21 +87,44 @@ public class SimulationConfiguration {
     /** 以下调试信息打印情况，设为true则打印信息
      *
      */
-    public static final boolean ENABLE_DEBBUGER_LOG = false;// 拥塞警告
-    public static final boolean ENABLE_CONGESTION_WARNING = false;// 拥塞警告
-    public static final boolean ENABLE_RUNTASK_DEBUGGERLOG = false;// 执行任务
-    public static final boolean ENABLE_PUTTASK_DEBUGGERLOG = false;// 提起任务
-    public static final boolean ENABLE_CQF_DEBUGGERLOG = false;// CQF测试信息
-    public static final boolean ENABLE_CQF_WARNING = false;// 提起任务
-    public static final boolean ENABLE_HOP_MEASURE = false;// 比较调度和实际时间
+    public static final boolean ENABLE_DEBBUGER_LOG = false;//DEBBUGER_LOG 全局 debbuger日志
+    public static boolean ENABLE_CONGESTION_WARNING = false;// 拥塞警告
+    public static boolean ENABLE_RUNTASK_DEBUGGERLOG = false;// 执行任务
+    public static boolean ENABLE_PUTTASK_DEBUGGERLOG = false;// 提起任务
+    public static boolean ENABLE_CQF_DEBUGGERLOG = false;// CQF测试信息
+    public static boolean ENABLE_CQF_QUEUE_DEBUGGERLOG = false;// CQF输入输出转移时的队列信息
+    public static boolean ENABLE_CQF_WARNING = false;// 提起任务
+    public static boolean ENABLE_HOP_MEASURE = false;// 比较调度和实际时间
     // SMR3Scheduling
-    public static final boolean ENABLE_SCHEDULED_PHASE = false;// 调试调度的起始时间
-    public static final boolean ENABLE_preDDL_Alert = false;// CQF无法在一个周期内完成传输的超时提醒
+    public static boolean ENABLE_SCHEDULED_PHASE = false;// 调试调度的起始时间
+    public static boolean ENABLE_preDDL_Alert = false;// CQF无法在一个周期内完成传输的超时提醒
+    public static boolean ENABLE_TimePoint = false;// TimePoint计时
     // QueueingLengthPrediction
-    public static final boolean ENABLE_PREDICTION_MEMORYUSED = false;// 预测时间的内存估计
-    public static final boolean ENABLE_PREDICTION_CONFIDENCE = true;// 预测时间的概率估计
-    public static final boolean ENABLE_PREDICTION_CQFQUEUE = false;// 预测时间的调试CQF队列
-    public static final boolean ENABLE_PREDICTION_MESSAGESHOW = false;// 预测时间的消息追踪
+    public static boolean ENABLE_PREDICTION_MEMORYUSED = false;// 预测时间的内存估计
+    public static boolean ENABLE_PREDICTION_CONFIDENCE = true;// 预测时间的概率估计
+    public static boolean ENABLE_PREDICTION_CQFQUEUE = false;// 预测时间的调试CQF队列
+    public static boolean ENABLE_PREDICTION_MESSAGESHOW = false;// 预测时间的消息追踪
+    static {
+        if(ENABLE_DEBBUGER_LOG == false){
+            ENABLE_CONGESTION_WARNING = false;// 拥塞警告
+            ENABLE_RUNTASK_DEBUGGERLOG = false;// 执行任务
+            ENABLE_PUTTASK_DEBUGGERLOG = false;// 提起任务
+            ENABLE_CQF_DEBUGGERLOG = false;// CQF测试信息
+            ENABLE_CQF_QUEUE_DEBUGGERLOG = false;// CQF测试信息
+            ENABLE_CQF_WARNING = false;// 提起任务
+            ENABLE_HOP_MEASURE = false;// 比较调度和实际时间
+            // SMR3Scheduling
+            ENABLE_SCHEDULED_PHASE = false;// 调试调度的起始时间
+            ENABLE_preDDL_Alert = false;// CQF无法在一个周期内完成传输的超时提醒
+            ENABLE_TimePoint = false;// TimePoint计时
+            // QueueingLengthPrediction
+            ENABLE_PREDICTION_MEMORYUSED = false;// 预测时间的内存估计
+            ENABLE_PREDICTION_CONFIDENCE = false;// 预测时间的概率估计
+            ENABLE_PREDICTION_CQFQUEUE = false;// 预测时间的调试CQF队列
+            ENABLE_PREDICTION_MESSAGESHOW = false;// 预测时间的消息追踪
+        }
+    }
+
 
 
 
@@ -148,10 +172,10 @@ public class SimulationConfiguration {
     public static final boolean ENABLE_INPUTPORT_CONGESTION = true;// 是否考虑输入队列拥塞
     public static final int MTU = 1500 ;//1500字节 https://info.support.huawei.com/info-finder/encyclopedia/zh/MTU.html
     public static final boolean MTUMode = true ;// 是否考虑MTU
-    public static final int MTU_TRANSMISSION_1Gpbs = 12;
-    public static final int MTU_TRANSMISSION_10Gpbs = 2;
-    public static final int MTU_TRANSMISSION_40Gpbs = 1;
-    public static final int MTU_TRANSMISSION_100Gpbs = 0;
+    public static final int MTU_TRANSMISSION_1Gpbs = 12;// 12
+    public static final int MTU_TRANSMISSION_10Gpbs = 2;// 1.2
+    public static final int MTU_TRANSMISSION_40Gpbs = 1;// 0.3
+    public static final int MTU_TRANSMISSION_100Gpbs = 0;// 0.12
     public static final int EndMTUTransmissionDelay = MTU_TRANSMISSION_10Gpbs;
     public static final int NetDevMTUTransmissionDelay = MTU_TRANSMISSION_40Gpbs;
 

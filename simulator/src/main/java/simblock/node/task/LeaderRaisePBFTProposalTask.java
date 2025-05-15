@@ -46,6 +46,7 @@ public class LeaderRaisePBFTProposalTask extends AbstractScheduledTask {
   }
 
   public void run(){
+    // *测试节点* //
     // // printSortedSet(DebugSet1);
     // System.out.println("Size: " + DebugSet1.size());
     // // printSortedSet(DebugSet2);
@@ -62,7 +63,7 @@ public class LeaderRaisePBFTProposalTask extends AbstractScheduledTask {
     // Set<Integer> intersection = new HashSet<>(DebugSet2);
     // intersection.retainAll(DebugSet2);          // 找出交集
     // symmetricDifference.removeAll(intersection); // 移除交集，保留差异
-
+    //
     // System.out.println("Difference:" + symmetricDifference);
     if(((End)this.scheduledNode).getBlock().getHeight() < END_BLOCK_HEIGHT){
       super.run();

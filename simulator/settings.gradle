@@ -1,2 +1,2 @@
 rootProject.name = 'simulator'
-include ':simulator'
+// 移除这一行：include ':simulator'

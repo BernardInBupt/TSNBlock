@@ -10,8 +10,8 @@
 bin/
 
 # Gradle related files
-.gradle/
-build/
+simulator/.gradle/
+simulator/build/
 
 # IntellJ related files 文伟
 **/.idea/

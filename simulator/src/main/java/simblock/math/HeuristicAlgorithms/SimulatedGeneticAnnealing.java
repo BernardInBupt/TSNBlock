@@ -7,7 +7,7 @@
 // import java.util.List;
 // import java.util.Random;
 //
-// import static simblock.math.QueueingLengthPrediction.QUEUEMESSAGESCHEDULED;
+// import static simblock.math.AlgorithmTimePrediction.QueueingLengthPrediction.QUEUEMESSAGESCHEDULED;
 // import static simblock.math.RealTimeLineChart.updateChart;
 // import static simblock.node.node.Node.NODE_MAP;
 // import static simblock.settings.SimulationConfiguration.L;

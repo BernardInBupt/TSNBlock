@@ -1,7 +1,9 @@
 package com.yourcompany.rl;
 
 import java.util.Arrays;
-import java.util.concurrent.ThreadLocalRandom;
+
+import static simblock.math.ScheduleAlgorithms.SMR3SchedulingNoQueue.ScheduleMain;
+import static simblock.settings.SimulationConfiguration.PBFTBLOCKINTERVAL;
 
 public class MyJavaRLAlgorithm {
 	private double[] currentState;
@@ -15,10 +17,11 @@ public class MyJavaRLAlgorithm {
 
 	public void reset() {
 		System.out.println("  [Algorithm] Resetting environment...");
-		this.currentState = new double[]{
-				ThreadLocalRandom.current().nextDouble(-0.1, 0.1),
-				ThreadLocalRandom.current().nextDouble(-0.1, 0.1)
-		};
+		// this.currentState = new double[]{
+		// 		ThreadLocalRandom.current().nextDouble(-0.1, 0.1),
+		// 		ThreadLocalRandom.current().nextDouble(-0.1, 0.1)
+		// };
+		this.currentState = new double[]{0.0, 0.0, 0.0};
 		this.stepCount = 0;
 	}
 
@@ -31,15 +34,19 @@ public class MyJavaRLAlgorithm {
 		double reward = -0.1;
 		boolean done = false;
 
-		if (action == 0) { // Action 0: Move towards target
-			currentState[0] += 0.05;
-			currentState[1] += 0.05;
-		} else if (action == 1) { // Action 1: Move away from target
-			currentState[0] -= 0.05;
-			currentState[1] -= 0.05;
+
+		int PreDictTime = ScheduleMain(PBFTBLOCKINTERVAL, true);
+		currentState[0] = PreDictTime;
+		if(PreDictTime < currentState[1]){//更新最优解
+			currentState[1] = PreDictTime;
+			currentState[2] = 0;
+			reward = 1.0;
+		}else{
+			reward = -0.1;
+			currentState[2] ++;
 		}
 
-		if (currentState[0] > 0.8 && currentState[1] > 0.8) {
+		if (currentState[2] > 50) {// 局部最优
 			reward = 10.0;
 			done = true;
 		}

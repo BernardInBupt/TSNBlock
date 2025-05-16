@@ -1,9 +1,5 @@
 package simblock.math.HeuristicAlgorithms;
 
-import simblock.math.Situation;
-import simblock.node.SMR3SchedulingWithQueue;
-import simblock.node.node.End;
-
 import java.util.*;
 // 本代码用于学习类对象之间比较的关系
 public class CompareSets {

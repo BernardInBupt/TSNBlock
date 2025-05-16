@@ -520,7 +520,7 @@ public class DNNetDev extends BENetDev {
             AbstractMessageTask scheduleMessage = scheduleTask.messageTask;
             int nextNodeID = getNextRouteNodeID(this.nodeID, scheduleMessage.to.nodeID);
             int PortID= ((NetDevCoreTable)this.routingTable).nodeMacPortMap.get(nextNodeID);
-            if(!SerialStatus.contains(PortID)){// 阻塞状态值
+            if(!SerialStatus.contains(PortID)){// 阻塞状态值，只要该端口可用就放行
                 // 移除PortID后，AvailableTransmissionTime就更新了 见SendMessage
                 SerialStatus.add(PortID);
                 long ScheduleTime = AvailableTransmissionTime.get(PortID);
@@ -551,7 +551,7 @@ public class DNNetDev extends BENetDev {
         for(AbstractMessageTask scheduleMessage:LogicQueue){
             int nextNodeID = getNextRouteNodeID(this.nodeID, scheduleMessage.to.nodeID);
             int PortID= ((NetDevCoreTable)this.routingTable).nodeMacPortMap.get(nextNodeID);
-            if(!SerialStatus.contains(PortID)){// 阻塞状态值
+            if(!SerialStatus.contains(PortID)){// 阻塞状态值，只要该端口可用就放行
                 // 移除PortID后，AvailableTransmissionTime就更新了 见sendMessage
                 SerialStatus.add(PortID);
                 long ScheduleTime = AvailableTransmissionTime.get(PortID);

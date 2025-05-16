@@ -21,7 +21,7 @@ import java.util.*;
 import simblock.node.node.End;
 import simblock.node.node.Node;
 import simblock.simulator.Simulator;
-import simblock.node.FloydWarshallWithPath;
+import simblock.math.FloydWarshallWithPath;
 
 
 import static simblock.settings.SimulationConfiguration.INF;

@@ -1,8 +1,7 @@
-package simblock.node;
+package simblock.math;
 
 import java.io.PrintWriter;
-import java.util.Arrays;
-import java.util.Stack;
+
 import static simblock.settings.SimulationConfiguration.INF;
 
 public class FloydWarshallWithPath {

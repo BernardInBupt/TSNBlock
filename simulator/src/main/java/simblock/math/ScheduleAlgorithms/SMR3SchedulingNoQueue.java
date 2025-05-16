@@ -1,6 +1,6 @@
-package simblock.node;
+package simblock.math.ScheduleAlgorithms;
 
-import simblock.math.HeuristicAlgorithms.SimulatedAnnealing;
+import simblock.math.HeuristicAlgorithms.messageFlow;
 import simblock.node.node.End;
 import simblock.node.node.NetDev;
 import simblock.node.routing.NetDevCoreTable;
@@ -9,8 +9,8 @@ import java.io.*;
 import java.util.*;
 
 import static simblock.math.HeuristicAlgorithms.SimulatedAnnealing.newSolution;
-import static simblock.math.QueueingLengthPrediction.QUEUEMESSAGESCHEDULED;
-import static simblock.node.SMR3SchedulingWithQueue.DeterminePBFTRequestWithoutSchedule;
+import static simblock.math.AlgorithmTimePrediction.QueueingLengthPrediction.QUEUEMESSAGESCHEDULED;
+import static simblock.math.ScheduleAlgorithms.SMR3SchedulingWithQueue.DeterminePBFTRequestWithoutSchedule;
 import static simblock.node.node.End.messageScheduled;
 import static simblock.node.node.Node.NODE_MAP;
 import static simblock.node.routing.AbstractRoutingTable.*;
@@ -242,7 +242,7 @@ public class SMR3SchedulingNoQueue {
         OverTimeRequests.clear();
         SchedulingRequests.clear();
     }
-    public static void main(int MAXTIME, boolean scheduleFlag) {
+    public static int ScheduleMain(int MAXTIME, boolean scheduleFlag) {
         clearMap();
         initialMap();
         RequestNum = 0;
@@ -253,6 +253,7 @@ public class SMR3SchedulingNoQueue {
             DeterminePBFTRequestWithoutSchedule(MAXTIME);
         }
         System.out.println("OverTimeRequests.Size:" + OverTimeRequests.size());
+        return PreDictTime;
     }
 
 
@@ -300,7 +301,7 @@ public class SMR3SchedulingNoQueue {
         for(int j = 1; j < NUM_OF_NODES; j++) {
             int priority = INF;
             if(QUEUEPREDICTMODE){
-                priority = newSolution.MessageList.indexOf(new SimulatedAnnealing.messageFlow(L+1, j+1, 1));
+                priority = newSolution.MessageList.indexOf(new messageFlow(L+1, j+1, 1));
             }
             Request NewREQUEST = new Request(((End) NODE_MAP.get(L)),((End) NODE_MAP.get(j+1)),1,DATA_SIZE_PP, startTime, -1, distanceGraph[L][j],
                     priority);
@@ -466,7 +467,7 @@ public class SMR3SchedulingNoQueue {
                                     for(End neighbor:sr.request.to.getPeers()){
                                         int priority = INF;
                                         if(QUEUEPREDICTMODE){
-                                            priority = newSolution.MessageList.indexOf(new SimulatedAnnealing.messageFlow(sr.request.to.getNodeID(), neighbor.getNodeID(), 2));
+                                            priority = newSolution.MessageList.indexOf(new messageFlow(sr.request.to.getNodeID(), neighbor.getNodeID(), 2));
                                         }
                                         Request NewREQUEST = new Request((sr.request.to), neighbor, 2, DATA_SIZE_P, sr.request.completeTime , -1, distanceGraph_Node(sr.request.to, neighbor),priority);
                                         if(MTUMode){
@@ -493,7 +494,7 @@ public class SMR3SchedulingNoQueue {
                                         for(End neighbor:sr.request.to.getPeers()){
                                             int priority = INF;
                                             if(QUEUEPREDICTMODE){
-                                                priority = newSolution.MessageList.indexOf(new SimulatedAnnealing.messageFlow(sr.request.to.getNodeID(), neighbor.getNodeID(), 3));
+                                                priority = newSolution.MessageList.indexOf(new messageFlow(sr.request.to.getNodeID(), neighbor.getNodeID(), 3));
                                             }
                                             Request NewREQUEST = new Request((sr.request.to), neighbor, 3, DATA_SIZE_C, sr.request.completeTime , -1, distanceGraph_Node(sr.request.to, neighbor),
                                                     priority);

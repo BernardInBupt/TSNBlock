@@ -9,6 +9,7 @@ import org.jfree.chart.renderer.xy.XYLineAndShapeRenderer;
 import org.jfree.data.xy.XYSeries;
 import org.jfree.data.xy.XYSeriesCollection;
 import simblock.math.HeuristicAlgorithms.SimulatedAnnealing;
+import simblock.math.HeuristicAlgorithms.solution;
 
 import javax.swing.*;
 import java.awt.*;
@@ -102,11 +103,11 @@ public class RealTimeLossLineChart extends JFrame {
     //     }
     // }
     // 模拟机器学习迭代
-    public SimulatedAnnealing.solution Annealing() {
+    public solution Annealing() {
         double initialTemperature = 10000;    // 初始温度
         double coolingRate = 0.98;            // 降温速率
         int maxIterations = MAXITERATION;             // 最大迭代次数
-        SimulatedAnnealing.solution bestSolution = simulatedAnnealing(initialTemperature, coolingRate, maxIterations);
+        solution bestSolution = simulatedAnnealing(initialTemperature, coolingRate, maxIterations);
         return bestSolution;
     }
 

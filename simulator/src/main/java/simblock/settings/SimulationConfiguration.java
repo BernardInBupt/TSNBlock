@@ -45,7 +45,7 @@ public class SimulationConfiguration {
      * adjusted by this value and the sum of mining power. (unit: depend on TIMECONSTANT)
      */
     public static final long INTERVAL = 1000 * 60 * TIMECONSTANT;// PoW出块间隔 1000*60;//1000*30*5;//1000*60*10;
-    public static final long  PBFTBLOCKINTERVAL = 1000 * TIMECONSTANT;// PBFT出块间隔
+    public static final int  PBFTBLOCKINTERVAL = 1000 * TIMECONSTANT;// PBFT出块间隔
 
 
     /**
@@ -87,7 +87,7 @@ public class SimulationConfiguration {
     /** 以下调试信息打印情况，设为true则打印信息
      *
      */
-    public static final boolean ENABLE_DEBBUGER_LOG = false;//DEBBUGER_LOG 全局 debbuger日志
+    public static final boolean ENABLE_DEBBUGER_LOG = true;//DEBBUGER_LOG 全局 debbuger日志
     public static boolean ENABLE_CONGESTION_WARNING = false;// 拥塞警告
     public static boolean ENABLE_RUNTASK_DEBUGGERLOG = false;// 执行任务
     public static boolean ENABLE_PUTTASK_DEBUGGERLOG = false;// 提起任务
@@ -183,7 +183,7 @@ public class SimulationConfiguration {
      * The number of nodes participating in the blockchain network.
      */
     //TODO revert
-    public static int NUM_OF_NODES = 7;//00;//600;//800;//6000;
+    public static int NUM_OF_NODES = 50;//00;//600;//800;//6000;
     public static int L = 1;//主节点序号
     // public static final int NUM_OF_NODES = 600;//600;//800;//6000;
 

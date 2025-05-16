@@ -1,7 +1,7 @@
-package simblock.math;
+package simblock.math.AlgorithmTimePrediction;
 
 
-import simblock.node.SMR3SchedulingWithQueue;
+import simblock.math.ScheduleAlgorithms.SMR3SchedulingWithQueue;
 import simblock.node.node.End;
 import simblock.node.node.NetDev;
 
@@ -11,11 +11,11 @@ import java.lang.management.MemoryUsage;
 import java.util.*;
 import java.util.concurrent.*;
 
-// import static simblock.math.Scenario.mergeSituations;
+// import static simblock.math.AlgorithmTimePrediction.Scenario.mergeSituations;
 import static java.lang.Math.ceil;
-import static simblock.math.Scenario.*;
-import static simblock.math.Situation.AbandonSituationProbability;
-import static simblock.node.SMR3SchedulingWithQueue.startTime;
+import static simblock.math.AlgorithmTimePrediction.Scenario.*;
+import static simblock.math.AlgorithmTimePrediction.Situation.AbandonSituationProbability;
+import static simblock.math.ScheduleAlgorithms.SMR3SchedulingWithQueue.startTime;
 import static simblock.node.node.Node.NODE_MAP;
 import static simblock.node.routing.AbstractRoutingTable.*;
 import static simblock.node.routing.AbstractRoutingTable.distanceGraph_Node;

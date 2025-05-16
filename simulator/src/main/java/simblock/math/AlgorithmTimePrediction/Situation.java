@@ -1,19 +1,14 @@
-package simblock.math;
+package simblock.math.AlgorithmTimePrediction;
 
-import simblock.math.HeuristicAlgorithms.CompareSets;
-import simblock.node.SMR3SchedulingWithQueue;
-import simblock.node.SMR3SchedulingWithQueue.Request;
-import simblock.node.SMR3SchedulingWithQueue.ScheduledRequest;
+import simblock.math.ScheduleAlgorithms.SMR3SchedulingWithQueue.Request;
+import simblock.math.ScheduleAlgorithms.SMR3SchedulingWithQueue.ScheduledRequest;
 
 import simblock.node.node.End;
-import simblock.node.node.Node;
 import simblock.node.structure.Block;
-import simblock.simulator.Timer;
 
 import java.util.*;
 
-import static simblock.math.QueueingLengthPrediction.OLDMESSAGESCHEDULED;
-import static simblock.node.SMR3SchedulingWithQueue.startTime;
+import static simblock.math.AlgorithmTimePrediction.QueueingLengthPrediction.OLDMESSAGESCHEDULED;
 import static simblock.node.node.ElectEnd.BlockConsensus;
 import static simblock.node.node.Node.NODE_MAP;
 import static simblock.node.routing.AbstractRoutingTable.*;

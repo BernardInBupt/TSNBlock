@@ -1,16 +1,12 @@
-package simblock.math;
+package simblock.math.AlgorithmTimePrediction;
 
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.Future;
 
 import static java.lang.Math.ceil;
 import static simblock.math.PoissonProbability.poissonProbability;
-import static simblock.math.QueueingLengthPrediction.QUEUEMESSAGESCHEDULED;
-import static simblock.math.QueueingLengthPrediction.executor;
-import static simblock.math.Situation.RelayingMessage;
-import static simblock.math.Situation.BipartiteQueue;
+import static simblock.math.AlgorithmTimePrediction.QueueingLengthPrediction.QUEUEMESSAGESCHEDULED;
+import static simblock.math.AlgorithmTimePrediction.Situation.RelayingMessage;
+import static simblock.math.AlgorithmTimePrediction.Situation.BipartiteQueue;
 
 
 import static simblock.node.node.Node.NODE_MAP;

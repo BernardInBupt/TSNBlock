@@ -1,6 +1,9 @@
 package com.yourcompany.rl;
 
+import simblock.math.HeuristicAlgorithms.messageFlow;
+
 import java.util.Arrays;
+import java.util.List;
 
 import static simblock.math.ScheduleAlgorithms.SMR3SchedulingNoQueue.ScheduleMain;
 import static simblock.settings.SimulationConfiguration.PBFTBLOCKINTERVAL;
@@ -29,7 +32,7 @@ public class MyJavaRLAlgorithm {
 		return currentState;
 	}
 
-	public StepResult step(int action) {
+	public StepResult step(List<messageFlow> action) {
 		System.out.println("  [Algorithm] Executing action: " + action);
 		double reward = -0.1;
 		boolean done = false;

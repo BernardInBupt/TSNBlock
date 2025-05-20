@@ -55,8 +55,16 @@ class RemoteRLEnvironment(gym.Env):
         # 定义环境的状态空间和动作空间
         # IMPORTANT: 这些定义必须与 Java 环境模拟器中的实际状态和动作空间匹配！
         # 示例：假设状态是 3 个浮点数，动作是 2 个离散整数
-        self.observation_space = spaces.Box(low=-np.inf, high=np.inf, shape=(3,), dtype=np.float32) # CartPole 示例
-        self.action_space = spaces.Discrete(2) # CartPole 示例
+        self.observation_space = spaces.Box(low=-np.inf, high=np.inf, shape=(3,), dtype=np.float64) # CartPole 示例
+        self.action_space = spaces.Dict({
+            "message_flows": spaces.Sequence(
+                spaces.Dict({
+                    "from_node_id": spaces.Discrete(100),  # 节点ID范围0-99
+                    "to_node_id": spaces.Discrete(100),    # 节点ID范围0-99
+                    "phase": spaces.Discrete(3)          # 1 2 3
+                })
+            )
+        })
 
     def _connect(self):
         # 创建 gRPC 通道并连接
@@ -86,38 +94,36 @@ class RemoteRLEnvironment(gym.Env):
             raise e
 
 
-    def step(self, action: int):
+    def step(self, action):
         # 确保连接有效
         if self.stub is None:
-            self._connect() # 如果断开了尝试重连
+            self._connect()
 
-        # 创建动作消息
-        grpc_action = env_pb2.Action(action_id=action)
+        # 创建 Protobuf 动作消息
+        grpc_action = env_pb2.Action()
+
+        # 添加 MessageFlow 数据
+        for flow in action["message_flows"]:
+            message_flow = grpc_action.message_flows.add()
+            message_flow.from_node_id = flow["from_node_id"]
+            message_flow.to_node_id = flow["to_node_id"]
+            message_flow.phase = flow["phase"]
+
         try:
             # 调用 gRPC Step 方法
-            # 注意：如果 gRPC 调用出错，比如服务器关闭，这里会抛出 grpc.RpcError 异常
             response = self.stub.Step(grpc_action)
 
             # 解析响应
-            # 确保从 Protobuf 消息中提取的数据格式和类型与 Gym 环境期望的匹配
-            next_state = np.array(response.next_state.data, dtype=np.float32) # Protobuf repeated double -> Python list
+            next_state = np.array(response.next_state.data, dtype=np.float32)
             reward = response.reward
             done = response.done
-            truncated = False # Gym 0.26+ 需要这个，根据你的 Java 环境是否有截断逻辑调整
-            info = {} # 可选：从 Java 端传递额外信息
+            truncated = False
+            info = {}
 
-            # print(f"Python Client: Step result -> next_state: {next_state}, reward: {reward}, done: {done}, truncated: {truncated}")
             return next_state, reward, done, truncated, info
 
         except grpc.RpcError as e:
-            print(f"Python Client: gRPC Error during step: {e.details}")
-            # 处理 gRPC 错误，例如服务器关闭，可以认为回合结束或需要重置连接
-            self.close()
-            # 可以在这里返回 done=True 并设置一个惩罚奖励，或者直接抛出异常
-            # 为了简单，我们抛出异常，外部捕获处理
-            raise e
-        except Exception as e:
-            print(f"Python Client: An unexpected error occurred during step: {e}")
+            print(f"gRPC Error during step: {e.details}")
             self.close()
             raise e
 
@@ -181,7 +187,13 @@ if __name__ == '__main__':
 
         # 执行几步 step
         for i in range(10): # 运行 10 步
-            action = env.action_space.sample() # 从环境中随机选择动作 (例如，CartPole 是 0 或 1)
+            # action = env.action_space.sample() # 从环境中随机选择动作 (例如，CartPole 是 0 或 1)
+            action = {
+                "message_flows": [
+                    {"from_node_id": 1, "to_node_id": 2, "phase": 1},
+                    {"from_node_id": 1, "to_node_id": 3, "phase": 1}
+                ]
+            }
             print(f"\nStep {i+1}: Taking action {action}")
 
             observation, reward, done, truncated, info = env.step(action)

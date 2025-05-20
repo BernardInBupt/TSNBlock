@@ -1,10 +1,14 @@
 package com.yourcompany.rl;
 
 import io.grpc.stub.StreamObserver;
+
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 
 // 导入生成的 Protobuf 和 gRPC 类
 import com.yourcompany.rl.RLEnvironmentProto.*; // 导入所有生成的 Protobuf 消息类 (Empty, State, Action, StepResult)
+import simblock.math.HeuristicAlgorithms.messageFlow;
 import com.yourcompany.rl.RLEnvironmentServiceGrpc; // 导入生成的 gRPC 服务类
 
 // 导入 MyJavaRLAlgorithm 类
@@ -33,8 +37,16 @@ public class RLEnvironmentServiceImpl extends RLEnvironmentServiceGrpc.RLEnviron
 
 	@Override
 	public void step(Action request, StreamObserver<StepResult> responseObserver) {
-		System.out.println("Java Env: Received Step request with action: " + request.getActionId());
-		int action = request.getActionId();
+		System.out.println("Java Env: Received Step request with action: \n" );
+		List<simblock.math.HeuristicAlgorithms.messageFlow> action = new ArrayList<>();
+		// 遍历所有message_flow
+		for (MessageFlow flow : request.getMessageFlowsList()) {
+			System.out.printf("FromNode: %d, ToNode: %d, Phase: %d\n",
+					flow.getFromNodeId(),
+					flow.getToNodeId(),
+					flow.getPhase());
+			action.add(new messageFlow(flow.getFromNodeId(), flow.getToNodeId(), flow.getPhase()));
+		}
 		MyJavaRLAlgorithm.StepResult algorithmResult = myJavaAlgorithm.step(action);
 
 		State nextState = State.newBuilder()

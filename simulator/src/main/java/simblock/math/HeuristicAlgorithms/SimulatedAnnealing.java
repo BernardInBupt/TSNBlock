@@ -9,11 +9,11 @@ import static simblock.math.AlgorithmTimePrediction.QueueingLengthPrediction.QUE
 import static simblock.math.AlgorithmTimePrediction.Situation.*;
 import static simblock.math.HeuristicAlgorithms.InitialSolutionGenerate.selectHighPriorityPackets;
 import static simblock.simulator.Main.*;
+import static simblock.math.HeuristicAlgorithms.solution.currentSolution_ForSchedule;
 
 public class SimulatedAnnealing {
     public static solution bestSolution;
-    public static solution currentSolution;
-    public static solution newSolution;
+    public static solution iterativeSolution;
 
 
     // 函数f(x) = x^2 作为我们要最小化的目标函数
@@ -26,10 +26,10 @@ public class SimulatedAnnealing {
         Random random = new Random();
 
         // 初始化当前解（随机生成一个初始解）
-        currentSolution = new solution();
+        iterativeSolution = new solution();
         solution experimentSolution = new solution();
-        bestSolution = currentSolution;
-        newSolution = currentSolution;
+        bestSolution = iterativeSolution;
+        currentSolution_ForSchedule = iterativeSolution;
         // 选出优先级高的数据包
         List<messageFlow> HighPriorityMessageList = selectHighPriorityPackets();
         List<messageFlow> TempMessageList = experimentSolution.MessageList;
@@ -41,7 +41,7 @@ public class SimulatedAnnealing {
         }
         experimentSolution.MessageList = HighPriorityMessageList;
         //实验组
-        newSolution = experimentSolution;
+        currentSolution_ForSchedule = experimentSolution;
         scheduleProcess();
         MESSAGEQUEUETIME_reset();
         PropagationMain();// 仿真
@@ -64,7 +64,7 @@ public class SimulatedAnnealing {
         // 对照组
         // 初始温度
         double temperature = initialTemperature;
-        newSolution = currentSolution;
+        currentSolution_ForSchedule = iterativeSolution;
         scheduleProcess();
         MESSAGEQUEUETIME_reset();
         PropagationMain();// 仿真
@@ -89,7 +89,7 @@ public class SimulatedAnnealing {
             // TODO 优先级作为solution
             // TODO SlotDuration也作为solution
 
-            newSolution = currentSolution.nextSolution();
+            currentSolution_ForSchedule = iterativeSolution.nextSolution();
             scheduleProcess();// QUEUEMESSAGESCHEDULED
 
             // 如果新解比当前解好，则直接接受新解
@@ -107,13 +107,13 @@ public class SimulatedAnnealing {
 
             if (newEnergy < currentEnergy) {
                 currentEnergy = newEnergy;
-                currentSolution = newSolution;
+                iterativeSolution = currentSolution_ForSchedule;
                 System.out.println("Accept New Solution");
             } else {
                 // 如果新解比当前解差，以一定概率接受该解 差值的相反数，温度越低接受新解的概率越低
                 double acceptanceProbability = Math.exp((currentEnergy - newEnergy) / temperature);
                 if (acceptanceProbability > random.nextDouble()) {
-                    currentSolution = newSolution;
+                    iterativeSolution = currentSolution_ForSchedule;
                     currentEnergy = newEnergy;
                     System.out.println("Accept New Solution");
                 }
@@ -125,7 +125,7 @@ public class SimulatedAnnealing {
 
             // 更新最佳解
             if (newLoss < BestLoss) {
-                bestSolution = currentSolution;
+                bestSolution = iterativeSolution;
             }
 
             // 降温

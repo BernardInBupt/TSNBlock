@@ -41,6 +41,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 import static simblock.math.HeuristicAlgorithms.SimulatedAnnealing.*;
+import static simblock.math.HeuristicAlgorithms.solution.currentSolution_ForSchedule;
 import static simblock.math.AlgorithmTimePrediction.QueueingLengthPrediction.QUEUEMESSAGESCHEDULED;
 import static simblock.math.AlgorithmTimePrediction.QueueingLengthPrediction.QUEUEMESSAGESCHEDULED_Reset;
 import static simblock.math.ScheduleAlgorithms.SMR3SchedulingNoQueue.*;
@@ -253,9 +254,7 @@ public class Main {
      */
     public static void main(String[] args) throws IOException, InterruptedException {
         int port = 50051; // 定义服务器监听端口
-        RLEnvironmentServer server = new RLEnvironmentServer(port);
-        server.start();
-
+        RLEnvironmentServer server = null;
         OutFileInitial(BitcoinMode);// 是否随机共识仿真生成的文件不一样
         boolean OnceFlag = true;// 一次性标签
         while(OnceFlag && NUM_OF_NODES<=100){// 从最小个节点数模拟到最大个节点数
@@ -276,6 +275,8 @@ public class Main {
                 // constructPoWNetworkWithAllNodes(NUM_OF_NODES);
                 constructPBFTNetworkWithAllNodes(NUM_OF_NODES);
                 // SERVER
+                server = new RLEnvironmentServer(port);
+                server.start();
                 server.blockUntilShutdown();
                 long scheduleStart = System.currentTimeMillis();
                 long End = System.currentTimeMillis();
@@ -314,7 +315,7 @@ public class Main {
                     else{
                         System.out.println("Error Wrong QUEUEPREDICTMODE Setting NETDEV " + NETDEV);
                     }
-                    newSolution = bestSolution;// 输出迭代最优解
+                    currentSolution_ForSchedule = bestSolution;// 输出迭代最优解
                     scheduleProcess();
                     MESSAGEQUEUETIME_reset();// 初始化仿真排队时间Map
                     PropagationMain();
@@ -367,8 +368,10 @@ public class Main {
         if(MESSAGESCHEDULEDMODE){
             CONSENSUS_PRE_TEXT_FILE.close();
         }
-        server.stop();
-    }
+		if (server != null) {
+			server.stop();
+		}
+	}
 
 
     public static void PropagationMain() {

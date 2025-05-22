@@ -183,9 +183,9 @@ public class SimulationConfiguration {
      * The number of nodes participating in the blockchain network.
      */
     //TODO revert
-    public static int NUM_OF_NODES = 50;//00;//600;//800;//6000;
+    public static int NUM_OF_NODES = 30;//00;//600;//800;//6000;
     public static int L = 1;//主节点序号
-    // public static final int NUM_OF_NODES = 600;//600;//800;//6000;
+    // public static final int NUM_OF_NODES = 600 ;//600;//800;//6000;
 
     /**
      * The block height when a simulation ends.

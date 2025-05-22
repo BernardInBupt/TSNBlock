@@ -16,25 +16,33 @@ public class solution{
 	// TODO 相同的对象
 
 	public List<messageFlow> MessageList = new ArrayList<>();// 消息调度优先级
+	public static solution currentSolution_ForSchedule = new solution();
 	// DEBUGGER_TEXT_FILE.println("Solution:" + newSolution.MessageList);
 	public solution() {
+		// 首先Phase 1消息流
 		for (End neighbor: NODE_MAP.get(1).getRoutingTable().getPeers()) {
 			this.MessageList.add(new messageFlow(L, neighbor.getNodeID(), 1));
 		}
+		
+		// 添加Phase 2的消息流
 		for (End from: NODE_MAP.get(1).getRoutingTable().getPeers()) {
-			for (End to: SIMULATED_ENDS) {
+			for (End to: from.getRoutingTable().getPeers()) {
 				this.MessageList.add(new messageFlow(from.getNodeID(), to.getNodeID(), 2));
 			}
 		}
+		
+		// 添加Phase 3的消息流
 		for (End from: SIMULATED_ENDS) {
-			for (End to: SIMULATED_ENDS) {
+			for (End to: from.getRoutingTable().getPeers()) {
 				this.MessageList.add(new messageFlow(from.getNodeID(), to.getNodeID(), 3));
 			}
 		}
-		Collections.shuffle(this.MessageList);
+
+		// 使用Collections.sort()进行排序，利用messageFlow类的compareTo方法
+		Collections.sort(this.MessageList);
 	}
 	public solution(List<messageFlow> sMessageList) {// 进行一定程度的打乱
-		this.MessageList = partialShuffleWithRandomSelection(sMessageList , SHUFFLERATIO);
+		this.MessageList = sMessageList;
 
 	}
 	public solution nextSolution() {
@@ -42,6 +50,7 @@ public class solution{
 		for (messageFlow MESSAGEFLOW : this.MessageList) {
 			deepCopiedList.add(MESSAGEFLOW.deepCopy());
 		}
+		deepCopiedList = partialShuffleWithRandomSelection(deepCopiedList , SHUFFLERATIO);
 		return new solution(deepCopiedList);
 	}
 	public static <T> List<T> partialShuffleWithRandomSelection(List<T> list, double shuffleRatio) {

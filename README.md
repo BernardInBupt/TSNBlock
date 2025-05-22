@@ -65,3 +65,10 @@ BUPT E-mail: a1696179007@163.com
 ### .\venv\Scripts\activate.ps1
 ### python remote_env.py
 ### python train_agent.py
+## 修改env.proto
+### gradle generateProto java编译
+### python 编译
+### python -m grpc_tools.protoc -I./simulator/src/main/proto --python_out=./python-rl-agent/python_src --grpc_python_out=./python-rl-agent/python_src env.proto 
+### python -m pip install --upgrade pip  pip路径更新
+### pip freeze > requirements.txt
+### pip install -r requirements.txt

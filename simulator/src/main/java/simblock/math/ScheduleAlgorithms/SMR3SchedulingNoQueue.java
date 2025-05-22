@@ -8,8 +8,8 @@ import simblock.node.routing.NetDevCoreTable;
 import java.io.*;
 import java.util.*;
 
-import static simblock.math.HeuristicAlgorithms.SimulatedAnnealing.newSolution;
 import static simblock.math.AlgorithmTimePrediction.QueueingLengthPrediction.QUEUEMESSAGESCHEDULED;
+import static simblock.math.HeuristicAlgorithms.solution.currentSolution_ForSchedule;
 import static simblock.math.ScheduleAlgorithms.SMR3SchedulingWithQueue.DeterminePBFTRequestWithoutSchedule;
 import static simblock.node.node.End.messageScheduled;
 import static simblock.node.node.Node.NODE_MAP;
@@ -261,7 +261,7 @@ public class SMR3SchedulingNoQueue {
     // TODO 优化N方的遍历方法
     public static void DeterminePBFTRequest(int MAXTIME) {
         if(QUEUEPREDICTMODE) {
-            DEBUGGER_TEXT_FILE.println("Solution:" + newSolution.MessageList);
+            DEBUGGER_TEXT_FILE.println("Solution:" + currentSolution_ForSchedule.MessageList);
             DEBUGGER_TEXT_FILE.flush();
         }
 
@@ -284,7 +284,7 @@ public class SMR3SchedulingNoQueue {
         for (Request Sr: ScheduledRequestQueue) {
             if(Sr.FragmentNo==1){
                 messageScheduled.get(Sr.phase).get(Sr.from.getNodeID()).get(Sr.to.getNodeID()).put(Sr.from.getNodeID(), Sr.scheduledTime);
-                System.out.println("Phase: " + Sr.phase + " From: " + Sr.from.getNodeID() + " To: " + Sr.to.getNodeID() + " scheduleTime: " + Sr.scheduledTime);
+                // System.out.println("Phase: " + Sr.phase + " From: " + Sr.from.getNodeID() + " To: " + Sr.to.getNodeID() + " scheduleTime: " + Sr.scheduledTime);
                 for (Map.Entry<Integer, Integer> NetDevEntry : Sr.NetDevScheduleCycle.entrySet()) {
                     messageScheduled.get(Sr.phase).get(Sr.from.getNodeID()).get(Sr.to.getNodeID()).put(NetDevEntry.getKey(), NetDevEntry.getValue()*PROCESSCYCLE);
                 }
@@ -301,7 +301,7 @@ public class SMR3SchedulingNoQueue {
         for(int j = 1; j < NUM_OF_NODES; j++) {
             int priority = INF;
             if(QUEUEPREDICTMODE){
-                priority = newSolution.MessageList.indexOf(new messageFlow(L+1, j+1, 1));
+                priority = currentSolution_ForSchedule.MessageList.indexOf(new messageFlow(L+1, j+1, 1));
             }
             Request NewREQUEST = new Request(((End) NODE_MAP.get(L)),((End) NODE_MAP.get(j+1)),1,DATA_SIZE_PP, startTime, -1, distanceGraph[L][j],
                     priority);
@@ -467,7 +467,7 @@ public class SMR3SchedulingNoQueue {
                                     for(End neighbor:sr.request.to.getPeers()){
                                         int priority = INF;
                                         if(QUEUEPREDICTMODE){
-                                            priority = newSolution.MessageList.indexOf(new messageFlow(sr.request.to.getNodeID(), neighbor.getNodeID(), 2));
+                                            priority = currentSolution_ForSchedule.MessageList.indexOf(new messageFlow(sr.request.to.getNodeID(), neighbor.getNodeID(), 2));
                                         }
                                         Request NewREQUEST = new Request((sr.request.to), neighbor, 2, DATA_SIZE_P, sr.request.completeTime , -1, distanceGraph_Node(sr.request.to, neighbor),priority);
                                         if(MTUMode){
@@ -494,7 +494,7 @@ public class SMR3SchedulingNoQueue {
                                         for(End neighbor:sr.request.to.getPeers()){
                                             int priority = INF;
                                             if(QUEUEPREDICTMODE){
-                                                priority = newSolution.MessageList.indexOf(new messageFlow(sr.request.to.getNodeID(), neighbor.getNodeID(), 3));
+                                                priority = currentSolution_ForSchedule.MessageList.indexOf(new messageFlow(sr.request.to.getNodeID(), neighbor.getNodeID(), 3));
                                             }
                                             Request NewREQUEST = new Request((sr.request.to), neighbor, 3, DATA_SIZE_C, sr.request.completeTime , -1, distanceGraph_Node(sr.request.to, neighbor),
                                                     priority);

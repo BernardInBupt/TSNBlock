@@ -137,6 +137,11 @@ public class Main {
     public static PrintWriter STATIC_JSON_FILE;
 
     /**
+     * The constant AGENT_TEXT_FILE for RL agent output.
+     */
+    public static PrintWriter AGENT_TEXT_FILE;
+
+    /**
      * The constant CUSTOM_TEXT_FILE.
      */
     public static PrintWriter CUSTOM_TEXT_FILE;
@@ -231,6 +236,8 @@ public class Main {
                     new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./output%d.json",SimulationEpoch))))));
             STATIC_JSON_FILE = new PrintWriter(
                     new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./static%d.json",SimulationEpoch))))));
+            AGENT_TEXT_FILE = new PrintWriter(
+                    new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./Agent%d.txt",SimulationEpoch))))));
         } catch (IOException e) {
             e.printStackTrace();
         }
@@ -277,11 +284,15 @@ public class Main {
                 // SERVER
                 server = new RLEnvironmentServer(port);
                 server.start();
+                File agentOutputFile = new File(OUT_FILE_URI.resolve(String.format("./Agent%d.txt", SimulationEpoch)).getPath());
+                ProcessBuilder trainProcessBuilder = new ProcessBuilder("python-rl-agent/venv/Scripts/python", "python-rl-agent/train_agent.py");
+                trainProcessBuilder.redirectOutput(agentOutputFile);
+                trainProcessBuilder.redirectError(agentOutputFile);
+                Process trainProcess = trainProcessBuilder.start();
                 server.blockUntilShutdown();
                 long scheduleStart = System.currentTimeMillis();
                 long End = System.currentTimeMillis();
                 System.out.println("NodeNumber: " + NUM_OF_NODES + "The " + SimulationEpoch + " Epoch schedule finished,End timestamp:"+ End + " cost:" + (End-scheduleStart));
-
                 // initNodeMap();
                 //************************************//
                 //************************************//
@@ -365,6 +376,7 @@ public class Main {
         RETRANSMISSION_TEXT_FILE.close();
         DEBUGGER_TEXT_FILE.close();
         ROUTING_TEXT_FILE.close();
+        AGENT_TEXT_FILE.close();
         if(MESSAGESCHEDULEDMODE){
             CONSENSUS_PRE_TEXT_FILE.close();
         }

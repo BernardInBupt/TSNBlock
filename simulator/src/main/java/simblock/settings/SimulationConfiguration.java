@@ -95,10 +95,11 @@ public class SimulationConfiguration {
     public static boolean ENABLE_CQF_QUEUE_DEBUGGERLOG = false;// CQF输入输出转移时的队列信息
     public static boolean ENABLE_CQF_WARNING = false;// 提起任务
     public static boolean ENABLE_HOP_MEASURE = false;// 比较调度和实际时间
+    public static boolean DeBug_SET = true;
     // SMR3Scheduling
     public static boolean ENABLE_SCHEDULED_PHASE = false;// 调试调度的起始时间
     public static boolean ENABLE_preDDL_Alert = false;// CQF无法在一个周期内完成传输的超时提醒
-    public static boolean ENABLE_TimePoint = false;// TimePoint计时
+    public static boolean ENABLE_TimePoint = true;// TimePoint计时
     // QueueingLengthPrediction
     public static boolean ENABLE_PREDICTION_MEMORYUSED = false;// 预测时间的内存估计
     public static boolean ENABLE_PREDICTION_CONFIDENCE = true;// 预测时间的概率估计
@@ -113,6 +114,7 @@ public class SimulationConfiguration {
             ENABLE_CQF_QUEUE_DEBUGGERLOG = false;// CQF测试信息
             ENABLE_CQF_WARNING = false;// 提起任务
             ENABLE_HOP_MEASURE = false;// 比较调度和实际时间
+            DeBug_SET = false;
             // SMR3Scheduling
             ENABLE_SCHEDULED_PHASE = false;// 调试调度的起始时间
             ENABLE_preDDL_Alert = false;// CQF无法在一个周期内完成传输的超时提醒
@@ -183,7 +185,7 @@ public class SimulationConfiguration {
      * The number of nodes participating in the blockchain network.
      */
     //TODO revert
-    public static int NUM_OF_NODES = 30;//00;//600;//800;//6000;
+    public static int NUM_OF_NODES = 10;//00;//600;//800;//6000;
     public static int L = 1;//主节点序号
     // public static final int NUM_OF_NODES = 600 ;//600;//800;//6000;
 

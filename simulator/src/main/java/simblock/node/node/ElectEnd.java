@@ -164,10 +164,12 @@ public class ElectEnd extends End {
                 break;
             case 2:
                 // 向其他节点发送Prepare
+                System.out.println("Phase:"+phase+" From:"+message.from.getNodeID()+" To:"+message.to.getNodeID() );
                 packetBroadcast(dataBlock, phase, message);
                 break;
             case 3:
                 // 向其他节点发送Commit
+                System.out.println("Phase:"+phase+" From:"+message.from.getNodeID()+" To:"+message.to.getNodeID() );
                 packetBroadcast(dataBlock, phase, message);
                 break;
         }

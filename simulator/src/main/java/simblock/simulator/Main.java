@@ -282,14 +282,14 @@ public class Main {
                 // constructPoWNetworkWithAllNodes(NUM_OF_NODES);
                 constructPBFTNetworkWithAllNodes(NUM_OF_NODES);
                 // SERVER
-                server = new RLEnvironmentServer(port);
-                server.start();
-                File agentOutputFile = new File(OUT_FILE_URI.resolve(String.format("./Agent%d.txt", SimulationEpoch)).getPath());
-                ProcessBuilder trainProcessBuilder = new ProcessBuilder("python-rl-agent/venv/Scripts/python", "python-rl-agent/train_agent.py");
-                trainProcessBuilder.redirectOutput(agentOutputFile);
-                trainProcessBuilder.redirectError(agentOutputFile);
-                Process trainProcess = trainProcessBuilder.start();
-                server.blockUntilShutdown();
+                // server = new RLEnvironmentServer(port);
+                // server.start();
+                // File agentOutputFile = new File(OUT_FILE_URI.resolve(String.format("./Agent%d.txt", SimulationEpoch)).getPath());
+                // ProcessBuilder trainProcessBuilder = new ProcessBuilder("python-rl-agent/venv/Scripts/python", "python-rl-agent/train_agent.py");
+                // trainProcessBuilder.redirectOutput(agentOutputFile);
+                // trainProcessBuilder.redirectError(agentOutputFile);
+                // Process trainProcess = trainProcessBuilder.start();
+                // server.blockUntilShutdown();
                 long scheduleStart = System.currentTimeMillis();
                 long End = System.currentTimeMillis();
                 System.out.println("NodeNumber: " + NUM_OF_NODES + "The " + SimulationEpoch + " Epoch schedule finished,End timestamp:"+ End + " cost:" + (End-scheduleStart));

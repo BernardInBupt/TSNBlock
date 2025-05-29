@@ -47,15 +47,18 @@ public class LeaderRaisePBFTProposalTask extends AbstractScheduledTask {
 
   public void run(){
     // *测试节点* //
-    // // printSortedSet(DebugSet1);
-    // System.out.println("Size: " + DebugSet1.size());
-    // // printSortedSet(DebugSet2);
-    // System.out.println("Size: " + DebugSet2.size());
-    // // printSortedSet(DebugSet1);
-    // System.out.println("Size: " + DebugSet3.size());
-    // // printSortedSet(DebugSet2);
-    // System.out.println("Size: " + DebugSet4.size());
-    // System.out.println("Size: " + DebugSet5.size());
+    if(DeBug_SET){
+      // printSortedSet(DebugSet1);
+      System.out.println("Size: " + DebugSet1.size());
+      // printSortedSet(DebugSet2);
+      System.out.println("Size: " + DebugSet2.size());
+      // printSortedSet(DebugSet1);
+      System.out.println("Size: " + DebugSet3.size());
+      // printSortedSet(DebugSet2);
+      System.out.println("Size: " + DebugSet4.size());
+      System.out.println("Size: " + DebugSet5.size());
+    }
+
     //
     // // 计算对称差集
     // Set<Integer> symmetricDifference = new HashSet<>(DebugSet1);

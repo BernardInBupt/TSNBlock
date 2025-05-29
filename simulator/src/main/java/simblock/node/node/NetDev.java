@@ -90,8 +90,10 @@ public abstract class NetDev extends Node {
         // }
         putScheduledMesTask(message, ScheduleTime, TransmissionDelay);// 第N个分片
         // System.out.println(this.nodeID + "NODEID Send,Phase:"+ ((PBFTVoteBlockTask) message).getPhase()+ " From:" +message.getFrom().getNodeID()+" To:"+ message.getTo().getNodeID() + " Arrived Time:" + (getCurrentTime()+Duration));
-        if(message.from.getNodeID()==1 && message.to.getNodeID()==2){
-            DebugSet4.add(message.FragmentNo);
+        if(DeBug_SET){
+            if(message.from.getNodeID()==1 && message.to.getNodeID()==2){
+                DebugSet4.add(message.FragmentNo);
+            }
         }
         // if(message.getFrom().getNodeID() == 1 && message.getTo().getNodeID() == 2)
             // System.out.println("Send From: " + message.getFrom().getNodeID() + " To: " + message.getTo().getNodeID() + "No:" + message.FragmentNo + "Time:" + (getCurrentTime()+Duration));

@@ -160,8 +160,10 @@ public abstract class End extends Node {
      * TODO Delay
      */
     public void receiveDataFragment(AbstractMessageTask messageTask) {
-        if(messageTask.from.getNodeID()==1 && messageTask.to.getNodeID()==2){
-            DebugSet5.add(messageTask.FragmentNo);
+        if(DeBug_SET){
+            if(messageTask.from.getNodeID()==1 && messageTask.to.getNodeID()==2){
+                DebugSet5.add(messageTask.FragmentNo);
+            }
         }
         // if(messageTask.getFrom().getNodeID() == 1 && messageTask.getTo().getNodeID() == 2)
         //     System.out.println("End From: " + messageTask.getFrom().getNodeID() + " To: " + messageTask.getTo().getNodeID() + "No:" + messageTask.FragmentNo);

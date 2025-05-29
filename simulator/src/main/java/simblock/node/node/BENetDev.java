@@ -258,9 +258,12 @@ public class BENetDev extends NetDev {
             }else{
                 en_Output_QueueMessage(Lastmessage);
                 Lastmessage = processMessage;
-                if(Lastmessage.from.getNodeID()==1 && Lastmessage.to.getNodeID()==2){
-                    DebugSet1.add(Lastmessage.FragmentNo);
+                if(DeBug_SET){
+                    if(Lastmessage.from.getNodeID()==1 && Lastmessage.to.getNodeID()==2){
+                        DebugSet1.add(Lastmessage.FragmentNo);
+                    }
                 }
+
                 // if(Lastmessage.getFrom().getNodeID() == 1 && Lastmessage.getTo().getNodeID() == 2)
                 //     System.out.println("Input From: " + Lastmessage.getFrom().getNodeID() + " To: " + Lastmessage.getTo().getNodeID() + "No:" + Lastmessage.FragmentNo);
             }

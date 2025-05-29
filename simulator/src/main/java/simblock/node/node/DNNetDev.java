@@ -212,9 +212,11 @@ public class DNNetDev extends BENetDev {
         // int QueueIntoPortDelay = 0; // 假设CQF队列就是Output队列
         // putTask((new Scheduled_NetDev_de_Output_QueueTask(this, TransmissionDelay, scheduledTime, message)))
         AbstractMessageTask message = ((Scheduled_NetDev_de_CQF_QueueTask) task).messageTask;
-        // if(message.from.getNodeID()==1 && message.to.getNodeID()==2){
-        //     DebugSet3.add(message.FragmentNo);
-        // }
+        if(DeBug_SET){
+            if(message.from.getNodeID()==1 && message.to.getNodeID()==2){
+                DebugSet3.add(message.FragmentNo);
+            }
+        }
         doScheduledNetDevdeOutputQueueTask(task);
         // TODO  Private Mode
         // boolean oddCycleStatus = ((getCurrentTime()/CYCLE)%2 == 0);
@@ -348,8 +350,11 @@ public class DNNetDev extends BENetDev {
     // do_S_de_Output
     public void doScheduledNetDevdeOutputQueueTask(AbstractScheduledTask task){
         AbstractMessageTask message = ((Scheduled_NetDev_de_CQF_QueueTask) task).messageTask;
-        if(message.from.getNodeID()==1 && message.to.getNodeID()==2){
-            DebugSet2.add(message.FragmentNo);
+
+        if(DeBug_SET){
+            if(message.from.getNodeID()==1 && message.to.getNodeID()==2){
+                DebugSet2.add(message.FragmentNo);
+            }
         }
         boolean oddCycleTransFlag = ((Scheduled_NetDev_de_CQF_QueueTask) task).OddCycleTransFlag;
         boolean oddCycleStatus = ((getCurrentTime()/CYCLE)%2 == 0);

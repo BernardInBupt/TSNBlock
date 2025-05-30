@@ -213,7 +213,7 @@ public class DNNetDev extends BENetDev {
         // putTask((new Scheduled_NetDev_de_Output_QueueTask(this, TransmissionDelay, scheduledTime, message)))
         AbstractMessageTask message = ((Scheduled_NetDev_de_CQF_QueueTask) task).messageTask;
         if(DeBug_SET){
-            if(message.from.getNodeID()==1 && message.to.getNodeID()==2){
+            if(message.from.getNodeID()==1 && message.to.getNodeID()==3){
                 DebugSet3.add(message.FragmentNo);
             }
         }
@@ -352,7 +352,7 @@ public class DNNetDev extends BENetDev {
         AbstractMessageTask message = ((Scheduled_NetDev_de_CQF_QueueTask) task).messageTask;
 
         if(DeBug_SET){
-            if(message.from.getNodeID()==1 && message.to.getNodeID()==2){
+            if(message.from.getNodeID()==1 && message.to.getNodeID()==3){
                 DebugSet2.add(message.FragmentNo);
             }
         }

@@ -91,7 +91,7 @@ public abstract class NetDev extends Node {
         putScheduledMesTask(message, ScheduleTime, TransmissionDelay);// 第N个分片
         // System.out.println(this.nodeID + "NODEID Send,Phase:"+ ((PBFTVoteBlockTask) message).getPhase()+ " From:" +message.getFrom().getNodeID()+" To:"+ message.getTo().getNodeID() + " Arrived Time:" + (getCurrentTime()+Duration));
         if(DeBug_SET){
-            if(message.from.getNodeID()==1 && message.to.getNodeID()==2){
+            if(message.from.getNodeID()==1 && message.to.getNodeID()==3){
                 DebugSet4.add(message.FragmentNo);
             }
         }

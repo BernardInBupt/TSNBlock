@@ -259,7 +259,7 @@ public class BENetDev extends NetDev {
                 en_Output_QueueMessage(Lastmessage);
                 Lastmessage = processMessage;
                 if(DeBug_SET){
-                    if(Lastmessage.from.getNodeID()==1 && Lastmessage.to.getNodeID()==2){
+                    if(Lastmessage.from.getNodeID()==1 && Lastmessage.to.getNodeID()==3){
                         DebugSet1.add(Lastmessage.FragmentNo);
                     }
                 }

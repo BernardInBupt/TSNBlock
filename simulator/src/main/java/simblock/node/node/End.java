@@ -161,7 +161,7 @@ public abstract class End extends Node {
      */
     public void receiveDataFragment(AbstractMessageTask messageTask) {
         if(DeBug_SET){
-            if(messageTask.from.getNodeID()==1 && messageTask.to.getNodeID()==2){
+            if(messageTask.from.getNodeID()==1 && messageTask.to.getNodeID()==3){
                 DebugSet5.add(messageTask.FragmentNo);
             }
         }

@@ -33,6 +33,7 @@ import static simblock.simulator.Timer.*;
  * The type Abstract message task.
  */
 public class LeaderRaisePBFTProposalTask extends AbstractScheduledTask {
+  public static int  Height = -1;
   public static final long  PBFTBlockInterval = PBFTBLOCKINTERVAL;
   public final long  LeaderRaiseTime;
   /**
@@ -58,6 +59,12 @@ public class LeaderRaisePBFTProposalTask extends AbstractScheduledTask {
       System.out.println("Size: " + DebugSet4.size());
       System.out.println("Size: " + DebugSet5.size());
     }
+    DebugSet1.clear();
+    DebugSet2.clear();
+    DebugSet3.clear();
+    DebugSet4.clear();
+    DebugSet5.clear();
+
 
     //
     // // 计算对称差集
@@ -69,6 +76,12 @@ public class LeaderRaisePBFTProposalTask extends AbstractScheduledTask {
     //
     // System.out.println("Difference:" + symmetricDifference);
     if(((End)this.scheduledNode).getBlock().getHeight() < END_BLOCK_HEIGHT){
+      if(Height == ((End)this.scheduledNode).getBlock().getHeight()){
+        System.out.println("Error Consensus");
+      }
+      Height = ((End)this.scheduledNode).getBlock().getHeight();
+      System.out.println("Height:" + ((End)this.scheduledNode).getBlock().getHeight());
+
       super.run();
       long LeaderRaiseTime = getCurrentTime()+PBFTBlockInterval;
       if(MESSAGESCHEDULEDMODE){

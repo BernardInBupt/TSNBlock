@@ -997,7 +997,7 @@ public class SMR3SchedulingWithQueue {
                                 if(ENABLE_HOP_MEASURE)System.out.println("From:" + r.scheduledRequest.from.getNodeID() + "To:" + r.scheduledRequest.to.getNodeID() + "prevNextDevID: "+ prevNextDevID+ "occupationCycle:"+occupationCycle);
 
                                 r.scheduledRequest.NetDevScheduleCycle.put(prevNextDevID,occupationCycle + (InputQueueDelay + OutputQueueDelay)/PROCESSCYCLE);
-                                
+
                                 // int NextInputQueueDelay = 0;
                                 // if(!FirstFlag && NODE_MAP.get(nextNextDevID).identify() == "NetDev"){
                                 //     nextNextDevID = QUEUEMESSAGESCHEDULED.get(r.phase).get(r.from.getNodeID()).get(r.to.getNodeID()).get(nextNextDevID).toNumber();

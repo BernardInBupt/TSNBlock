@@ -99,7 +99,7 @@ public class SimulationConfiguration {
     // SMR3Scheduling
     public static boolean ENABLE_SCHEDULED_PHASE = false;// 调试调度的起始时间
     public static boolean ENABLE_preDDL_Alert = false;// CQF无法在一个周期内完成传输的超时提醒
-    public static boolean ENABLE_TimePoint = true;// TimePoint计时
+    public static boolean ENABLE_TimePoint = false;// TimePoint计时
     // QueueingLengthPrediction
     public static boolean ENABLE_PREDICTION_MEMORYUSED = false;// 预测时间的内存估计
     public static boolean ENABLE_PREDICTION_CONFIDENCE = true;// 预测时间的概率估计

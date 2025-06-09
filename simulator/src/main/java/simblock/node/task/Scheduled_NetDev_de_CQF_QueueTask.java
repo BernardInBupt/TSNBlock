@@ -18,8 +18,6 @@ package simblock.node.task;
 
 import simblock.node.node.Node;
 
-import static simblock.node.node.BENetDev.DebugSet2;
-import static simblock.node.node.BENetDev.DebugSet3;
 
 /**
  * The type Abstract message task.
@@ -38,9 +36,6 @@ public class Scheduled_NetDev_de_CQF_QueueTask extends AbstractScheduledTask imp
     this.messageTask = messageTask;
     this.OddCycleTransFlag = OddCycleTransFlag;
     this.PreemtingFlag = PreemtingFlag;
-    if(this.messageTask.from.getNodeID()==1 && this.messageTask.to.getNodeID()==2){
-      DebugSet3.add(this.messageTask.FragmentNo);
-    }
   }
 
 

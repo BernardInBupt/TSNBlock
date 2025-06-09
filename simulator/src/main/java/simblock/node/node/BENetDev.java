@@ -9,9 +9,8 @@ import static simblock.math.PoissonProbability.poissonProbability;
 import static simblock.node.node.End.messageScheduled;
 import static simblock.node.routing.AbstractRoutingTable.next;
 import static simblock.settings.SimulationConfiguration.*;
-import static simblock.simulator.Main.MESSAGEQUEUETIME;
+import static simblock.simulator.Main.*;
 import static simblock.simulator.Simulator.addSimulatedResendMesTimes;
-import static simblock.simulator.Main.DEBUGGER_TEXT_FILE;
 import static simblock.simulator.Timer.*;
 import static simblock.simulator.Timer.getCurrentTime;
 
@@ -70,11 +69,7 @@ public class BENetDev extends NetDev {
         this.inputPortLogicQueue.clear();
         this.outputPortLogicQueue.clear();
     }
-    public static Set<Integer> DebugSet1 = new HashSet<>();//用于MTU Debug 接收到的总数
-    public static Set<Integer> DebugSet2 = new HashSet<>();//用于MTU Debug
-    public static Set<Integer> DebugSet3 = new HashSet<>();//用于MTU Debug 接收到的总数
-    public static Set<Integer> DebugSet4 = new HashSet<>();//用于MTU Debug 接收到的总数
-    public static Set<Integer> DebugSet5 = new HashSet<>();//用于MTU Debug 接收到的总数
+
 
 
 
@@ -258,12 +253,6 @@ public class BENetDev extends NetDev {
             }else{
                 en_Output_QueueMessage(Lastmessage);
                 Lastmessage = processMessage;
-                if(DeBug_SET){
-                    if(Lastmessage.from.getNodeID()==1 && Lastmessage.to.getNodeID()==3){
-                        DebugSet1.add(Lastmessage.FragmentNo);
-                    }
-                }
-
                 // if(Lastmessage.getFrom().getNodeID() == 1 && Lastmessage.getTo().getNodeID() == 2)
                 //     System.out.println("Input From: " + Lastmessage.getFrom().getNodeID() + " To: " + Lastmessage.getTo().getNodeID() + "No:" + Lastmessage.FragmentNo);
             }

@@ -27,6 +27,7 @@ import simblock.math.AlgorithmTimePrediction.QueueingLengthPrediction;
 import simblock.math.RealTimeLossLineChart;
 import simblock.math.RealTimeMultiLossLineChart;
 import simblock.math.ScheduleAlgorithms.SMR3SchedulingNoQueue;
+import simblock.math.ScheduleAlgorithms.SMR3SchedulingStable;
 import simblock.node.node.*;
 import simblock.node.structure.Block;
 import simblock.node.structure.PoW_GHOSTBlock;
@@ -45,6 +46,7 @@ import static simblock.math.HeuristicAlgorithms.solution.currentSolution_ForSche
 import static simblock.math.AlgorithmTimePrediction.QueueingLengthPrediction.QUEUEMESSAGESCHEDULED;
 import static simblock.math.AlgorithmTimePrediction.QueueingLengthPrediction.QUEUEMESSAGESCHEDULED_Reset;
 import static simblock.math.ScheduleAlgorithms.SMR3SchedulingNoQueue.*;
+import static simblock.math.ScheduleAlgorithms.SMR3SchedulingStable.*;
 import static simblock.node.node.ElectEnd.*;
 import static simblock.node.node.End.messageScheduled;
 import static simblock.node.node.Node.NODE_MAP;
@@ -80,7 +82,7 @@ public class Main {
     public static long SpareLinkTimes = 0;
     // 正在回传的中断
     public static long DelaySuccessRelayDenyTimes = 0;
-
+    public static Map<Integer,Map<Integer,Set<Integer>>> DebugSetMap = new HashMap<>();//用于MTU Debug 接收到的总数
     /**
      * Whether you use GHOST protocol
      */
@@ -260,6 +262,18 @@ public class Main {
      * The entry point.
      */
     public static void main(String[] args) throws IOException, InterruptedException {
+        // Initial DebugSetMap
+        DebugSetMap.put(1,new HashMap<Integer,Set<Integer>>());
+        DebugSetMap.put(2,new HashMap<Integer,Set<Integer>>());
+        DebugSetMap.put(3,new HashMap<Integer,Set<Integer>>());
+        DebugSetMap.put(4,new HashMap<Integer,Set<Integer>>());
+        DebugSetMap.put(5,new HashMap<Integer,Set<Integer>>());
+        for(int i=1;i<=5;i++){
+            for(int j=1;j<=NUM_OF_NODES;j++){
+                DebugSetMap.get(i).put(j, new HashSet<>());
+            }
+        }
+
         int port = 50051; // 定义服务器监听端口
         RLEnvironmentServer server = null;
         OutFileInitial(BitcoinMode);// 是否随机共识仿真生成的文件不一样
@@ -268,7 +282,7 @@ public class Main {
             OnceFlag = false;
             SimulationEpoch = 1;
             while(SimulationEpoch <= TotalSimulationEpoch){
-                FirstFlag = true;// 第一次预测前 QUEUEMESSAGESCHEDULED为空，要做保护处理
+                SMR3SchedulingNoQueue.FirstFlag = true;// 第一次预测前 QUEUEMESSAGESCHEDULED为空，要做保护处理
                 long start = System.currentTimeMillis();
                 System.out.println("NodeNumber: " + NUM_OF_NODES + "Epoch: " + SimulationEpoch + "  start,start timestamp:"+start);
                 DEBUGGER_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start,start timestamp:"+start);
@@ -327,7 +341,7 @@ public class Main {
                         System.out.println("Error Wrong QUEUEPREDICTMODE Setting NETDEV " + NETDEV);
                     }
                     currentSolution_ForSchedule = bestSolution;// 输出迭代最优解
-                    scheduleProcess();
+                    scheduleProcess(true);
                     MESSAGEQUEUETIME_reset();// 初始化仿真排队时间Map
                     PropagationMain();
                     Loss = QueueTimeLoss(QUEUEMESSAGESCHEDULED, MESSAGEQUEUETIME);
@@ -335,10 +349,19 @@ public class Main {
                 }
                 else{
                     // TODO 当前写法必须要调度，否则传播过程的排队时间寄存器会因为未初始化报错
-                    scheduleProcess();
+                    // scheduleProcess(true);
+                    // MESSAGEQUEUETIME_reset();// 初始化仿真排队时间Map
+                    // PropagationMain();
+                    // for(int i=1;i<=NUM_OF_NODES;i++){
+                    //     NODE_MAP.get(i).reset();
+                    // }
+                    // scheduleProcess(false);
+                    // MESSAGEQUEUETIME_reset();// 初始化仿真排队时间Map
+                    // PropagationMain();
+                    scheduleProcess(false);
+                    scheduleProcess(true);
                     MESSAGEQUEUETIME_reset();// 初始化仿真排队时间Map
                     PropagationMain();
-
                 }
 
 
@@ -635,8 +658,8 @@ public class Main {
 
         // Random distribution of nodes per region
         List<Integer> regionSizeList = generateRegions(REGIONSIZE_DISTRIBUTION, numNodes, true);
-        // regionSizeList.clear();
-        // regionSizeList.add(7);
+        regionSizeList.clear();
+        regionSizeList.add(10);
         // regionSizeList.add(4);
         // regionSizeList.add(3);
         // regionSizeList.add(3);
@@ -771,12 +794,17 @@ public class Main {
     }
 
     //  predict + schedule
-    public static void scheduleProcess(){
+    public static void scheduleProcess(boolean StableFlag){
 
         if(MESSAGESCHEDULEDMODE){// 调度的嵌套矩阵初始化
             long startSchduTime = System.currentTimeMillis();
-            SMR3SchedulingNoQueue.ScheduleMain((int) PBFTBLOCKINTERVAL, true);// 带有调度算法的共识时间预测
-            FirstFlag = false;// 启动时为真，之后不断赋值为false 首次保护
+            if(StableFlag){
+                SMR3SchedulingStable.ScheduleMain((int) PBFTBLOCKINTERVAL, true);// 带有调度算法的共识时间预测
+            }
+            else{
+                SMR3SchedulingNoQueue.ScheduleMain((int) PBFTBLOCKINTERVAL, true);// 带有调度算法的共识时间预测
+            }
+            SMR3SchedulingNoQueue.FirstFlag = false;// 启动时为真，之后不断赋值为false 首次保护
             long endSchedulingTime = System.currentTimeMillis();
             System.out.println("1Total SMR3Scheduling time taken: " + (endSchedulingTime - startSchduTime));
             if(QUEUEPREDICTMODE){

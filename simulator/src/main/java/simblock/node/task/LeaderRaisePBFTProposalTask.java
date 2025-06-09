@@ -21,12 +21,14 @@ import simblock.node.node.*;
 import simblock.node.structure.Block;
 
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
 import static simblock.node.node.BENetDev.*;
 import static simblock.node.node.Node.NODE_MAP;
 import static simblock.settings.SimulationConfiguration.*;
+import static simblock.simulator.Main.DebugSetMap;
 import static simblock.simulator.Timer.*;
 
 /**
@@ -49,21 +51,24 @@ public class LeaderRaisePBFTProposalTask extends AbstractScheduledTask {
   public void run(){
     // *测试节点* //
     if(DeBug_SET){
-      // printSortedSet(DebugSet1);
-      System.out.println("Size: " + DebugSet1.size());
-      // printSortedSet(DebugSet2);
-      System.out.println("Size: " + DebugSet2.size());
-      // printSortedSet(DebugSet1);
-      System.out.println("Size: " + DebugSet3.size());
-      // printSortedSet(DebugSet2);
-      System.out.println("Size: " + DebugSet4.size());
-      System.out.println("Size: " + DebugSet5.size());
+      // --- 2. 打印所有内层 Set 的大小 ---
+      System.out.println("\n--- Print DebugSetMap Size ---");
+      // 遍历第一层 Map (键是 Integer, 值是 Map<Integer, Set<Integer>>)
+      for (Map.Entry<Integer, Map<Integer, Set<Integer>>> outerEntry : DebugSetMap.entrySet()) {
+        Integer phaseId = outerEntry.getKey(); // 获取阶段ID
+        Map<Integer, Set<Integer>> middleMap = outerEntry.getValue(); // 获取第二层 Map
+
+        // 遍历第二层 Map (键是 Integer, 值是 Set<Integer>)
+        for (Map.Entry<Integer, Set<Integer>> innerEntry : middleMap.entrySet()) {
+          Integer groupId = innerEntry.getKey(); // 获取分组ID
+          Set<Integer> debugSet = innerEntry.getValue(); // 获取内层 Set
+
+          // 打印当前 Set 的键（阶段ID, 分组ID）和它的大小
+          System.out.println("Phase ID: " + phaseId + ", Group ID: " + groupId + " -> Set Size: " + debugSet.size());
+          innerEntry.getValue().clear();
+        }
+      }
     }
-    DebugSet1.clear();
-    DebugSet2.clear();
-    DebugSet3.clear();
-    DebugSet4.clear();
-    DebugSet5.clear();
 
 
     //

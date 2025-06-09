@@ -164,12 +164,12 @@ public class ElectEnd extends End {
                 break;
             case 2:
                 // 向其他节点发送Prepare
-                System.out.println("Phase:"+phase+" From:"+message.from.getNodeID()+" To:"+message.to.getNodeID() );
+                if(ENABLE_End_Scheduling)System.out.println("Phase:"+phase+" From:"+message.from.getNodeID()+" To:"+message.to.getNodeID() );
                 packetBroadcast(dataBlock, phase, message);
                 break;
             case 3:
                 // 向其他节点发送Commit
-                System.out.println("Phase:"+phase+" From:"+message.from.getNodeID()+" To:"+message.to.getNodeID() );
+                if(ENABLE_End_Scheduling)System.out.println("Phase:"+phase+" From:"+message.from.getNodeID()+" To:"+message.to.getNodeID() );
                 packetBroadcast(dataBlock, phase, message);
                 break;
         }
@@ -187,6 +187,7 @@ public class ElectEnd extends End {
             if(MESSAGESCHEDULEDMODE){// 调度模式
                 if(messageScheduled.get(phase).get(this.nodeID).get(electNode.getNodeID()).containsKey(this.nodeID)){
                     long ScheduledTime = LeaderRaiseTime+messageScheduled.get(phase).get(this.nodeID).get(electNode.getNodeID()).get(this.nodeID);
+                    if(ENABLE_End_Scheduling)System.out.println("ScheduledTime:"+messageScheduled.get(phase).get(this.nodeID).get(electNode.getNodeID()).get(this.nodeID) + " To:"+electNode.getNodeID()+" ScheduledTime:"+ScheduledTime);
                     if(ScheduledTime < EarliestStartTime){
                         if(ENABLE_HOP_MEASURE)System.out.println("Warn Time-OverTime ToNode:" + electNode.getNodeID() + "\tscheduledTime:" + ScheduledTime + "\tCurrentTime:" + getCurrentTime() + "\tMessage:" + message);
                         if(phase == 2){

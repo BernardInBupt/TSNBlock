@@ -7,17 +7,16 @@ import simblock.node.task.PBFTVoteBlockTask;
 
 import java.util.*;
 
-import static simblock.node.node.BENetDev.*;
 import static simblock.node.node.End.messageScheduled;
 import static simblock.node.task.AbstractMessageTask.getNextRouteNodeID;
 import static simblock.settings.SimulationConfiguration.*;
-import static simblock.simulator.Main.BLOCK_CONSENSUS_TEXT_FILE;
+import static simblock.simulator.Main.DebugSetMap;
 import static simblock.simulator.Timer.*;
 
 public abstract class NetDev extends Node {
     protected final Queue<AbstractMessageTask>[] inputPortQueue;
     protected final Queue<AbstractMessageTask>[] outputPortQueue;
-    protected final Map<Integer, Long> AvailableTransmissionTime = new HashMap<>();
+    protected final Map<Integer, Long> NetDevAvailableTransmissionTime = new HashMap<>();
     protected final Set<Integer> SerialStatus = new HashSet<>();// 序列化状态 安排序列化置入，完成后发生移除PortID。
 
     public NetDev(int nodeID, int regionID, String routingTableName, int numConnection) {
@@ -39,7 +38,7 @@ public abstract class NetDev extends Node {
         Queue<AbstractMessageTask>[] tempOutputPortQueue = (Queue<AbstractMessageTask>[]) new LinkedList<?>[PORTQUEUESIZE];
         for (int i = 0; i < PORTQUEUESIZE; i++) {
             tempOutputPortQueue[i] = new LinkedList<AbstractMessageTask>();
-            AvailableTransmissionTime.put(i, 0L);
+            NetDevAvailableTransmissionTime.put(i, 0L);
         }
         outputPortQueue = tempOutputPortQueue;
     }
@@ -70,11 +69,12 @@ public abstract class NetDev extends Node {
         long ScheduleTime = getCurrentTime();
         int PortID = ((NetDevCoreTable)this.routingTable).nodeMacPortMap.get(nextNodeID);
         SerialStatus.remove(PortID);
-        if(AvailableTransmissionTime.get(PortID) > ScheduleTime){
-            ScheduleTime = AvailableTransmissionTime.get(PortID);
-            AvailableTransmissionTime.put(PortID, AvailableTransmissionTime.get(PortID) + TransmissionDelay);
+        System.out.println("Sending PortID:" + PortID + " At " + getCurrentTime());
+        if(NetDevAvailableTransmissionTime.get(PortID) > ScheduleTime){
+            ScheduleTime = NetDevAvailableTransmissionTime.get(PortID);
+            NetDevAvailableTransmissionTime.put(PortID, NetDevAvailableTransmissionTime.get(PortID) + TransmissionDelay);
         }else{
-            AvailableTransmissionTime.put(PortID, ScheduleTime  + TransmissionDelay);
+            NetDevAvailableTransmissionTime.put(PortID, ScheduleTime  + TransmissionDelay);
         }
        // if(message.from.getNodeID()==2 && message.to.getNodeID()==1){
        //     System.out.println("Forwarding: "+ this.getNodeID() +" No:" + message.FragmentNo);
@@ -90,11 +90,6 @@ public abstract class NetDev extends Node {
         // }
         putScheduledMesTask(message, ScheduleTime, TransmissionDelay);// 第N个分片
         // System.out.println(this.nodeID + "NODEID Send,Phase:"+ ((PBFTVoteBlockTask) message).getPhase()+ " From:" +message.getFrom().getNodeID()+" To:"+ message.getTo().getNodeID() + " Arrived Time:" + (getCurrentTime()+Duration));
-        if(DeBug_SET){
-            if(message.from.getNodeID()==1 && message.to.getNodeID()==3){
-                DebugSet4.add(message.FragmentNo);
-            }
-        }
         // if(message.getFrom().getNodeID() == 1 && message.getTo().getNodeID() == 2)
             // System.out.println("Send From: " + message.getFrom().getNodeID() + " To: " + message.getTo().getNodeID() + "No:" + message.FragmentNo + "Time:" + (getCurrentTime()+Duration));
     }

@@ -95,7 +95,8 @@ public class SimulationConfiguration {
     public static boolean ENABLE_CQF_QUEUE_DEBUGGERLOG = false;// CQF输入输出转移时的队列信息
     public static boolean ENABLE_CQF_WARNING = false;// 提起任务
     public static boolean ENABLE_HOP_MEASURE = false;// 比较调度和实际时间
-    public static boolean DeBug_SET = true;
+    public static boolean ENABLE_End_Scheduling = false;// 节点实际发送时间
+    public static boolean DeBug_SET = false;
     // SMR3Scheduling
     public static boolean ENABLE_SCHEDULED_PHASE = false;// 调试调度的起始时间
     public static boolean ENABLE_preDDL_Alert = false;// CQF无法在一个周期内完成传输的超时提醒
@@ -114,6 +115,7 @@ public class SimulationConfiguration {
             ENABLE_CQF_QUEUE_DEBUGGERLOG = false;// CQF测试信息
             ENABLE_CQF_WARNING = false;// 提起任务
             ENABLE_HOP_MEASURE = false;// 比较调度和实际时间
+            ENABLE_End_Scheduling = false;// 节点实际发送时间
             DeBug_SET = false;
             // SMR3Scheduling
             ENABLE_SCHEDULED_PHASE = false;// 调试调度的起始时间

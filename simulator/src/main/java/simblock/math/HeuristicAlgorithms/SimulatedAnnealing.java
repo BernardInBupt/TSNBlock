@@ -42,12 +42,12 @@ public class SimulatedAnnealing {
         experimentSolution.MessageList = HighPriorityMessageList;
         //实验组
         currentSolution_ForSchedule = experimentSolution;
-        scheduleProcess();
+        scheduleProcess(true);
         MESSAGEQUEUETIME_reset();
         PropagationMain();// 仿真
         PBFTLog();// 打印
         HotResetSimulator();// 重启
-        scheduleProcess();
+        scheduleProcess(true);
         MESSAGEQUEUETIME_reset();
         PropagationMain();// 仿真
         PBFTLog();// 打印
@@ -65,7 +65,7 @@ public class SimulatedAnnealing {
         // 初始温度
         double temperature = initialTemperature;
         currentSolution_ForSchedule = iterativeSolution;
-        scheduleProcess();
+        scheduleProcess(true);
         MESSAGEQUEUETIME_reset();
         PropagationMain();// 仿真
         PBFTLog();// 打印
@@ -90,7 +90,7 @@ public class SimulatedAnnealing {
             // TODO SlotDuration也作为solution
 
             currentSolution_ForSchedule = iterativeSolution.nextSolution();
-            scheduleProcess();// QUEUEMESSAGESCHEDULED
+            scheduleProcess(true);// QUEUEMESSAGESCHEDULED
 
             // 如果新解比当前解好，则直接接受新解
             // TODO Loss的相反数就是Energy

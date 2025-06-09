@@ -9,8 +9,6 @@ import simblock.node.task.*;
 
 import java.util.*;
 
-import static simblock.node.node.BENetDev.DebugSet4;
-import static simblock.node.node.BENetDev.DebugSet5;
 import static simblock.settings.SimulationConfiguration.*;
 import static simblock.simulator.Main.*;
 import static simblock.simulator.Timer.*;
@@ -22,7 +20,7 @@ public abstract class End extends Node {
      */
     public final static Map<Integer,Map<Integer, Map<Integer, Map<Integer, Integer>>>>messageScheduled = new HashMap<Integer,Map<Integer, Map<Integer, Map<Integer, Integer>>>>();
     // 最近可用传输时间。在该时间采用空闲的传输带宽。
-    public long AvailableTransmissionTime = 0;
+    public long EndAvailableTransmissionTime = 0L;
 
     // /**
     //  * 调度指令是否抵达。MESSAGESCHEDULEDMODE = True代表启动调度。
@@ -140,19 +138,19 @@ public abstract class End extends Node {
         SendShift += EndMTUTransmissionDelay;
         long ScheduleTime = FragementTime + SendShift;
         // 如果安排时间不能传输，则修改调度时间
-        if(AvailableTransmissionTime > ScheduleTime){
-            ScheduleTime = AvailableTransmissionTime;
-            AvailableTransmissionTime += EndMTUTransmissionDelay;
+        if(EndAvailableTransmissionTime > ScheduleTime){
+            ScheduleTime = EndAvailableTransmissionTime;
+            EndAvailableTransmissionTime += EndMTUTransmissionDelay;
         }else{
-            AvailableTransmissionTime = ScheduleTime;
+            EndAvailableTransmissionTime = ScheduleTime;
         }
         putScheduledMesTask(messageTask, ScheduleTime, TransmissionDelay);// 第一个分片
         for(int i = 2; i <= messageTask.TotalFragment; i++) {
             AbstractMessageTask messageTaskFragment = messageTask.clone();
             messageTaskFragment.FragmentSource = messageTask;
             messageTaskFragment.FragmentNo = i;
-            AvailableTransmissionTime += EndMTUTransmissionDelay;// 先占有再发送
-            putScheduledMesTask(messageTaskFragment, AvailableTransmissionTime, TransmissionDelay);// 第N个分片
+            EndAvailableTransmissionTime += EndMTUTransmissionDelay;// 先占有再发送
+            putScheduledMesTask(messageTaskFragment, EndAvailableTransmissionTime, TransmissionDelay);// 第N个分片
         }
     }
     /**
@@ -161,8 +159,8 @@ public abstract class End extends Node {
      */
     public void receiveDataFragment(AbstractMessageTask messageTask) {
         if(DeBug_SET){
-            if(messageTask.from.getNodeID()==1 && messageTask.to.getNodeID()==3){
-                DebugSet5.add(messageTask.FragmentNo);
+            if(messageTask.from.getNodeID()==1 && ((PBFTVoteBlockTask)messageTask).getPhase() == 1){
+                DebugSetMap.get(5).get(messageTask.to.getNodeID()).add(messageTask.FragmentNo);
             }
         }
         // if(messageTask.getFrom().getNodeID() == 1 && messageTask.getTo().getNodeID() == 2)

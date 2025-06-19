@@ -359,7 +359,7 @@ public class Main {
                     // MESSAGEQUEUETIME_reset();// 初始化仿真排队时间Map
                     // PropagationMain();
                     scheduleProcess(false);
-                    scheduleProcess(true);
+                    // scheduleProcess(true);
                     MESSAGEQUEUETIME_reset();// 初始化仿真排队时间Map
                     PropagationMain();
                 }

@@ -161,28 +161,18 @@ public class BENetDev extends NetDev {
                 }
             }
         }
-        else if(QUEUENETDEVMODE == "SINGLE"){
-            if(InputProcessStatus ==false && inputPortLogicQueue.isEmpty()){
-                setInputProcessStatus(true);// 该布尔值确定了处理数据包的链式过程，如果为真则正在处理于是进入排队池等待，处理完成的触发器
-                if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("message EnInputQueue:"+ message + "CurrentTime:" + getCurrentTime());
+        else if(QUEUENETDEVMODE == "SINGLE") {
+            if (ENABLE_HOP_MEASURE)
+                DEBUGGER_TEXT_FILE.println("message EnInputQueue:" + message + "CurrentTime:" + getCurrentTime());
+            //congestion
+            if (ENABLE_INPUTPORT_CONGESTION && inputPortLogicQueue.size() >= PORTQUEUELENGTHLIMIT) {
+                if (ENABLE_CONGESTION_WARNING) DEBUGGER_TEXT_FILE.println("WARNING CONGESTION message:" + message);
+                reTransmission(message);
+            } else {
                 processMessage(message);
-                // TODO 忘记意义了
-                // if(scheduleMessage()!=null){
-                //     System.out.println("Error");
-                // }
-            }
-            // Queue
-            else{
-                //congestion
-                if(ENABLE_INPUTPORT_CONGESTION && inputPortLogicQueue.size() >= PORTQUEUELENGTHLIMIT){
-                    if(ENABLE_CONGESTION_WARNING)DEBUGGER_TEXT_FILE.println("WARNING CONGESTION message:"+ message);
-                    reTransmission(message);
-                }
-                else{
-                    inputPortLogicQueue.add(message);
-                    if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("message EnInputQueue:"+ message + "CurrentTime:" + getCurrentTime());
+                if (ENABLE_HOP_MEASURE)
+                    DEBUGGER_TEXT_FILE.println("message EnInputQueue:" + message + "CurrentTime:" + getCurrentTime());
 
-                }
             }
         }
     }
@@ -261,26 +251,27 @@ public class BENetDev extends NetDev {
         //     ProcessNum --;
         // }
         // putTask(new Scheduled_NetDev_ProcessTask(this, delay, getCurrentTime()+delay, Lastmessage));
-        AvailableProcessThread --;
-        int ServerTime = (int) Math.ceil(ExponentialGenerator.generateExponential(Lambda));
-        putTask(new Scheduled_NetDev_ProcessTask(this, ServerTime, getCurrentTime()+ServerTime, message));
         if(AvailableProcessThread != 0){
-            AbstractMessageTask scheduleMessage = scheduleMessage();// 下一个处理的数据包
-            if(scheduleMessage==null){
-                setInputProcessStatus(false);
-            }
-            else{
-                processMessage(scheduleMessage);
-            }
+            AvailableProcessThread --;
+            int ServerTime = (int) Math.ceil(ExponentialGenerator.generateExponential(Lambda));
+            putTask(new Scheduled_NetDev_ProcessTask(this, ServerTime, getCurrentTime()+ServerTime, message));
+        }else{
+            inputPortLogicQueue.add(message);
+            System.out.println("EnQueue: " + inputPortLogicQueue + "Message:" + message);
         }
-
-
-
     }
     // TODO 待验证代码////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
     public void doScheduledNetDevProcessTask(AbstractScheduledTask task){
         en_Output_QueueMessage(((Scheduled_NetDev_ProcessTask) task).messageTask);
+        AvailableProcessThread ++;
+        if(!inputPortLogicQueue.isEmpty()){
+            AbstractMessageTask scheduleMessage = scheduleMessage();// 下一个处理的数据包
+            if(scheduleMessage != null){
+                processMessage(scheduleMessage);
+                System.out.println("DeQueue: " + inputPortLogicQueue + "Message:" + scheduleMessage);
+            }
+        }
     }
     /**
      * 入出队列的预操作 比如排队实际记录

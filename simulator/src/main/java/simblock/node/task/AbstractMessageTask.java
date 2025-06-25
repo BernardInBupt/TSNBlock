@@ -85,7 +85,7 @@ public abstract class AbstractMessageTask extends Task implements Cloneable {
 
   @Override
   public String toString() {
-    return "from: " + this.from.getNodeID() + " to: " + this.to.getNodeID();
+    return "from: " + this.from.getNodeID() + " to: " + this.to.getNodeID() + "No: " + this.FragmentNo;
   }
 
   /**

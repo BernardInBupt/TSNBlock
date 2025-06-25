@@ -66,6 +66,6 @@ public abstract class PBFTVoteTask extends AbstractMessageTask {
   }
   @Override
   public String toString() {
-    return "from: " + this.from.getNodeID() + " to: " + this.to.getNodeID() + " phase: " + this.phase;
+    return super.toString() + " phase: " + this.phase;
   }
 }

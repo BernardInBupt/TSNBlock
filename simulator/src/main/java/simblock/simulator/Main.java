@@ -24,6 +24,7 @@ package simblock.simulator;
 
 import com.yourcompany.rl.RLEnvironmentServer;
 import simblock.math.AlgorithmTimePrediction.QueueingLengthPrediction;
+import simblock.math.ExponentialProbablility;
 import simblock.math.RealTimeLossLineChart;
 import simblock.math.RealTimeMultiLossLineChart;
 import simblock.math.ScheduleAlgorithms.SMR3SchedulingNoQueue;
@@ -186,6 +187,7 @@ public class Main {
     // Initial block height, we stop at END_BLOCK_HEIGHT
     public static int currentBlockHeight = 1;
     public static boolean IsMaxChain = false;
+    public static final ExponentialProbablility ExponentialGenerator = new ExponentialProbablility();
     /**
      * How much is The unclePayment.
      *

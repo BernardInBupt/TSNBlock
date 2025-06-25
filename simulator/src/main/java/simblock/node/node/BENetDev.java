@@ -16,6 +16,8 @@ import static simblock.simulator.Timer.getCurrentTime;
 
 public class BENetDev extends NetDev {
     final int BandWidth = BANDWIDTH;
+    private int AvailableProcessThread = NETDEVPROCESSTHREAD;
+    private long AvailableProcessTime = -1;
     private boolean InputProcessStatus = false;
     private boolean OutputProcessStatus = false;
     public void setInputProcessStatus(boolean inputProcessStatus) {
@@ -224,87 +226,61 @@ public class BENetDev extends NetDev {
      */
     public void processMessage(AbstractMessageTask message) {
         if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("message DeInputQueue:"+ message + "CurrentTime:" + getCurrentTime());
-        // 代码1 该代码有高概率冒险
-        int ProcessNum = 0;
-        int ServerIndex = 1;
-        int delay = 0;
-        while(ProcessNum == 0){
-            while(ServerIndex <= NETDEVPROCESSTHREAD){
-                double r = Math.random();
-                int randomProcessNum = 0;//本次处理的量
-                double SumProbability = poissonProbability(Lambda,0,1);
-                while(r > SumProbability){
-                    ProcessNum ++;
-                    randomProcessNum++;
-                    SumProbability += poissonProbability(Lambda,randomProcessNum,1);
-                }
-                ServerIndex ++ ;
-            }
-            ServerIndex = 1;
-            delay ++;
-        }
-        // 最后一次要链式处理，以关闭出队轮询
-
-        AbstractMessageTask Lastmessage = message;
-        while(ProcessNum > 0) {
-            AbstractMessageTask processMessage = scheduleMessage();// 下一个处理的数据包
-            if(processMessage==null){
-                break;
-            }else{
-                en_Output_QueueMessage(Lastmessage);
-                Lastmessage = processMessage;
-                // if(Lastmessage.getFrom().getNodeID() == 1 && Lastmessage.getTo().getNodeID() == 2)
-                //     System.out.println("Input From: " + Lastmessage.getFrom().getNodeID() + " To: " + Lastmessage.getTo().getNodeID() + "No:" + Lastmessage.FragmentNo);
-            }
-            ProcessNum --;
-        }
-        putTask(new Scheduled_NetDev_ProcessTask(this, delay, getCurrentTime()+delay, Lastmessage));
-
-
-        //代码2 该代码有低概率冒险
-        // double r = Math.random();
-        // double aPoissonProbability = poissonProbability(Lambda,1,1);
-        // int delay = 1;
-        // // 空处理
-        // while(r < poissonProbability(Lambda,0,1)){
-        //     r = Math.random();
-        //     delay ++;
-        // }
-        // // 第一次处理要链式处理，以关闭出队轮询
-        // putTask(new Scheduled_NetDev_ProcessTask(this, delay, getCurrentTime()+delay, message));
-        // // 第二次处理不要链式处理
-        // int randomProcessNum = 2;//本次处理的量
-        // double SumProbability = poissonProbability(Lambda,0,1) + poissonProbability(Lambda,1,1) +
-        //         poissonProbability(Lambda,2,1);
-        // if(SumProbability>0 && SumProbability<= 1.0) {
-        //     while(r > SumProbability){
-        //         AbstractMessageTask scheduleMessage = scheduleMessage();// 下一个处理的数据包
-        //         if(scheduleMessage==null){
-        //             break;
-        //         }else{
-        //             en_Output_QueueMessage(scheduleMessage);
+        // // 代码1 该代码有高概率冒险
+        // int ProcessNum = 0;
+        // int ServerIndex = 1;
+        // int delay = 0;
+        // while(ProcessNum == 0){
+        //     while(ServerIndex <= NETDEVPROCESSTHREAD){
+        //         double r = Math.random();
+        //         int randomProcessNum = 0;//本次处理的量
+        //         double SumProbability = poissonProbability(Lambda,0,1);
+        //         while(r > SumProbability){
+        //             ProcessNum ++;
         //             randomProcessNum++;
         //             SumProbability += poissonProbability(Lambda,randomProcessNum,1);
         //         }
+        //         ServerIndex ++ ;
         //     }
+        //     ServerIndex = 1;
+        //     delay ++;
         // }
-        // else {
-        //     System.out.println("Error Setting");
+        // // 最后一次要链式处理，以关闭出队轮询
+        //
+        // AbstractMessageTask Lastmessage = message;
+        // while(ProcessNum > 0) {
+        //     AbstractMessageTask processMessage = scheduleMessage();// 下一个处理的数据包
+        //     if(processMessage==null){
+        //         break;
+        //     }else{
+        //         en_Output_QueueMessage(Lastmessage);
+        //         Lastmessage = processMessage;
+        //         // if(Lastmessage.getFrom().getNodeID() == 1 && Lastmessage.getTo().getNodeID() == 2)
+        //         //     System.out.println("Input From: " + Lastmessage.getFrom().getNodeID() + " To: " + Lastmessage.getTo().getNodeID() + "No:" + Lastmessage.FragmentNo);
+        //     }
+        //     ProcessNum --;
         // }
+        // putTask(new Scheduled_NetDev_ProcessTask(this, delay, getCurrentTime()+delay, Lastmessage));
+        AvailableProcessThread --;
+        int ServerTime = (int) Math.ceil(ExponentialGenerator.generateExponential(Lambda));
+        putTask(new Scheduled_NetDev_ProcessTask(this, ServerTime, getCurrentTime()+ServerTime, message));
+        if(AvailableProcessThread != 0){
+            AbstractMessageTask scheduleMessage = scheduleMessage();// 下一个处理的数据包
+            if(scheduleMessage==null){
+                setInputProcessStatus(false);
+            }
+            else{
+                processMessage(scheduleMessage);
+            }
+        }
+
+
 
     }
     // TODO 待验证代码////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
     public void doScheduledNetDevProcessTask(AbstractScheduledTask task){
         en_Output_QueueMessage(((Scheduled_NetDev_ProcessTask) task).messageTask);
-        AbstractMessageTask scheduleMessage = scheduleMessage();// 下一个处理的数据包
-
-        if(scheduleMessage==null){
-            setInputProcessStatus(false);
-        }
-        else{
-            processMessage(scheduleMessage);
-        }
     }
     /**
      * 入出队列的预操作 比如排队实际记录

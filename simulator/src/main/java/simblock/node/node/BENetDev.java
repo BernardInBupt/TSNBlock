@@ -6,6 +6,7 @@ import simblock.node.task.*;
 import java.util.*;
 
 import static simblock.math.PoissonProbability.poissonProbability;
+import static simblock.node.node.ElectEnd.AddOverTimeTimes;
 import static simblock.node.node.End.messageScheduled;
 import static simblock.node.routing.AbstractRoutingTable.next;
 import static simblock.settings.SimulationConfiguration.*;
@@ -15,6 +16,7 @@ import static simblock.simulator.Timer.*;
 import static simblock.simulator.Timer.getCurrentTime;
 
 public class BENetDev extends NetDev {
+    public static List<Integer> ServerTimeSet = new ArrayList<>();
     final int BandWidth = BANDWIDTH;
     private int AvailableProcessThread = NETDEVPROCESSTHREAD;
     private long AvailableProcessTime = -1;
@@ -77,7 +79,6 @@ public class BENetDev extends NetDev {
 
     /**
      * 接收的时间
-     *
      * @param message the message
      */
     public void receiveMessage(AbstractMessageTask message) {
@@ -100,14 +101,14 @@ public class BENetDev extends NetDev {
         if(ENABLE_HOP_MEASURE&&MESSAGESCHEDULEDMODE)if(message instanceof PBFTVoteBlockTask){
             int ScheduledTime = messageScheduled.get(((PBFTVoteBlockTask) message).getPhase()).get(message.getFrom().getNodeID()).get(message.getTo().getNodeID()).
                     get(this.nodeID);
-            if(ScheduledTime < (getCurrentTime()%PBFTBLOCKINTERVAL)){
-                System.out.println("Warn Time-OverTime scheduledTime:" + ScheduledTime + "\tCurrentTime:" + getCurrentTime());
-                // AddOverTimeTimes() ;
+            if(ScheduledTime < (getCurrentTime() - ((PBFTVoteBlockTask) message).RaiseTime)){
+                HOPMEASURE_TEXT_FILE.println("Warn Time-OverTime " + "Node:" + this.nodeID + "Received PBFTVoteBlockTask at" + ScheduledTime + "\tCurrentTime:" + getCurrentTime() + "\tMessage:"+message);
+                AddOverTimeTimes() ;
             }
-            System.out.println("NODEID:" + this.nodeID + "Receive PBFTVoteBlockTask at" + ScheduledTime + "CurrentTime Is" + getCurrentTime()%PBFTBLOCKINTERVAL);
+            HOPMEASURE_TEXT_FILE.println(this.nodeID + "NODEID,Phase:"+ ((PBFTVoteBlockTask) message).getPhase()+ " From:" +message.getFrom().getNodeID()+" To:"+ message.getTo().getNodeID() + " Received CurrentTime Is" + getCurrentTime() + " Schedule:" + ScheduledTime);
+
         }
         putTask(new Scheduled_NetDev_en_Input_QueueTask(this, ReceptionDelay, getCurrentTime()+ReceptionDelay, message));
-
     }
     public void doScheduledNetDevenInputQueueTask(Scheduled_NetDev_en_Input_QueueTask task){
         AbstractMessageTask message = task.messageTask;
@@ -253,11 +254,13 @@ public class BENetDev extends NetDev {
         // putTask(new Scheduled_NetDev_ProcessTask(this, delay, getCurrentTime()+delay, Lastmessage));
         if(AvailableProcessThread != 0){
             AvailableProcessThread --;
-            int ServerTime = (int) Math.ceil(ExponentialGenerator.generateExponential(Lambda));
+            int ServerTime = (int) Math.floor(ExponentialGenerator.generateExponential(Lambda));
+            ServerTime = NETDEVPROCESSDURATION;
+            ServerTimeSet.add(ServerTime);
             putTask(new Scheduled_NetDev_ProcessTask(this, ServerTime, getCurrentTime()+ServerTime, message));
         }else{
             inputPortLogicQueue.add(message);
-            System.out.println("EnQueue: " + inputPortLogicQueue + "Message:" + message);
+            System.out.println("EnQueue: " + inputPortLogicQueue.size() + "Message:" + message);
         }
     }
     // TODO 待验证代码////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -269,7 +272,7 @@ public class BENetDev extends NetDev {
             AbstractMessageTask scheduleMessage = scheduleMessage();// 下一个处理的数据包
             if(scheduleMessage != null){
                 processMessage(scheduleMessage);
-                System.out.println("DeQueue: " + inputPortLogicQueue + "Message:" + scheduleMessage);
+                System.out.println("DeQueue: " + inputPortLogicQueue.size() + "Message:" + scheduleMessage);
             }
         }
     }

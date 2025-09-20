@@ -80,9 +80,13 @@ public abstract class NetDev extends Node {
        //     System.out.println("Forwarding: "+ this.getNodeID() +" No:" + message.FragmentNo);
        // }
         if(ENABLE_HOP_MEASURE&&MESSAGESCHEDULEDMODE)if(message instanceof PBFTVoteBlockTask){
-            int scheduletime = messageScheduled.get(((PBFTVoteBlockTask) message).getPhase()).get(message.getFrom().getNodeID()).get(message.getTo().getNodeID()).
-                    get(this.nodeID);
-            System.out.println(this.nodeID + "NODEID Send,Phase:"+ ((PBFTVoteBlockTask) message).getPhase()+ " From:" +message.getFrom().getNodeID()+" To:"+ message.getTo().getNodeID() + " CurrentTime Is" + getCurrentTime());
+            if(message.FragmentNo == message.TotalFragment){
+                int scheduletime = messageScheduled.get(((PBFTVoteBlockTask) message).getPhase()).get(message.getFrom().getNodeID()).get(message.getTo().getNodeID()).
+                        get(this.nodeID);
+                HOPMEASURE_TEXT_FILE.println(this.nodeID + "NODEID,Phase:"+ ((PBFTVoteBlockTask) message).getPhase()+ " From:" +message.getFrom().getNodeID()+" To:"+ message.getTo().getNodeID() + "Send  CurrentTime Is" + getCurrentTime() + " Schedule:" + scheduletime);
+            }else{
+                HOPMEASURE_TEXT_FILE.println(this.nodeID + "NODEID,Phase:"+ ((PBFTVoteBlockTask) message).getPhase()+ " From:" +message.getFrom().getNodeID()+" To:"+ message.getTo().getNodeID() + "Send  CurrentTime Is" + getCurrentTime() + " No:" + message.FragmentNo);
+            }
         }
         message.goToNextRouteNode();// 转发
         // if(((PBFTVoteBlockTask) message).getPhase() == 3){

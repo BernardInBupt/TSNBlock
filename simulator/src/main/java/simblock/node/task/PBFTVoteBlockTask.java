@@ -51,8 +51,8 @@ public class PBFTVoteBlockTask extends PBFTVoteTask {
    * @param block       the parent
    * @param processDuration       the process Duration
    */
-  public PBFTVoteBlockTask(ElectEnd from, ElectEnd to, Block block, Integer processDuration, Integer phase) {
-    super(from, to, block, processDuration, phase);
+  public PBFTVoteBlockTask(ElectEnd from, ElectEnd to, Block block, Integer processDuration, Integer phase, long RaiseTime) {
+    super(from, to, block, processDuration, phase, RaiseTime);
     this.block = block;
   }
   @Override

@@ -57,6 +57,7 @@ BUPT E-mail: a1696179007@163.com
 >出错Exception in thread "main" java.lang.ClassFormatError: Incompatible magic value 0 in class file simblock/node/task/Task
 >
 >使用 gradle clean build
+# 启用训练器
 ### done==true表示收敛
 ### cd gPRCDemo/java-rl-env-server/
 ### gradle runGrpcServer
@@ -69,6 +70,6 @@ BUPT E-mail: a1696179007@163.com
 ### gradle generateProto java编译
 ### python 编译
 ### python -m grpc_tools.protoc -I./simulator/src/main/proto --python_out=./python-rl-agent/python_src --grpc_python_out=./python-rl-agent/python_src env.proto 
-### python -m pip install --upgrade pip  pip路径更新
+### python -m pip install --upgrade pip  pip路径更新(可能没用)
 ### pip freeze > requirements.txt
 ### pip install -r requirements.txt

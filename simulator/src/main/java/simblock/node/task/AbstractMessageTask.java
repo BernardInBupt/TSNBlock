@@ -151,7 +151,7 @@ public abstract class AbstractMessageTask extends Task implements Cloneable {
     //   System.out.println("Error:experienceDuration with True parameter");
     // }
     int Duration = (int) (getDistance(oldPosition, NextPosition) + RandomDelay);
-    if(ENABLE_HOP_MEASURE)System.out.println("oldPosition"+oldPosition.getNodeID()+"NextPosition"+NextPosition.getNodeID()+ "Duration:" + Duration + "Message:" + this);
+    // if(ENABLE_HOP_MEASURE)System.out.println("oldPosition"+oldPosition.getNodeID()+"NextPosition"+NextPosition.getNodeID()+ "Duration:" + Duration + "Message:" + this);
     return Duration;
   }
 
@@ -196,7 +196,7 @@ public abstract class AbstractMessageTask extends Task implements Cloneable {
 
   /**
    * 送入下一个节点，修改selfNode
-   * 发生在，End,NetDev发送时
+   * 发生在，End,NetDev转发时
    */
   public void goToNextRouteNode() {
     this.sendNode = this.selfNode;

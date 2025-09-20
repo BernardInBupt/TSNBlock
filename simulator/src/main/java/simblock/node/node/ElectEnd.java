@@ -1,4 +1,5 @@
 package simblock.node.node;
+import simblock.math.AlgorithmTimePrediction.QueueingLengthPrediction;
 import simblock.math.ScheduleAlgorithms.SMR3SchedulingNoQueue;
 import simblock.node.structure.*;
 import simblock.node.consensus.AbstractConsensusAlgo;
@@ -11,6 +12,7 @@ import static simblock.math.ScheduleAlgorithms.SMR3SchedulingNoQueue.BlockPreTim
 import static simblock.node.routing.AbstractRoutingTable.getDistance;
 import static simblock.node.task.LeaderRaisePBFTProposalTask.PBFTBlockInterval;
 import static simblock.settings.SimulationConfiguration.*;
+import static simblock.simulator.Main.DebugSetMap;
 import static simblock.simulator.Timer.*;
 import static simblock.simulator.Main.DEBUGGER_TEXT_FILE;
 
@@ -43,7 +45,6 @@ public class ElectEnd extends End {
     public static final Integer ProcessVoteTradeOff = PROCESSVOTETRADEOFF;// 验证选票的时间
     public final Map<DataBlock, Map<Integer,Integer>>theVoteCount = new HashMap<>();// 块-阶段-选票数
     public final HashSet<PBFTVoteBlockTask> theVoteBlockTasksWAITingPrimary = new HashSet<>();// 提前抵达选票缓存
-    public static long LeaderRaiseTime = 0;
     public static long OverTimeTimes = 0;
     /**
      * Instantiates a new Node.
@@ -74,15 +75,17 @@ public class ElectEnd extends End {
         Block genesis = this.consensusAlgo.genesisBlock();
         this.raiseProposal(genesis);
         long LeaderRaiseTime = getCurrentTime()+PBFTBlockInterval;
-        if(MESSAGESCHEDULEDMODE){
-            LeaderRaiseTime = (getCurrentTime()+PBFTBlockInterval) + (CYCLE-((getCurrentTime()+PBFTBlockInterval)%CYCLE));
-            putTaskAbsoluteTime(new LeaderRaisePBFTProposalTask(this, 0, getCurrentTime(), LeaderRaiseTime), LeaderRaiseTime);
-            if((LeaderRaiseTime)%CYCLE != 0){
-                System.out.println("CYCLE ERROR");
+        if(Block_Consensus_Mode == "FIXED_INTERVAL"){
+            if(MESSAGESCHEDULEDMODE){
+                LeaderRaiseTime = (getCurrentTime()+PBFTBlockInterval) + (CYCLE-((getCurrentTime()+PBFTBlockInterval)%CYCLE));
+                putTaskAbsoluteTime(new LeaderRaisePBFTProposalTask(this, 0, getCurrentTime(), LeaderRaiseTime), LeaderRaiseTime);
+                if((LeaderRaiseTime)%CYCLE != 0){
+                    System.out.println("CYCLE ERROR");
+                }
+                // System.out.println("LeaderRaiseTime:" + (((getCurrentTime()-getCurrentTime()%PBFTBlockInterval+PBFTBlockInterval) + (CYCLE-((getCurrentTime()+PBFTBlockInterval)%CYCLE)))));
+            }else{
+                putTaskAbsoluteTime(new LeaderRaisePBFTProposalTask(this, 0, getCurrentTime(), LeaderRaiseTime),LeaderRaiseTime);
             }
-            // System.out.println("LeaderRaiseTime:" + (((getCurrentTime()-getCurrentTime()%PBFTBlockInterval+PBFTBlockInterval) + (CYCLE-((getCurrentTime()+PBFTBlockInterval)%CYCLE)))));
-        }else{
-            putTaskAbsoluteTime(new LeaderRaisePBFTProposalTask(this, 0, getCurrentTime(), LeaderRaiseTime),LeaderRaiseTime);
         }
     }
     /**
@@ -92,7 +95,7 @@ public class ElectEnd extends End {
      */
     public void receiveBlock(Block block) {
         if(true == acceptedBlock.contains(block)){// 再次收到区块
-            DEBUGGER_TEXT_FILE.println("WARN Why Tell Me TWICE");
+            DEBUGGER_TEXT_FILE.println("Error Why Tell Me TWICE");
             return;
         }
         acceptedBlock.add(block);
@@ -155,6 +158,7 @@ public class ElectEnd extends End {
         switch (phase) {
             case 1:
                 // 向其他节点发送Pre-Prepare
+                if(ENABLE_End_Scheduling)System.out.println("Start Phase:"+phase);
                 packetBroadcast(dataBlock, phase, message);
                 receivedBlock.add((Block) dataBlock);
                 Map<Integer, Integer> tempPhase = new HashMap<>();
@@ -164,17 +168,23 @@ public class ElectEnd extends End {
                 break;
             case 2:
                 // 向其他节点发送Prepare
-                if(ENABLE_End_Scheduling)System.out.println("Phase:"+phase+" From:"+message.from.getNodeID()+" To:"+message.to.getNodeID() );
+                if(ENABLE_End_Scheduling)System.out.println("Start Phase:"+phase+" From:"+message.from.getNodeID()+" To:"+message.to.getNodeID());
                 packetBroadcast(dataBlock, phase, message);
                 break;
             case 3:
                 // 向其他节点发送Commit
-                if(ENABLE_End_Scheduling)System.out.println("Phase:"+phase+" From:"+message.from.getNodeID()+" To:"+message.to.getNodeID() );
+                if(ENABLE_End_Scheduling)System.out.println("Start Phase:"+phase+" From:"+message.from.getNodeID()+" To:"+message.to.getNodeID() );
                 packetBroadcast(dataBlock, phase, message);
                 break;
         }
     }
     private void packetBroadcast(DataBlock dataBlock, Integer phase, PBFTVoteBlockTask message){
+        long RaiseTime;
+        if(message == null){// pp阶段是没有前置消息
+            RaiseTime = getCurrentTime();
+        }else {
+            RaiseTime = message.RaiseTime;
+        }
         // 寻找全部其他节点
         List<End> endList = new ArrayList<>(getPeers());
         Collections.sort(endList);
@@ -182,43 +192,50 @@ public class ElectEnd extends End {
         int SendShift = 0;
         long EarliestStartTime = getCurrentTime() + ProcessVoteTradeOff;
         Set<Long> AssignedEndTimeSlot = new HashSet<>();
-        for (End electNode:endList){
-            // 向其他节点发广播
-            if(MESSAGESCHEDULEDMODE){// 调度模式
-                if(messageScheduled.get(phase).get(this.nodeID).get(electNode.getNodeID()).containsKey(this.nodeID)){
-                    long ScheduledTime = LeaderRaiseTime+messageScheduled.get(phase).get(this.nodeID).get(electNode.getNodeID()).get(this.nodeID);
-                    if(ENABLE_End_Scheduling)System.out.println("ScheduledTime:"+messageScheduled.get(phase).get(this.nodeID).get(electNode.getNodeID()).get(this.nodeID) + " To:"+electNode.getNodeID()+" ScheduledTime:"+ScheduledTime);
-                    if(ScheduledTime < EarliestStartTime){
-                        if(ENABLE_HOP_MEASURE)System.out.println("Warn Time-OverTime ToNode:" + electNode.getNodeID() + "\tscheduledTime:" + ScheduledTime + "\tCurrentTime:" + getCurrentTime() + "\tMessage:" + message);
-                        if(phase == 2){
-                            AddOverTimeTimes() ;
-                        }
-                        if(phase == 3){
-                            AddOverTimeTimes() ;
-                        }
-                        ScheduledTime = EarliestStartTime;
-                    }
-                    while(AssignedEndTimeSlot.contains(ScheduledTime + SendShift)){
-                        SendShift++;//1微秒的发送处理延迟
-                    }
-                    PBFTVoteBlockTask messageTask = new PBFTVoteBlockTask(this, (ElectEnd) electNode, ((Block)dataBlock), makeVoteProcessDuration, phase);
-                    AssignedEndTimeSlot.add(ScheduledTime + SendShift);
-                    messageTask.StartTime = ScheduledTime + SendShift;
-                    // if(ScheduledTime - getCurrentTime() > 6000){
-                    //     System.out.println("Warn ScheduledTime - getCurrentTime():"+(ScheduledTime - getCurrentTime()));
-                    // }
-                    // System.out.println(" Phase:" + phase + "From:"+ this.nodeID + " To:" + electNode.getNodeID());
-                    sendDataFragment(messageTask, ScheduledTime + SendShift);
-                }
-                else{// 保护
+        Map<Integer, Integer> TimeMap = new TreeMap<>();// 调度时间的键值对 时间对ID
+        if(MESSAGESCHEDULEDMODE){// 调度模式
+            for (End electNode:endList) {
+                if(messageScheduled.get(phase).get(this.nodeID).containsKey(electNode.getNodeID())){
+                    System.out.println("electNode:"+electNode.getNodeID());
+                    int time = messageScheduled.get(phase).get(this.nodeID).get(electNode.getNodeID()).get(this.nodeID);
+                    TimeMap.put(electNode.getNodeID(), time);
+                }else{
                     System.out.println("Error WithoutScheduled:"+electNode.getNodeID());
-                    putTask(new PBFTVoteBlockTask(this, (ElectEnd) electNode, ((Block)dataBlock), makeVoteProcessDuration, phase));
                 }
-            }else{
-                putTask(new PBFTVoteBlockTask(this, (ElectEnd) electNode, ((Block)dataBlock), makeVoteProcessDuration, phase));
             }
-            if(ENABLE_DEBBUGER_LOG)if(phase==1)DEBUGGER_TEXT_FILE.println("NodeFrom:"+this.nodeID+" NodeTo:"+electNode.getNodeID()+" Phase:"+phase+" Duration:"+getDistance(this,electNode));
         }
+        if(MESSAGESCHEDULEDMODE){// 调度模式
+            // 将 TreeMap 的 entrySet 转换为 List
+            List<Map.Entry<Integer, Integer>> sortedTimeMapEntries = new ArrayList<>(TimeMap.entrySet());
+            // 使用 Comparator 按值（时间）升序排序 List
+            sortedTimeMapEntries.sort(Comparator.comparingInt(Map.Entry::getValue));
+            // 遍历排序后的 List
+            for (Map.Entry<Integer, Integer> entry : sortedTimeMapEntries) {
+                int ToNodeID = entry.getKey(); // ToNodeID 实际上是 electNodeID
+                int time = entry.getValue(); // 这是时间值
+                System.out.println("ElectNodeID: " + ToNodeID + ", Time: " + time);
+                long ScheduledTime = RaiseTime + messageScheduled.get(phase).get(this.nodeID).get(ToNodeID).get(this.nodeID);
+                if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("From:" + nodeID + " To:"+ToNodeID + " ScheduledTime:"+messageScheduled.get(phase).get(this.nodeID).get(ToNodeID).get(this.nodeID)+" ScheduledTime:"+ScheduledTime);
+                if(ScheduledTime < EarliestStartTime){
+                    if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("Warn Time-OverTime ToNode:" + ToNodeID + "\tscheduledTime:" + ScheduledTime + "\tCurrentTime:" + getCurrentTime() + "\tMessage:" + message);
+                    AddOverTimeTimes() ;
+                    ScheduledTime = EarliestStartTime;
+                }
+                while(AssignedEndTimeSlot.contains(ScheduledTime + SendShift)){
+                    SendShift++;//1微秒的发送处理延迟
+                }
+                PBFTVoteBlockTask messageTask = new PBFTVoteBlockTask(this, (ElectEnd) NODE_MAP.get(ToNodeID), ((Block)dataBlock), makeVoteProcessDuration, phase, RaiseTime);
+                AssignedEndTimeSlot.add(ScheduledTime + SendShift);
+                messageTask.StartTime = ScheduledTime + SendShift;
+                // if(ScheduledTime - getCurrentTime() > 6000){
+                //     System.out.println("Warn ScheduledTime - getCurrentTime():"+(ScheduledTime - getCurrentTime()));
+                // }
+                // System.out.println(" Phase:" + phase + "From:"+ this.nodeID + " To:" + electNode.getNodeID());
+                sendDataFragment(messageTask, ScheduledTime + SendShift);
+            }
+            System.out.println("BrocastFinished!");
+        }
+        // if(ENABLE_DEBBUGER_LOG)if(phase==1)DEBUGGER_TEXT_FILE.println("NodeFrom:"+this.nodeID+" NodeTo:"+electNode.getNodeID()+" Phase:"+phase+" Duration:"+getDistance(this,electNode));
     }
     /**
      * countTheVote
@@ -233,48 +250,114 @@ public class ElectEnd extends End {
         if(ENABLE_DEBBUGER_LOG)if(nodeID == 1)DEBUGGER_TEXT_FILE.println("NodeID:"+nodeID+"phase:"+phase+"VoteCount:"+theVoteCount.get(Vote.getBlock()).get(phase));
         if(phase==2){//2
             if(this.nodeID != 1 && theVoteCount.get(Vote.getBlock()).get(phase)==((int)Math.floor(((NUM_OF_NODES-1)/3.0))*2-1)){// 主节点需要2f个
-                if(ENABLE_SCHEDULED_PHASE)DEBUGGER_TEXT_FILE.println("Simulation TO:"+this.nodeID+"phase2 end Time :" + (getCurrentTime()-LeaderRaiseTime));
+                if(ENABLE_SCHEDULED_PHASE)DEBUGGER_TEXT_FILE.println("Simulation TO:"+this.nodeID+"phase2 end Time :" + (getCurrentTime()-Vote.RaiseTime));
                 makeFastPath(Vote.getBlock(),phase+1, (PBFTVoteBlockTask)Vote);
             }else if(this.nodeID == 1 && theVoteCount.get(Vote.getBlock()).get(phase)==((int)Math.floor(((NUM_OF_NODES-1)/3.0))*2)){
-                if(ENABLE_SCHEDULED_PHASE)DEBUGGER_TEXT_FILE.println("Simulation TO:"+this.nodeID+"phase2 end Time :" + (getCurrentTime()-LeaderRaiseTime));
+                if(ENABLE_SCHEDULED_PHASE)DEBUGGER_TEXT_FILE.println("Simulation TO:"+this.nodeID+"phase2 end Time :" + (getCurrentTime()-Vote.RaiseTime));
                 makeFastPath(Vote.getBlock(),phase+1, (PBFTVoteBlockTask)Vote);
             }
             return;
         }
         if(phase==3){//2
+            System.out.println("Consensus NodeID:" + nodeID + " Time:" + getCurrentTime());
             if(theVoteCount.get(Vote.getBlock()).get(phase)==((int)Math.floor(((NUM_OF_NODES-1)/3.0))*2)){//theVoteCount足够票数后BlockConsensus计票，BlockConsensus足够后BlockConsensus计时
                 receiveBlock((Block)Vote.getBlock());
                 // BLOCK_CONSENSUS_TEXT_FILE.println("共识完成 节点"+this.nodeID+"完成时间："+getCurrentTime()%PBFTBLOCKINTERVAL);
                 if(ENABLE_DEBBUGER_LOG)DEBUGGER_TEXT_FILE.println("共识完成 节点"+this.nodeID+"完成时间："+getCurrentTime());
-                // 节点共识时间
-                NodeConsensus.get((Block)Vote.getBlock()).put(this, getCurrentTime() - LeaderRaiseTime);
-                if(ENABLE_SCHEDULED_PHASE)DEBUGGER_TEXT_FILE.println("Simulation TO:"+this.nodeID+"phase3 end Time :" + (getCurrentTime()-LeaderRaiseTime));
-                // 区块共识时间
+                // 节点共识时间(一个节点完成共识的时间)
+                NodeConsensus.get((Block)Vote.getBlock()).put(this, getCurrentTime() - Vote.RaiseTime);
+                if(ENABLE_SCHEDULED_PHASE)DEBUGGER_TEXT_FILE.println("Simulation TO:"+this.nodeID+"phase3 end Time :" + (getCurrentTime()-Vote.RaiseTime));
+                if(Block_Consensus_Mode == "BEST_EFFORT"){
+                    if(this.nodeID == L){
+                        nextBlock();
+                    }
+                }
+                // 区块共识时间(全网区块达成最终一致性的时间)
+                // 全局函数 // TODO 待重构
                 if(BlockConsensus.get((Block)Vote.getBlock()) < ((int)Math.floor(((NUM_OF_NODES-1)/3.0))+1) -1){// -1是因为后加
-                    BlockConsensus.put((Block)Vote.getBlock() , (BlockConsensus.get((Block)Vote.getBlock())+1));
+                    BlockConsensus.put((Block)Vote.getBlock() , (BlockConsensus.get((Block)Vote.getBlock())+1));// 计数
 
                 }else {
-                    if (BlockConsensus.get((Block) Vote.getBlock()) == ((int) Math.floor(((NUM_OF_NODES - 1) / 3.0)) + 1) - 1) {// -1是因为后加
+                    if (BlockConsensus.get((Block) Vote.getBlock()) == ((int) Math.floor(((NUM_OF_NODES - 1) / 3.0)) + 1) - 1) {// -1是因为后加。记录
                         // 检查调度是否准确
                         if (ENABLE_SCHEDULED_PHASE) {
                             // Experiment the effect of input  and output Queue Delay
-                            if (BlockPreTime - (getCurrentTime() - LeaderRaiseTime) > 5 * 1000) {
-                                System.out.println("BlockPreTime:" + BlockPreTime + "(getCurrentTime() - LeaderRaiseTime)" + (getCurrentTime() - LeaderRaiseTime));
+                            if (BlockPreTime - (getCurrentTime() - Vote.RaiseTime) > 5 * 1000) {
+                                System.out.println("BlockPreTime:" + BlockPreTime + "(getCurrentTime() - LeaderRaiseTime)" + (getCurrentTime() - Vote.RaiseTime));
                                 System.out.println("OVERTIME");
                                 BlockPreTime = -1;
                                 SMR3SchedulingNoQueue.ScheduleMain((int) PBFTBLOCKINTERVAL, false);
                             }
-                            if (BlockPreTime - (getCurrentTime() - LeaderRaiseTime) < 0) {
-                                System.out.println("BlockPreTime:" + BlockPreTime + "(getCurrentTime() - LeaderRaiseTime)" + (getCurrentTime() - LeaderRaiseTime));
+                            if (BlockPreTime - (getCurrentTime() - Vote.RaiseTime) < 0) {
+                                System.out.println("BlockPreTime:" + BlockPreTime + "(getCurrentTime() - LeaderRaiseTime)" + (getCurrentTime() - Vote.RaiseTime));
                                 BlockPreTime = -1;
                                 SMR3SchedulingNoQueue.ScheduleMain((int) PBFTBLOCKINTERVAL, false);
                             }
                         }
-                        long ConsensusTime = (getCurrentTime() - LeaderRaiseTime);
+                        long ConsensusTime = (getCurrentTime() - Vote.RaiseTime);
+                        System.out.println("ConsensusTime:" + ConsensusTime);
                         BlockConsensus.put((Block) Vote.getBlock(), (long) ConsensusTime);
                     }
                 }
             }
+        }
+    }
+    /**
+     * Next Block. LeaderNode Raise Next Block Proposal.
+     *
+     // * @param message the message
+     */
+    public void nextBlock() {
+        // *测试节点* //
+        if(DeBug_SET){
+            // --- 2. 打印所有内层 Set 的大小 ---
+            System.out.println("\n--- Print DebugSetMap Size ---");
+            // 遍历第一层 Map (键是 Integer, 值是 Map<Integer, Set<Integer>>)
+            for (Map.Entry<Integer, Map<Integer, Set<Integer>>> outerEntry : DebugSetMap.entrySet()) {
+                Integer phaseId = outerEntry.getKey(); // 获取阶段ID
+                Map<Integer, Set<Integer>> middleMap = outerEntry.getValue(); // 获取第二层 Map
+
+                // 遍历第二层 Map (键是 Integer, 值是 Set<Integer>)
+                for (Map.Entry<Integer, Set<Integer>> innerEntry : middleMap.entrySet()) {
+                    Integer groupId = innerEntry.getKey(); // 获取分组ID
+                    Set<Integer> debugSet = innerEntry.getValue(); // 获取内层 Set
+
+                    // 打印当前 Set 的键（阶段ID, 分组ID）和它的大小
+                    System.out.println("Phase ID: " + phaseId + ", Group ID: " + groupId + " -> Set Size: " + debugSet.size());
+                    innerEntry.getValue().clear();
+                }
+            }
+        }
+        // // 计算对称差集
+        // Set<Integer> symmetricDifference = new HashSet<>(DebugSet1);
+        // symmetricDifference.addAll(DebugSet1);      // 先合并A和B
+        // Set<Integer> intersection = new HashSet<>(DebugSet2);
+        // intersection.retainAll(DebugSet2);          // 找出交集
+        // symmetricDifference.removeAll(intersection); // 移除交集，保留差异
+        //
+        // System.out.println("Difference:" + symmetricDifference);
+        if(((End)this).getBlock().getHeight() < END_BLOCK_HEIGHT){
+            if(-1 == ((End)this).getBlock().getHeight()){
+                System.out.println("Error Consensus");
+            }
+            int Height = ((End)this).getBlock().getHeight();
+            System.out.println("Height:" + ((End)this).getBlock().getHeight());
+
+            long LeaderRaiseTime = getCurrentTime();
+            if(Block_Consensus_Mode == "FIXED_INTERVAL"){
+                if(LeaderRaiseTime%CYCLE != 0){
+                    System.out.println("CYCLE ERROR");
+                }
+            }
+            PBFTBlock createdBlock = new PBFTBlock((PBFTBlock) this.block, this, getCurrentTime(), 160L, this.TxnPool);
+            if(createdBlock.getHeight()%100 == 0){
+                System.out.println("Simulation Height:" + createdBlock.getHeight());
+            }
+            this.raiseProposal(createdBlock);
+            this.TxnPool.clear();
+
+            if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.flush();
+            System.out.println("CurrentTime: " + getCurrentTime() + "Next LeaderRaiseTime:" + LeaderRaiseTime);
         }
     }
 
@@ -285,13 +368,18 @@ public class ElectEnd extends End {
      */
     public void receiveMessage(AbstractMessageTask message) {
         if(ENABLE_HOP_MEASURE&&MESSAGESCHEDULEDMODE)if(message instanceof PBFTVoteBlockTask){
-            int ScheduledTime = messageScheduled.get(((PBFTVoteBlockTask) message).getPhase()).get(message.getFrom().getNodeID()).get(message.getTo().getNodeID()).
-                    get(this.nodeID);
-            if(ScheduledTime < (getCurrentTime() - LeaderRaiseTime)){
-                System.out.println("Warn Time-OverTime scheduledTime:" + ScheduledTime + "\tCurrentTime:" + getCurrentTime() + "\tMessage:"+message);
-                AddOverTimeTimes() ;
+            if(message.FragmentNo == message.TotalFragment){
+                int ScheduledTime = messageScheduled.get(((PBFTVoteBlockTask) message).getPhase()).get(message.getFrom().getNodeID()).get(message.getTo().getNodeID()).
+                        get(this.nodeID);
+                if(ScheduledTime < (getCurrentTime() - ((PBFTVoteBlockTask) message).RaiseTime)){
+                    HOPMEASURE_TEXT_FILE.println("Warn Time-OverTime " + "Node:" + this.nodeID + "Received PBFTVoteBlockTask at" + ScheduledTime + "\tCurrentTime:" + getCurrentTime() + "\tMessage:"+message);
+                    AddOverTimeTimes() ;
+                }else{
+                    HOPMEASURE_TEXT_FILE.println("Node:" + this.nodeID + "Received PBFTVoteBlockTask at" + ScheduledTime + "CurrentTime Is" + getCurrentTime()%PBFTBLOCKINTERVAL);
+                }
+            }else{
+                HOPMEASURE_TEXT_FILE.println("Node:" + this.nodeID + "Received PBFTVoteBlockTask No" + message.FragmentNo + "CurrentTime Is" + getCurrentTime()%PBFTBLOCKINTERVAL);
             }
-            System.out.println("Node:" + this.nodeID + "Received PBFTVoteBlockTask at" + ScheduledTime + "CurrentTime Is" + getCurrentTime()%PBFTBLOCKINTERVAL);
         }
         ElectEnd from = (ElectEnd) message.getFrom();
         if (message instanceof PBFTVoteTask) {// 接收节点收到新选票
@@ -305,7 +393,7 @@ public class ElectEnd extends End {
                     tempPhase.put(3,0);// TODO 第三阶段还未开始时如果收到第三阶段的票，该怎么办？
                     theVoteCount.put(dataBlock, tempPhase);
                     if (this.consensusAlgo.isReceivedBlockValid((Block) dataBlock, this.block)) {// 合法块
-                        if(ENABLE_SCHEDULED_PHASE)DEBUGGER_TEXT_FILE.println("Simulation TO:"+this.nodeID+"phase1 end Time :" + (getCurrentTime()-LeaderRaiseTime));
+                        if(ENABLE_SCHEDULED_PHASE)DEBUGGER_TEXT_FILE.println("Simulation TO:"+this.nodeID+"phase1 end Time :" + (getCurrentTime()-((PBFTVoteBlockTask) message).RaiseTime));
                         makeFastPath(((PBFTVoteBlockTask) message).getBlock(),2, (PBFTVoteBlockTask)message);
                     }else{// 应该没有合法块
                         theVoteCount.remove(dataBlock);
@@ -341,27 +429,29 @@ public class ElectEnd extends End {
         }
     }
     /**
-     * Do Schedule.
+     * Do Schedule. //TODO 弃用
      *
      * @param task the message
      */
     public void doSchedule(AbstractScheduledTask task) {
-        if(task instanceof LeaderRaisePBFTProposalTask){
-            LeaderRaiseTime = getCurrentTime();
-            if(LeaderRaiseTime%CYCLE != 0){
-                System.out.println("CYCLE ERROR");
-            }
-            // if(LeaderRaiseTime % PBFTBLOCKINTERVAL!= 0 && MESSAGESCHEDULEDMODE){
-            //     System.out.println("Error LeaderRaiseTime:"+LeaderRaiseTime+" WARN :LeaderRaiseTime exceed");
-            //     SMR3Scheduling.main((int) PBFTBLOCKINTERVAL);
-            // }
-            PBFTBlock createdBlock = new PBFTBlock((PBFTBlock) this.block, this, getCurrentTime(), 160L, this.TxnPool);
-            if(createdBlock.getHeight()%100 == 0){
-                System.out.println("Simulation Height:" + createdBlock.getHeight());
-            }
-            this.raiseProposal(createdBlock);
-            this.TxnPool.clear();
-        }
+        // if(task instanceof LeaderRaisePBFTProposalTask){// 改用nextBlock
+        //     LeaderRaiseTime = getCurrentTime();
+        //     if(Block_Consensus_Mode == "FIXED_INTERVAL"){
+        //         if(LeaderRaiseTime%CYCLE != 0){
+        //             System.out.println("CYCLE ERROR");
+        //         }
+        //     }
+        //     // if(LeaderRaiseTime % PBFTBLOCKINTERVAL!= 0 && MESSAGESCHEDULEDMODE){
+        //     //     System.out.println("Error LeaderRaiseTime:"+LeaderRaiseTime+" WARN :LeaderRaiseTime exceed");
+        //     //     SMR3Scheduling.main((int) PBFTBLOCKINTERVAL);
+        //     // }
+        //     PBFTBlock createdBlock = new PBFTBlock((PBFTBlock) this.block, this, getCurrentTime(), 160L, this.TxnPool);
+        //     if(createdBlock.getHeight()%100 == 0){
+        //         System.out.println("Simulation Height:" + createdBlock.getHeight());
+        //     }
+        //     this.raiseProposal(createdBlock);
+        //     this.TxnPool.clear();
+        // }
     }
 
     public static void AddOverTimeTimes(){

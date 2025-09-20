@@ -52,8 +52,8 @@ public class PBFTVoteTxnTask extends PBFTVoteTask {
    * @param block       the parent
    * @param processDuration       the process Duration
    */
-  public PBFTVoteTxnTask(ElectEnd from, ElectEnd to, Block block, Integer processDuration, Integer phase, Set<Transaction> TxnSet) {
-    super(from, to, block, processDuration, phase);
+  public PBFTVoteTxnTask(ElectEnd from, ElectEnd to, Block block, Integer processDuration, Integer phase, Set<Transaction> TxnSet, long RaiseTime) {
+    super(from, to, block, processDuration, phase, RaiseTime);
     this.datablock = block;
     this.TxnSet.addAll(TxnSet);
   }

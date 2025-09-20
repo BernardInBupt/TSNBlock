@@ -42,12 +42,14 @@ import java.net.URISyntaxException;
 import java.util.*;
 import java.util.stream.Collectors;
 
+import static java.lang.Thread.sleep;
 import static simblock.math.HeuristicAlgorithms.SimulatedAnnealing.*;
 import static simblock.math.HeuristicAlgorithms.solution.currentSolution_ForSchedule;
 import static simblock.math.AlgorithmTimePrediction.QueueingLengthPrediction.QUEUEMESSAGESCHEDULED;
 import static simblock.math.AlgorithmTimePrediction.QueueingLengthPrediction.QUEUEMESSAGESCHEDULED_Reset;
 import static simblock.math.ScheduleAlgorithms.SMR3SchedulingNoQueue.*;
 import static simblock.math.ScheduleAlgorithms.SMR3SchedulingStable.*;
+import static simblock.node.node.BENetDev.ServerTimeSet;
 import static simblock.node.node.ElectEnd.*;
 import static simblock.node.node.End.messageScheduled;
 import static simblock.node.node.Node.NODE_MAP;
@@ -300,12 +302,14 @@ public class Main {
                 // SERVER
                 // server = new RLEnvironmentServer(port);
                 // server.start();
+                // sleep(3000);
                 // File agentOutputFile = new File(OUT_FILE_URI.resolve(String.format("./Agent%d.txt", SimulationEpoch)).getPath());
                 // ProcessBuilder trainProcessBuilder = new ProcessBuilder("python-rl-agent/venv/Scripts/python", "python-rl-agent/train_agent.py");
                 // trainProcessBuilder.redirectOutput(agentOutputFile);
                 // trainProcessBuilder.redirectError(agentOutputFile);
                 // Process trainProcess = trainProcessBuilder.start();
                 // server.blockUntilShutdown();
+                // 完成训练会退出服务器
                 long scheduleStart = System.currentTimeMillis();
                 long End = System.currentTimeMillis();
                 System.out.println("NodeNumber: " + NUM_OF_NODES + "The " + SimulationEpoch + " Epoch schedule finished,End timestamp:"+ End + " cost:" + (End-scheduleStart));
@@ -365,7 +369,15 @@ public class Main {
                     MESSAGEQUEUETIME_reset();// 初始化仿真排队时间Map
                     PropagationMain();
                 }
-
+                OptionalDouble averageTimeStream = ServerTimeSet.stream().mapToDouble(Integer::doubleValue).average();
+                double meanFromStream;
+                if (averageTimeStream.isPresent()) {
+                    meanFromStream = averageTimeStream.getAsDouble(); // 如果有值，则获取 double 值
+                    System.out.printf("方法二（Stream API） - 平均服务时间: %.2f 微秒%n", meanFromStream);
+                } else {
+                    meanFromStream = 0.0; // 集合为空时，您可以选择处理方式，例如设置为 0.0 或抛出异常
+                    System.out.println("方法二（Stream API） - 集合为空，没有平均值。meanFromStream 设置为: " + meanFromStream);
+                }
 
                 DEBUGGER_TEXT_FILE.println("SimulationFinished");
                 //************************************//
@@ -520,7 +532,6 @@ public class Main {
                 int mappedValue = mapToCDF(rand, distribution); // 根据CDF映射随机值
                 if( mappedValue >= PORTQUEUESIZE){
                     mappedValue = PORTQUEUESIZE - 1;// 保护至少留一个端口外接
-
                 }
                 if( nodenum-mappedValue > 0){
                     list.add(mappedValue);
@@ -626,7 +637,6 @@ public class Main {
         resetTask();
         NodeConsensus.clear();
         BlockConsensus.clear();
-        LeaderRaiseTime = 0;
         OverTimeTimes = 0;
         DNNetDev.MAXCQFQueueLength = 0;
         DNNetDev.MAXOutputQueueTime = 0;
@@ -643,7 +653,6 @@ public class Main {
         // NetWork createRoutingTable(int size) 不需要处理
         // Schedule
         messageScheduled.clear();//constructPBFTNetworkWithAllNodes()会初始化
-        LeaderRaiseTime = 0;
         OverTimeTimes = 0;
         DNNetDev.MAXCQFQueueLength = 0;
         DNNetDev.MAXOutputQueueTime = 0;
@@ -660,8 +669,8 @@ public class Main {
 
         // Random distribution of nodes per region
         List<Integer> regionSizeList = generateRegions(REGIONSIZE_DISTRIBUTION, numNodes, true);
-        regionSizeList.clear();
-        regionSizeList.add(10);
+        // regionSizeList.clear();
+        // regionSizeList.add(10);
         // regionSizeList.add(4);
         // regionSizeList.add(3);
         // regionSizeList.add(3);

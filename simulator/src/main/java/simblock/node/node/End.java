@@ -145,12 +145,15 @@ public abstract class End extends Node {
             EndAvailableTransmissionTime = ScheduleTime;
         }
         putScheduledMesTask(messageTask, ScheduleTime, TransmissionDelay);// 第一个分片
+        messageTask.goToNextRouteNode();
+        if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println(this.nodeID + "NODEID,Phase:"+ ((PBFTVoteBlockTask) messageTask).getPhase()+ " From:" +messageTask.getFrom().getNodeID()+" To:"+ messageTask.getTo().getNodeID() + "Send CurrentTime Is" + (ScheduleTime + TransmissionDelay) + " No:" + messageTask.FragmentNo);
         for(int i = 2; i <= messageTask.TotalFragment; i++) {
             AbstractMessageTask messageTaskFragment = messageTask.clone();
             messageTaskFragment.FragmentSource = messageTask;
             messageTaskFragment.FragmentNo = i;
             EndAvailableTransmissionTime += EndMTUTransmissionDelay;// 先占有再发送
             putScheduledMesTask(messageTaskFragment, EndAvailableTransmissionTime, TransmissionDelay);// 第N个分片
+            messageTaskFragment.goToNextRouteNode();
         }
     }
     /**
@@ -163,17 +166,13 @@ public abstract class End extends Node {
                 DebugSetMap.get(5).get(messageTask.to.getNodeID()).add(messageTask.FragmentNo);
             }
         }
-        // if(messageTask.getFrom().getNodeID() == 1 && messageTask.getTo().getNodeID() == 2)
-        //     System.out.println("End From: " + messageTask.getFrom().getNodeID() + " To: " + messageTask.getTo().getNodeID() + "No:" + messageTask.FragmentNo);
-        if(MTUMessage.containsKey(messageTask.FragmentSource)){
-            if(messageTask.from.getNodeID()==2 && messageTask.to.getNodeID()==1 && MTUMessage.get(messageTask.FragmentSource).contains(messageTask.FragmentNo)){
-                System.out.println("Error 2 to 1 Size:"+ MTUMessage.get(messageTask.FragmentSource).size() + " No:" + messageTask.FragmentNo);
-            }
-            MTUMessage.get(messageTask.FragmentSource).add(messageTask.FragmentNo);
+        if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println(this.nodeID + "NODEID,Phase:"+ ((PBFTVoteBlockTask) messageTask).getPhase()+ " From:" +messageTask.getFrom().getNodeID()+" To:"+ messageTask.getTo().getNodeID() + "Received CurrentTime Is" + getCurrentTime() + " No:" + messageTask.FragmentNo);
 
-            if(messageTask.from.getNodeID()==2 && messageTask.to.getNodeID()==1){
-                System.out.println("2 to 1 Size:"+ MTUMessage.get(messageTask.FragmentSource).size());
-            }
+        if(MTUMessage.containsKey(messageTask.FragmentSource)){
+            MTUMessage.get(messageTask.FragmentSource).add(messageTask.FragmentNo);
+            // if(messageTask.from.getNodeID()==1 && messageTask.to.getNodeID()==2){
+            //     System.out.println("1 to 2 Size:"+ MTUMessage.get(messageTask.FragmentSource).size());
+            // }
             if(MTUMessage.get(messageTask.FragmentSource).size()==messageTask.TotalFragment){
                 MTUMessage.remove(messageTask.FragmentSource);
                 this.receiveMessage(messageTask.FragmentSource);
@@ -181,7 +180,7 @@ public abstract class End extends Node {
         }else{
             MTUMessage.put(messageTask.FragmentSource, new HashSet<>());
             MTUMessage.get(messageTask.FragmentSource).add(messageTask.FragmentNo);
-            if(MTUMessage.get(messageTask.FragmentSource).size()==messageTask.TotalFragment){//未分片就可以直接接收了
+            if(MTUMessage.get(messageTask.FragmentSource).size()==messageTask.TotalFragment){// 分片收齐的就接受
                 MTUMessage.remove(messageTask.FragmentSource);
                 this.receiveMessage(messageTask.FragmentSource);
             }
@@ -268,6 +267,4 @@ public abstract class End extends Node {
             }
         }
     }
-
-
 }

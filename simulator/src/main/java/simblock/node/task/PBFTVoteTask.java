@@ -32,6 +32,7 @@ public abstract class PBFTVoteTask extends AbstractMessageTask {
    * The {@link Block} that is sent.
    */
   private final DataBlock dataBlock;
+  public final long RaiseTime;
 
   public Integer getPhase() {
     return phase;
@@ -54,11 +55,12 @@ public abstract class PBFTVoteTask extends AbstractMessageTask {
    * @param block       the parent
    * @param processDuration       the process Duration
    */
-  public PBFTVoteTask(ElectEnd from, ElectEnd to, DataBlock block, Integer processDuration, Integer phase) {
+  public PBFTVoteTask(ElectEnd from, ElectEnd to, DataBlock block, Integer processDuration, Integer phase, long RaiseTime) {
     super(from,to);
     this.dataBlock = block;
     this.phase = phase;
     this.processDuration = processDuration;
+    this.RaiseTime = RaiseTime;
   }
   @Override
   public void run() {

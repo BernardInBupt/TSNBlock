@@ -196,6 +196,7 @@ public class Timer {
   public static void putTask(Task task) {
     putTaskAbsoluteTime(task, currentTime + task.getDuration());
   }
+  // End 发送消息是带有传输时延
   public static void putScheduledMesTask(AbstractMessageTask messageTask, long scheduledTime, int TransmissionDelay) {
     if (scheduledTime < currentTime) {
       System.out.println("Error Time-Travel putTask:" + messageTask + "\tscheduledTime:" + scheduledTime + "\tCurrentTime:" + getCurrentTime());

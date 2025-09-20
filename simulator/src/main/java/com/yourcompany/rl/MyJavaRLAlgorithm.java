@@ -1,16 +1,16 @@
 package com.yourcompany.rl;
 
-import simblock.math.HeuristicAlgorithms.messageFlow;
-import simblock.math.HeuristicAlgorithms.solution;
+import TSNBlock.math.HeuristicAlgorithms.messageFlow;
+import TSNBlock.math.HeuristicAlgorithms.solution;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-import static simblock.math.HeuristicAlgorithms.solution.currentSolution_ForSchedule;
-import static simblock.math.ScheduleAlgorithms.SMR3SchedulingNoQueue.ScheduleMain;
-import static simblock.settings.SimulationConfiguration.*;
+import static TSNBlock.math.HeuristicAlgorithms.solution.currentSolution_ForSchedule;
+import static TSNBlock.math.ScheduleAlgorithms.SMR3SchedulingNoQueue.ScheduleMain;
+import static TSNBlock.settings.SimulationConfiguration.*;
 
 public class MyJavaRLAlgorithm {
     // 用于存储消息流及其权重的内部类

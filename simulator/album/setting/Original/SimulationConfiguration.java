@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package simblock.settings;
+package TSNBlock.settings;
 
 /**
  * The type Simulation configuration allows for specific simulation instance configuration.

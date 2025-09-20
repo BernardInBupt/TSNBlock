@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package simblock.settings;
+package TSNBlock.settings;
 
 import java.util.ArrayList;
 import java.util.Arrays;

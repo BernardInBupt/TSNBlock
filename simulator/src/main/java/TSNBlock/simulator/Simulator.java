@@ -197,13 +197,13 @@ public class Simulator {
    * @param end the node
    */
   @SuppressWarnings("unused")
-  public static void addNodeWithConnection(End end) {
-    end.joinConsensus();
-    addEnd(end);
-    for (End existingEnd : SIMULATED_ENDS) {
-      existingEnd.addNeighbor(end);
-    }
-  }
+  // public static void addNodeWithConnection(End end) {
+  //   end.joinConsensus();
+  //   addEnd(end);
+  //   for (End existingEnd : SIMULATED_ENDS) {
+  //     existingEnd.addNeighbor(end);
+  //   }
+  // }
 
   /**
    * A list of observed {@link Block} instances.

@@ -1,15 +1,17 @@
 package TSNBlock.node.node;
 
-import TSNBlock.node.routing.AbstractRoutingTable;
-import TSNBlock.node.routing.EndRoutingTable;
+import TSNBlock.node.routing.*;
 import TSNBlock.node.task.*;
 
 import java.util.HashMap;
+import java.util.LinkedList;
 import java.util.Map;
 import java.util.Set;
 
+import static TSNBlock.settings.SimulationConfiguration.MPTCP_Start_Port;
 import static TSNBlock.simulator.Main.ROUTING_TEXT_FILE;
 import static TSNBlock.simulator.Timer.putTask;
+import static TSNBlock.node.routing.AbstractRoutingTable.ID_IDInterface;
 
 public abstract class Node implements Comparable<Node>{
     /**
@@ -24,6 +26,14 @@ public abstract class Node implements Comparable<Node>{
      * Region assigned to the node.
      */
     protected final int regionID;
+    /**
+     * 空闲的Interface.
+     */
+	public LinkedList<Integer> SpareInterfaces;
+    /**
+     * Interface to SimplexLink.
+     */
+    public Map<Integer, SimplexLink> InterfaceLinks = new HashMap<Integer, SimplexLink>();
 
     /**
      * A nodes routing table.
@@ -33,7 +43,7 @@ public abstract class Node implements Comparable<Node>{
     public Node(int nodeID, int regionID, String routingTableName, int numConnection) {
         this.nodeID = nodeID;
         this.regionID = regionID;
-        NODE_MAP.put(nodeID, this);
+		NODE_MAP.put(nodeID, this);
     }
     /**
      * 标识类
@@ -132,9 +142,10 @@ public abstract class Node implements Comparable<Node>{
      * @return the success state of the operation
      */
     @SuppressWarnings("UnusedReturnValue")
-    public boolean addNeighbor(Node node) {
-        return this.routingTable.addNeighbor(node);
-    }
+    // public boolean addNeighbor(Node node) {
+    //     return this.routingTable.addNeighbor(node);
+    // }
+    // TODO Construct SimplexLink
     public void setLinkDelay(Node node, int delay) {
         this.routingTable.setLinkDelay(node, delay);
     }
@@ -159,14 +170,12 @@ public abstract class Node implements Comparable<Node>{
      // * @return the success state of the operation
      */
     @SuppressWarnings("UnusedReturnValue")
-    public void buildConnection(Node node, int delay) {
+    public void buildLink(Node node, int delay, int MTUTranDelay) {
         if(delay > 100000) {
             delay = 100000;
         }
-        this.routingTable.addNeighbor(node);
-        node.routingTable.addNeighbor(this);
-        this.setLinkDelay(node, delay);
-        node.setLinkDelay(this, delay);
+        buidPhysicsLinkAndConfirNeighbor(this, node, delay, MTUTranDelay);
+
         ROUTING_TEXT_FILE.print("{");
         ROUTING_TEXT_FILE.print("\"kind\":\"LINK\",");
         ROUTING_TEXT_FILE.print("\"node1-id\":" + this.getNodeID() + ",");
@@ -174,7 +183,77 @@ public abstract class Node implements Comparable<Node>{
         ROUTING_TEXT_FILE.print("\"delay\":" + delay);
         ROUTING_TEXT_FILE.print("},");
     }
+    /**
+     * Add a neighbor to the list of neighbors.
+     *
+     * @param
+     * @return the success state of the operation
+     */
+    public void buidPhysicsLinkAndConfirNeighbor(Node NeighborA, Node NeighborB, int delay, int MTUTransDelay){
+        // nodeMacPortMap.put(node.getNodeID(), index);
 
+        if(this.routingTable.addNeighbor(NeighborB)&&NeighborB.routingTable.addNeighbor(NeighborA)){
+            if (NeighborA.SpareInterfaces.isEmpty() && NeighborB.SpareInterfaces.isEmpty()) {
+                // 抛出一个运行时异常，通常用于表示程序中的逻辑错误
+                // 应该还有端口没接
+                throw new IllegalStateException("Interfaces list is empty. Cannot proceed with operation.");
+            }else{
+
+                if(NeighborA.identify() == "End"){// A是End
+                    int PortIndexShift = 0;
+                    for(int InterfaceNum:NeighborA.SpareInterfaces){
+                        System.out.println("End ID:" + NeighborA.getNodeID() + ":" + NeighborA.SpareInterfaces.size());
+                        System.out.println("NetDev Spare:" + NeighborB.SpareInterfaces.size());
+                        int B_InterfaceNum = NeighborB.SpareInterfaces.remove();
+                        SimplexLink A_SimplexLink = new SimplexLink(NeighborA, NeighborB, InterfaceNum, B_InterfaceNum, delay, MTUTransDelay);
+                        SimplexLink B_SimplexLink = new SimplexLink(NeighborB, NeighborA, B_InterfaceNum, InterfaceNum, delay, MTUTransDelay);
+                        NeighborA.routingTable.nodeMacPortMap.put(new ID_IDInterface(NeighborB.getNodeID(), B_InterfaceNum), InterfaceNum);
+                        NeighborB.routingTable.nodeMacPortMap.put(new ID_IDInterface(NeighborA.getNodeID(), InterfaceNum), B_InterfaceNum);
+                        NeighborA.routingTable.ID_IDInterface2SimplexLink.put(new ID_IDInterface(NeighborB.getNodeID(), B_InterfaceNum), A_SimplexLink);
+                        NeighborB.routingTable.ID_IDInterface2SimplexLink.put(new ID_IDInterface(NeighborA.getNodeID(), InterfaceNum), B_SimplexLink);
+                        SimplexConnectionLabel newSimplexConnectionLabel = new SimplexConnectionLabel(MPTCP_Start_Port+PortIndexShift, MPTCP_Start_Port+PortIndexShift, InterfaceNum, A_SimplexLink);
+                        ((End)NeighborA).EndSimplexConnectionLinkLabel.put(InterfaceNum, newSimplexConnectionLabel);
+                        PortIndexShift++;
+                    }
+                    NeighborA.SpareInterfaces.clear();
+                }else if (NeighborB.identify() == "End"){// B是End
+                    Node tempNode = NeighborA;
+                    NeighborA = NeighborB;
+                    NeighborB = tempNode;
+                    int PortIndexShift = 0;
+                    for(int InterfaceNum:NeighborA.SpareInterfaces){
+                        System.out.println("End ID:" + NeighborA.getNodeID() + ":" + NeighborA.SpareInterfaces.size());
+                        System.out.println("NetDev Spare:" + NeighborB.SpareInterfaces.size());
+                        int B_InterfaceNum = NeighborB.SpareInterfaces.remove();
+                        SimplexLink A_SimplexLink = new SimplexLink(NeighborA, NeighborB, InterfaceNum, B_InterfaceNum, delay, MTUTransDelay);
+                        SimplexLink B_SimplexLink = new SimplexLink(NeighborB, NeighborA, B_InterfaceNum, InterfaceNum, delay, MTUTransDelay);
+                        NeighborA.routingTable.nodeMacPortMap.put(new ID_IDInterface(NeighborB.getNodeID(), B_InterfaceNum), InterfaceNum);
+                        NeighborB.routingTable.nodeMacPortMap.put(new ID_IDInterface(NeighborA.getNodeID(), InterfaceNum), B_InterfaceNum);
+                        NeighborA.routingTable.ID_IDInterface2SimplexLink.put(new ID_IDInterface(NeighborB.getNodeID(), B_InterfaceNum), A_SimplexLink);
+                        NeighborB.routingTable.ID_IDInterface2SimplexLink.put(new ID_IDInterface(NeighborA.getNodeID(), InterfaceNum), B_SimplexLink);
+                        SimplexConnectionLabel newSimplexConnectionLabel = new SimplexConnectionLabel(MPTCP_Start_Port+PortIndexShift, MPTCP_Start_Port+PortIndexShift, InterfaceNum, A_SimplexLink);
+                        ((End)NeighborA).EndSimplexConnectionLinkLabel.put(InterfaceNum, newSimplexConnectionLabel);
+                        PortIndexShift++;
+                    }
+                    NeighborA.SpareInterfaces.clear();
+                }else{// 交换机互联
+                    int A_InterfaceNum = NeighborA.SpareInterfaces.remove();
+                    int B_InterfaceNum = NeighborB.SpareInterfaces.remove();
+                    SimplexLink A_SimplexLink = new SimplexLink(NeighborA, NeighborB, A_InterfaceNum, B_InterfaceNum, delay, MTUTransDelay);
+                    SimplexLink B_SimplexLink = new SimplexLink(NeighborB, NeighborA, B_InterfaceNum, A_InterfaceNum, delay, MTUTransDelay);
+                    NeighborA.routingTable.nodeMacPortMap.put(new ID_IDInterface(NeighborB.getNodeID(), B_InterfaceNum), A_InterfaceNum);
+                    NeighborB.routingTable.nodeMacPortMap.put(new ID_IDInterface(NeighborA.getNodeID(), A_InterfaceNum), B_InterfaceNum);
+                    NeighborA.routingTable.ID_IDInterface2SimplexLink.put(new ID_IDInterface(NeighborB.getNodeID(), B_InterfaceNum), A_SimplexLink);
+                    NeighborB.routingTable.ID_IDInterface2SimplexLink.put(new ID_IDInterface(NeighborA.getNodeID(), A_InterfaceNum), B_SimplexLink);
+                }
+            }
+        }else{
+            // throw new IllegalStateException("Error Neighbors.");
+            // Pass
+        }
+        NeighborA.setLinkDelay(NeighborB, delay);
+        NeighborB.setLinkDelay(NeighborA, delay);
+    };
 
 
     /**

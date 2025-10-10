@@ -16,6 +16,7 @@
 
 package TSNBlock.node.task;
 
+import TSNBlock.network.protocol.TCP;
 import TSNBlock.node.structure.DataBlock;
 import TSNBlock.node.node.ElectEnd;
 import TSNBlock.node.structure.Block;
@@ -23,7 +24,7 @@ import TSNBlock.node.structure.Block;
 /**
  * The type Mining task.
  */
-public abstract class PBFTVoteTask extends AbstractMessageTask {
+public abstract class PBFTVoteTask extends TCPMessageTask {
   public DataBlock getBlock() {
     return dataBlock;
   }
@@ -56,7 +57,7 @@ public abstract class PBFTVoteTask extends AbstractMessageTask {
    * @param processDuration       the process Duration
    */
   public PBFTVoteTask(ElectEnd from, ElectEnd to, DataBlock block, Integer processDuration, Integer phase, long RaiseTime) {
-    super(from,to);
+    super(from,to, new TCP(from, to));
     this.dataBlock = block;
     this.phase = phase;
     this.processDuration = processDuration;

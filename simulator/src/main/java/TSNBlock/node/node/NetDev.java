@@ -6,6 +6,8 @@ import TSNBlock.node.task.AbstractMessageTask;
 import TSNBlock.node.task.PBFTVoteBlockTask;
 
 import java.util.*;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static TSNBlock.node.node.End.messageScheduled;
 import static TSNBlock.node.task.AbstractMessageTask.getNextRouteNodeID;
@@ -20,6 +22,10 @@ public abstract class NetDev extends Node {
 
     public NetDev(int nodeID, int regionID, String routingTableName, int numConnection) {
         super(nodeID, regionID, routingTableName, numConnection);
+        this.SpareInterfaces = IntStream.rangeClosed(1, PORTQUEUESIZE)
+                .boxed()
+                .collect(Collectors.toCollection(LinkedList::new));
+
         try {
             super.routingTable = (AbstractRoutingTable) Class.forName(routingTableName).getConstructor(
                     NetDev.class).newInstance(this);

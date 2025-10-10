@@ -16,6 +16,7 @@
 
 package TSNBlock.node.routing;
 
+import TSNBlock.network.protocol.TCP;
 import TSNBlock.node.node.End;
 import TSNBlock.node.node.Node;
 
@@ -28,6 +29,10 @@ import static TSNBlock.simulator.Timer.getCurrentTime;
  * An abstraction of the a routing table used by a {@link Node}.
  */
 public abstract class EndRoutingTable extends AbstractRoutingTable {
+  public final Map<Integer, TCP> TCPs = new HashMap<Integer, TCP>();// ToID - TCP
+  // TODO SimplexLink Construct
+  public final Map<Integer, Map<Integer, Integer>> EndInterface2NetDevInterface = new HashMap<Integer, Map<Integer, Integer>>();
+
   /**
    * The list of outbound connections.
    */

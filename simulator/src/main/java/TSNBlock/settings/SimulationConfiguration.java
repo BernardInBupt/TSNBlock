@@ -189,7 +189,8 @@ public class SimulationConfiguration {
      * The kind of routing table.
      */
     // public static final String HOPTABLE;//为什么TABLE变量可以这么使用？
-    public static String NETDEVTABLE;// 千万别二次修改
+    public static String NETDEVTABLE;// 别再配置文档外修改！
+    public static final boolean PeerMPTCPMode = true;// 是否升级MPTCP
     public static final String NETDEV = "TSNBlock.node.node.DNNetDev";// DNNetDev
     static {
         if(NETDEV.equals("TSNBlock.node.node.BENetDev")) {
@@ -221,17 +222,20 @@ public class SimulationConfiguration {
     public static final String Block_Consensus_Mode = "BEST_EFFORT";// 达成共识就进行下一轮出块
     public static final int EndMTUTransmissionDelay = MTU_TRANSMISSION_1Gpbs;
     public static final int NetDevMTUTransmissionDelay = MTU_TRANSMISSION_10Gpbs;
-    public static final int MPLS_LER_NetDevMTUTransmissionDelay = MTU_TRANSMISSION_40Gpbs;// MPLS边缘设备带宽
-    public static final int MPLS_Core_NetDevMTUTransmissionDelay = (int) (MTU_TRANSMISSION_40Gpbs/0.2);// MPLS核心设备带宽
+    public static final int MPLS_OutBound_NetDevMTUTransmissionDelay = MTU_TRANSMISSION_40Gpbs;// MPLS外接带宽
+    public static final int MPLS_InBound_NetDevMTUTransmissionDelay = MTU_TRANSMISSION_40Gpbs;// MPLS内网带宽
+    // public static final String Network_Topology = "Dense";// 网络拓扑模式 普通 和 MPLS
+    public static final String Network_Topology = "MPLS";// 网络拓扑模式 普通 和 MPLS
+    public static final int MPTCP_Start_Port = 8080;
 
 
     /**
      * The number of nodes participating in the blockchain network.
      */
     //TODO revert
-    public static int NUM_OF_NODES = 30;//00;//600;//800;//6000;
+    public static int NUM_OF_NODES = 15;//00;//600;//800;//6000;
     public static int L = 1;//主节点序号
-    public static int NUM_OF_CANDIDATE = 16;//候选节点数
+    public static int NUM_OF_CANDIDATE = 8;//候选节点数
     public static int NUM_OF_MPLS_DEV = 4;//3LER+1CORE
 
     /**

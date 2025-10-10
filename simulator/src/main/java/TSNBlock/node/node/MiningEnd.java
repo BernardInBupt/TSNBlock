@@ -254,7 +254,7 @@ public class MiningEnd extends End {
     public void receiveMessage(AbstractMessageTask message) {
         MiningEnd from = (MiningEnd) message.getFrom();
         if(this.downloadingBlocks.size()>3){
-            DEBUGGER_TEXT_FILE.println(from + "Should Not Be More Link" + this);
+            DEBUGGER_TEXT_FILE.println(from + "Should Not Be More SimplexLink" + this);
         }
         if (message instanceof InvMessageTask) {// 接收节点收到新区块通知
             Block block = ((InvMessageTask) message).getBlock();
@@ -295,7 +295,7 @@ public class MiningEnd extends End {
                     };// 排队重传
                 }
                 if(this.block == block){
-                    DEBUGGER_TEXT_FILE.println("Should Not Be More Link");
+                    DEBUGGER_TEXT_FILE.println("Should Not Be More SimplexLink");
                 }
             }
 //            else{

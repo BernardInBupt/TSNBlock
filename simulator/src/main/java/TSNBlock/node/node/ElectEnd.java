@@ -6,6 +6,8 @@ import TSNBlock.node.routing.AbstractRoutingTable;
 import TSNBlock.node.task.*;
 
 import java.util.*;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static TSNBlock.math.ScheduleAlgorithms.SMR3SchedulingNoQueue.BlockPreTime;
 import static TSNBlock.node.routing.AbstractRoutingTable.getDistance;
@@ -57,7 +59,15 @@ public class ElectEnd extends End {
     public ElectEnd(
             int nodeID, int numConnection, int regionID, String routingTableName, String consensusAlgoName, boolean CandidateFlag
     ) {
+
         super(nodeID, regionID, routingTableName, numConnection, consensusAlgoName);
+        int arraySize = 1;
+        if(nodeID == L){
+            arraySize = 2;
+        }
+        this.SpareInterfaces = IntStream.rangeClosed(1, arraySize)
+                .boxed()
+                .collect(Collectors.toCollection(LinkedList::new));
         this.CandidateFlag = CandidateFlag;
         try {
             this.routingTable = (AbstractRoutingTable) Class.forName(routingTableName).getConstructor(

@@ -13,6 +13,7 @@ import static TSNBlock.settings.SimulationConfiguration.*;
 import static TSNBlock.simulator.Main.DEBUGGER_TEXT_FILE;
 import static TSNBlock.simulator.Main.DebugSetMap;
 import static TSNBlock.simulator.Timer.*;
+import static TSNBlock.node.routing.AbstractRoutingTable.ID_IDInterface;
 
 public class DNNetDev extends BENetDev {
     public static int MAXCQFQueueLength = 0;
@@ -555,7 +556,7 @@ public class DNNetDev extends BENetDev {
                 DeQueueTasks.add(scheduleTask);
             }
             // 端口连接数
-            Set<Integer> Neighbors = new HashSet<>(((NetDevCoreTable)this.routingTable).nodeMacPortMap.keySet());
+            Set<ID_IDInterface> Neighbors = new HashSet<>(((NetDevCoreTable)this.routingTable).nodeMacPortMap.keySet());
             // 所有端口都在发送，不需要再检查
             if(SerialStatus.size()==Neighbors.size()){
                 break;

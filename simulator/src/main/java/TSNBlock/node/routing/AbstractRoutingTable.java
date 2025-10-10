@@ -18,12 +18,16 @@ package TSNBlock.node.routing;
 
 import java.util.*;
 
+import TSNBlock.math.HeuristicAlgorithms.CompareSets;
 import TSNBlock.node.node.End;
 import TSNBlock.node.node.Node;
 import TSNBlock.simulator.Simulator;
 import TSNBlock.math.FloydWarshallWithPath;
 
 
+import javax.sound.midi.Receiver;
+
+import static TSNBlock.node.node.Node.NODE_MAP;
 import static TSNBlock.settings.SimulationConfiguration.INF;
 import static TSNBlock.simulator.Main.OUT_JSON_FILE;
 import static TSNBlock.simulator.Main.ROUTING_TEXT_FILE;
@@ -33,7 +37,41 @@ import static TSNBlock.simulator.Timer.getCurrentTime;
  * An abstraction of the a routing table used by a {@link Node}.
  */
 public abstract class AbstractRoutingTable {
-  private final Node selfEnd;
+  public Map<ID_IDInterface, Integer> nodeMacPortMap = new HashMap<ID_IDInterface, Integer>();// ID to Interface
+  public Map<ID_IDInterface, SimplexLink> ID_IDInterface2SimplexLink = new HashMap<ID_IDInterface, SimplexLink>();// ID to Interface
+  // (ID, IDInterface)接入的节点id与节点Interface的标识组
+  public static class ID_IDInterface{ //
+    public int ID;
+    public int Interface;
+    public ID_IDInterface(int ID, int Interface){
+      this.ID = ID;
+      this.Interface = Interface;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+      // 如果是同一个对象，直接返回 true
+      if (this == o) return true;
+      // 如果是不同类型的对象，返回 false
+      if (o == null || getClass() != o.getClass()) return false;
+      ID_IDInterface that = (ID_IDInterface) o;
+      // 比较字段
+      return ID == that.ID && Interface == that.Interface;
+    }
+
+    @Override
+    public int hashCode() {
+      // 使用字段的哈希码组合生成哈希值
+      return Objects.hash(ID, Interface);
+    }
+    public String toString() {
+      return "{" +
+              this.ID +
+              ":" + this.Interface +
+              '}';
+    }
+  }
+  final Node selfNode;
   private int numConnection = 8;
   /**
    * This TO NODE LinkDelay
@@ -51,10 +89,10 @@ public abstract class AbstractRoutingTable {
   /**
    * Instantiates a new Abstract routing table.
    *
-   * @param selfEnd the self node
+   * @param selfNode the self node
    */
-  public AbstractRoutingTable(Node selfEnd) {
-    this.selfEnd = selfEnd;
+  public AbstractRoutingTable(Node selfNode) {
+    this.selfNode = selfNode;
   }
 
   /**
@@ -63,7 +101,7 @@ public abstract class AbstractRoutingTable {
    * @return the self node
    */
   protected Node getSelfNode() {
-    return selfEnd;
+    return selfNode;
   }
 
   /**
@@ -98,12 +136,12 @@ public abstract class AbstractRoutingTable {
   /**
    * Add a neighbor to the list of neighbors.
    *
-   * @param node the node
+   * @param Node the newNeighbor
    * @return the success state of the operation
    */
-  public boolean addNeighbor(Node node){
-    if(!neighbors.contains(node)){
-      neighbors.add(node);
+  public boolean addNeighbor(Node newNeighbor){
+    if(!neighbors.contains(newNeighbor)){
+      neighbors.add(newNeighbor);
       return true;
     }else{
       return false;
@@ -192,18 +230,9 @@ public abstract class AbstractRoutingTable {
     int size = Simulator.getSimulatedNodes().size();
     createRoutingTable(size);
     for(Node node : Simulator.getSimulatedNodes()) {
-      if(Objects.equals(node.identify(), "NetDev")){
-        // DEBUGGER_TEXT_FILE.println("NetDev");
-        for(Node neighbor : node.getNeighbors()) {
-          distanceGraph[node.getNodeID()-1][neighbor.getNodeID()-1] = node.getRoutingTable().LinkDelayN2N.get(neighbor);
-        }
-        ((NetDevCoreTable)node.getRoutingTable()).initNodeMacPortMap();
-      }
-      else if(Objects.equals(node.identify(), "End")){
-        // DEBUGGER_TEXT_FILE.println("End");
-        for(Node neighbor : node.getNeighbors()) {
-          distanceGraph[node.getNodeID()-1][neighbor.getNodeID()-1] = node.getRoutingTable().LinkDelayN2N.get(neighbor);
-        }
+      for(Node neighbor : node.getNeighbors()) {
+        // System.out.println("A:"+node.getNodeID() +"B:"+ neighbor.getNodeID() + NODE_MAP.get(neighbor.getNodeID()));
+        distanceGraph[node.getNodeID()-1][neighbor.getNodeID()-1] = node.getRoutingTable().LinkDelayN2N.get(neighbor);
       }
     }
     for (int i = 0; i < size; i++) {

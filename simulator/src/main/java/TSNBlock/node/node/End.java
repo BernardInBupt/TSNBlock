@@ -2,6 +2,7 @@ package TSNBlock.node.node;
 
 import TSNBlock.node.routing.AbstractRoutingTable;
 import TSNBlock.node.routing.EndRoutingTable;
+import TSNBlock.node.routing.SimplexConnectionLabel;
 import TSNBlock.node.structure.Block;
 import TSNBlock.node.consensus.AbstractConsensusAlgo;
 import TSNBlock.node.structure.Transaction;
@@ -14,13 +15,13 @@ import static TSNBlock.simulator.Main.*;
 import static TSNBlock.simulator.Timer.*;
 
 public abstract class End extends Node {
-
     /**
      * 应用层消息调度 Phase - FromNodeID - ToNodeID - Node到达哪个节点的时间，From代表起始，To代表结束 - ScheduledTime
      */
     public final static Map<Integer,Map<Integer, Map<Integer, Map<Integer, Integer>>>>messageScheduled = new HashMap<Integer,Map<Integer, Map<Integer, Map<Integer, Integer>>>>();
     // 最近可用传输时间。在该时间采用空闲的传输带宽。
     public long EndAvailableTransmissionTime = 0L;
+    public final Map<Integer, SimplexConnectionLabel> EndSimplexConnectionLinkLabel = new HashMap<Integer, SimplexConnectionLabel>();// InterfaceNum-SimplexConnectionLabel
 
     // /**
     //  * 调度指令是否抵达。MESSAGESCHEDULEDMODE = True代表启动调度。
@@ -206,7 +207,7 @@ public abstract class End extends Node {
     }
     public void buildContact(End node) {
         ((EndRoutingTable)this.routingTable).addPeer((End)node);
-        ((EndRoutingTable)node.routingTable).addPeer((End) this);
+        ((EndRoutingTable)node.routingTable).addPeer((End)this);
     }
     /**
      * Gets the nodes neighbors.

@@ -16,11 +16,14 @@
 
 package TSNBlock.node.routing;
 
+import TSNBlock.network.protocol.MPTCP;
+import TSNBlock.network.protocol.TCP;
 import TSNBlock.node.node.End;
 import TSNBlock.node.node.Node;
 
 import java.util.Set;
 
+import static TSNBlock.settings.SimulationConfiguration.PeerMPTCPMode;
 import static TSNBlock.simulator.Simulator.getSimulatedEnds;
 
 /**
@@ -82,6 +85,11 @@ public class PBFTCoreTable extends EndRoutingTable {
       return false;
     } else{
       peers.add(node);
+      // if(PeerMPTCPMode){
+      //   this.TCPs.put(node.getNodeID(), new MPTCP((End) this.selfNode, node));
+      // }else{
+      //   this.TCPs.put(node.getNodeID(), new TCP((End) this.selfNode, node));
+      // }
       return true;
     }
   }

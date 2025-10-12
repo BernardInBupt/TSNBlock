@@ -29,6 +29,7 @@ import static TSNBlock.simulator.Main.DEBUGGER_TEXT_FILE;
 
 import TSNBlock.node.node.End;
 import TSNBlock.node.node.Node;
+import TSNBlock.node.routing.SP;
 
 /**
  * The type Abstract message task.
@@ -51,6 +52,11 @@ public abstract class AbstractMessageTask extends Task implements Cloneable {
    * The Start Time.
    */
   public long StartTime;
+
+  /**
+   * SwitchPath 指定SP的消息不回按照传统路由传输
+   */
+  public SP MessageSP = null;
 
   /**
    * MTU信息
@@ -196,11 +202,16 @@ public abstract class AbstractMessageTask extends Task implements Cloneable {
 
   /**
    * 送入下一个节点，修改selfNode
-   * 发生在，End,NetDev转发时
+   * 发生在，End发送,NetDev转发时
    */
   public void goToNextRouteNode() {
-    this.sendNode = this.selfNode;
-    this.selfNode = NODE_MAP.get(getNextRouteNodeID(this.selfNode.getNodeID(), this.to.getNodeID()));
+    if(MessageSP == null){
+      this.sendNode = this.selfNode;
+      this.selfNode = NODE_MAP.get(getNextRouteNodeID(this.selfNode.getNodeID(), this.to.getNodeID()));
+    }else{
+      // TODO pass
+    }
+
     if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("GotoSend message:" + this + "current time:" + getCurrentTime() + "sendNode:" + this.sendNode.getNodeID() + "selfNode:" + this.selfNode.getNodeID());
   }
 

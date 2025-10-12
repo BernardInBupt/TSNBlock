@@ -23,9 +23,10 @@ import TSNBlock.node.node.Node;
  */
 public abstract class Task implements Behavior {
     /**
-     * 执行任务的节点
+     * 多节点任务 Received Node
      */
-    protected Node selfNode;// 多节点任务 Received Node
+    protected Node selfNode;
+
     public Node getSelfNode() {
         return selfNode;
     }

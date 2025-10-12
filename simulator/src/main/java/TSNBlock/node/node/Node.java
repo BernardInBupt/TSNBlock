@@ -204,14 +204,9 @@ public abstract class Node implements Comparable<Node>{
                     for(int InterfaceNum:NeighborA.SpareInterfaces){
                         System.out.println("End ID:" + NeighborA.getNodeID() + ":" + NeighborA.SpareInterfaces.size());
                         System.out.println("NetDev Spare:" + NeighborB.SpareInterfaces.size());
-                        int B_InterfaceNum = NeighborB.SpareInterfaces.remove();
-                        SimplexLink A_SimplexLink = new SimplexLink(NeighborA, NeighborB, InterfaceNum, B_InterfaceNum, delay, MTUTransDelay);
-                        SimplexLink B_SimplexLink = new SimplexLink(NeighborB, NeighborA, B_InterfaceNum, InterfaceNum, delay, MTUTransDelay);
-                        NeighborA.routingTable.nodeMacPortMap.put(new ID_IDInterface(NeighborB.getNodeID(), B_InterfaceNum), InterfaceNum);
-                        NeighborB.routingTable.nodeMacPortMap.put(new ID_IDInterface(NeighborA.getNodeID(), InterfaceNum), B_InterfaceNum);
-                        NeighborA.routingTable.ID_IDInterface2SimplexLink.put(new ID_IDInterface(NeighborB.getNodeID(), B_InterfaceNum), A_SimplexLink);
-                        NeighborB.routingTable.ID_IDInterface2SimplexLink.put(new ID_IDInterface(NeighborA.getNodeID(), InterfaceNum), B_SimplexLink);
-                        SimplexConnectionLabel newSimplexConnectionLabel = new SimplexConnectionLabel(MPTCP_Start_Port+PortIndexShift, MPTCP_Start_Port+PortIndexShift, InterfaceNum, A_SimplexLink);
+                        SimplexLink A_SimplexLink = Allocate_A_PhysicLink(NeighborA, NeighborB, delay, MTUTransDelay, InterfaceNum);
+                        SimplexConnectionLabel newSimplexConnectionLabel = new SimplexConnectionLabel(
+                                MPTCP_Start_Port+PortIndexShift, MPTCP_Start_Port+PortIndexShift, InterfaceNum, A_SimplexLink);
                         ((End)NeighborA).EndSimplexConnectionLinkLabel.put(InterfaceNum, newSimplexConnectionLabel);
                         PortIndexShift++;
                     }
@@ -224,27 +219,16 @@ public abstract class Node implements Comparable<Node>{
                     for(int InterfaceNum:NeighborA.SpareInterfaces){
                         System.out.println("End ID:" + NeighborA.getNodeID() + ":" + NeighborA.SpareInterfaces.size());
                         System.out.println("NetDev Spare:" + NeighborB.SpareInterfaces.size());
-                        int B_InterfaceNum = NeighborB.SpareInterfaces.remove();
-                        SimplexLink A_SimplexLink = new SimplexLink(NeighborA, NeighborB, InterfaceNum, B_InterfaceNum, delay, MTUTransDelay);
-                        SimplexLink B_SimplexLink = new SimplexLink(NeighborB, NeighborA, B_InterfaceNum, InterfaceNum, delay, MTUTransDelay);
-                        NeighborA.routingTable.nodeMacPortMap.put(new ID_IDInterface(NeighborB.getNodeID(), B_InterfaceNum), InterfaceNum);
-                        NeighborB.routingTable.nodeMacPortMap.put(new ID_IDInterface(NeighborA.getNodeID(), InterfaceNum), B_InterfaceNum);
-                        NeighborA.routingTable.ID_IDInterface2SimplexLink.put(new ID_IDInterface(NeighborB.getNodeID(), B_InterfaceNum), A_SimplexLink);
-                        NeighborB.routingTable.ID_IDInterface2SimplexLink.put(new ID_IDInterface(NeighborA.getNodeID(), InterfaceNum), B_SimplexLink);
-                        SimplexConnectionLabel newSimplexConnectionLabel = new SimplexConnectionLabel(MPTCP_Start_Port+PortIndexShift, MPTCP_Start_Port+PortIndexShift, InterfaceNum, A_SimplexLink);
+                        SimplexLink A_SimplexLink = Allocate_A_PhysicLink(NeighborA, NeighborB, delay, MTUTransDelay, InterfaceNum);
+                        SimplexConnectionLabel newSimplexConnectionLabel = new SimplexConnectionLabel(
+                                MPTCP_Start_Port+PortIndexShift, MPTCP_Start_Port+PortIndexShift, InterfaceNum, A_SimplexLink);
                         ((End)NeighborA).EndSimplexConnectionLinkLabel.put(InterfaceNum, newSimplexConnectionLabel);
                         PortIndexShift++;
                     }
                     NeighborA.SpareInterfaces.clear();
                 }else{// 交换机互联
-                    int A_InterfaceNum = NeighborA.SpareInterfaces.remove();
-                    int B_InterfaceNum = NeighborB.SpareInterfaces.remove();
-                    SimplexLink A_SimplexLink = new SimplexLink(NeighborA, NeighborB, A_InterfaceNum, B_InterfaceNum, delay, MTUTransDelay);
-                    SimplexLink B_SimplexLink = new SimplexLink(NeighborB, NeighborA, B_InterfaceNum, A_InterfaceNum, delay, MTUTransDelay);
-                    NeighborA.routingTable.nodeMacPortMap.put(new ID_IDInterface(NeighborB.getNodeID(), B_InterfaceNum), A_InterfaceNum);
-                    NeighborB.routingTable.nodeMacPortMap.put(new ID_IDInterface(NeighborA.getNodeID(), A_InterfaceNum), B_InterfaceNum);
-                    NeighborA.routingTable.ID_IDInterface2SimplexLink.put(new ID_IDInterface(NeighborB.getNodeID(), B_InterfaceNum), A_SimplexLink);
-                    NeighborB.routingTable.ID_IDInterface2SimplexLink.put(new ID_IDInterface(NeighborA.getNodeID(), A_InterfaceNum), B_SimplexLink);
+                    int InterfaceNum = NeighborA.SpareInterfaces.remove();// A_InterfaceNum
+                    Allocate_A_PhysicLink(NeighborA, NeighborB, delay, MTUTransDelay, InterfaceNum);
                 }
             }
         }else{
@@ -254,8 +238,24 @@ public abstract class Node implements Comparable<Node>{
         NeighborA.setLinkDelay(NeighborB, delay);
         NeighborB.setLinkDelay(NeighborA, delay);
     };
-
-
+    /**
+     * buidPhysicsLinkAndConfirNeighbor中的重构函数，主要创建B_SimplexLink，并配置Interface.
+     * @param NeighborA 发起节点
+     * @param NeighborB 接收节点
+     * @param delay 传播时延-+
+     * @param MTUTransDelay MTU数据包的传输时延（依据带宽计算）
+     * @param InterfaceNum MTU数据包的传输时延（依据带宽计算）
+     */
+    public SimplexLink Allocate_A_PhysicLink(Node NeighborA, Node NeighborB, int delay, int MTUTransDelay, int InterfaceNum){
+        int B_InterfaceNum = NeighborB.SpareInterfaces.remove();
+        SimplexLink A_SimplexLink = new SimplexLink(NeighborA, NeighborB, InterfaceNum, B_InterfaceNum, delay, MTUTransDelay);
+        SimplexLink B_SimplexLink = new SimplexLink(NeighborB, NeighborA, B_InterfaceNum, InterfaceNum, delay, MTUTransDelay);
+        NeighborA.routingTable.nodeMacPortMap.put(new ID_IDInterface(NeighborB.getNodeID(), B_InterfaceNum), InterfaceNum);
+        NeighborB.routingTable.nodeMacPortMap.put(new ID_IDInterface(NeighborA.getNodeID(), InterfaceNum), B_InterfaceNum);
+        NeighborA.routingTable.ID_IDInterface2SimplexLink.put(new ID_IDInterface(NeighborB.getNodeID(), B_InterfaceNum), A_SimplexLink);
+        NeighborB.routingTable.ID_IDInterface2SimplexLink.put(new ID_IDInterface(NeighborA.getNodeID(), InterfaceNum), B_SimplexLink);
+        return A_SimplexLink;
+    }
     /**
      * Removes the neighbor form the node.
      *

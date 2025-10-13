@@ -14,7 +14,7 @@ import javax.swing.*;
 import java.awt.*;
 
 import static TSNBlock.settings.SimulationConfiguration.SET_MAXITERATION;
-import static TSNBlock.math.HeuristicAlgorithms.SimulatedAnnealing.simulatedAnnealing;
+// import static TSNBlock.math.HeuristicAlgorithms.SimulatedAnnealing.simulatedAnnealing;
 
 public class RealTimeLossLineChart extends JFrame {
 
@@ -106,7 +106,9 @@ public class RealTimeLossLineChart extends JFrame {
         double initialTemperature = 10000;    // 初始温度
         double coolingRate = 0.98;            // 降温速率
         int maxIterations = MAXITERATION;             // 最大迭代次数
-        solution bestSolution = simulatedAnnealing(initialTemperature, coolingRate, maxIterations);
+        // TODO 迭代
+        // solution bestSolution = simulatedAnnealing(initialTemperature, coolingRate, maxIterations);
+        solution bestSolution = new solution();
         return bestSolution;
     }
 

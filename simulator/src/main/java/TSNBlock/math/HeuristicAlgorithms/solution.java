@@ -23,14 +23,14 @@ public class solution{
 		for (End neighbor: NODE_MAP.get(1).getRoutingTable().getPeers()) {
 			this.MessageList.add(new messageFlow(L, neighbor.getNodeID(), 1));
 		}
-		
+
 		// 添加Phase 2的消息流
 		for (End from: NODE_MAP.get(1).getRoutingTable().getPeers()) {
 			for (End to: from.getRoutingTable().getPeers()) {
 				this.MessageList.add(new messageFlow(from.getNodeID(), to.getNodeID(), 2));
 			}
 		}
-		
+
 		// 添加Phase 3的消息流
 		for (End from: SIMULATED_ENDS) {
 			for (End to: from.getRoutingTable().getPeers()) {

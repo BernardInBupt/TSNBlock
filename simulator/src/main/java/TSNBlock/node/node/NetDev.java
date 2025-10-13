@@ -72,7 +72,7 @@ public abstract class NetDev extends Node {
             }
         }
         long ScheduleTime = getCurrentTime();
-        int PortID = ((NetDevCoreTable)this.routingTable).nodeMacPortMap.get(nextNodeID);
+        int PortID = ((NetDevCoreTable)this.routingTable).nodeMacPortMap.get(nextNodeID).get(1).InterfaceOut;
         SerialStatus.remove(PortID);
         System.out.println("Sending PortID:" + PortID + " At " + getCurrentTime());
         if(NetDevAvailableTransmissionTime.get(PortID) > ScheduleTime){

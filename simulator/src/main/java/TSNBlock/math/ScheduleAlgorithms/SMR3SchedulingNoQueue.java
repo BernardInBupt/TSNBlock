@@ -9,9 +9,9 @@ import TSNBlock.node.routing.NetDevCoreTable;
 import java.io.*;
 import java.util.*;
 
-import static TSNBlock.math.AlgorithmTimePrediction.QueueingLengthPrediction.CheckQUEUEMESSAGESCHEDULED;
+// import static TSNBlock.math.AlgorithmTimePrediction.QueueingLengthPrediction.CheckQUEUEMESSAGESCHEDULED;
 import static TSNBlock.math.HeuristicAlgorithms.solution.currentSolution_ForSchedule;
-import static TSNBlock.math.ScheduleAlgorithms.SMR3SchedulingWithQueue.DeterminePBFTRequestWithoutSchedule;
+// import static TSNBlock.math.ScheduleAlgorithms.SMR3SchedulingWithQueue.DeterminePBFTRequestWithoutSchedule;
 import static TSNBlock.node.node.End.messageScheduled;
 import static TSNBlock.node.node.Node.NODE_MAP;
 import static TSNBlock.node.routing.AbstractRoutingTable.*;
@@ -168,7 +168,7 @@ public class SMR3SchedulingNoQueue {
 			// EndTransmissionStatus.get(this.request.from.getNodeID()).add(Time2EndTransmissionCycle(TransCycle));
 		}
 		public void DetermineOutputQueueDelay() {
-			int NextNodePortID = ((NetDevCoreTable) NODE_MAP.get(this.preNodeID).getRoutingTable()).nodeMacPortMap.get(thisNodeID);
+			int NextNodePortID = ((NetDevCoreTable) NODE_MAP.get(this.preNodeID).getRoutingTable()).nodeMacPortMap.get(thisNodeID).get(1).InterfaceOut;
 			int Len = 0;
 			int EndCycle = this.occupationCycles.get(this.preNodeID);
 			int StartCycle = getProcessCycle(getNextCycleTime(EndCycle*PROCESSCYCLE));
@@ -256,7 +256,13 @@ public class SMR3SchedulingNoQueue {
 				NetDevProcessStatus.put(dev.getNodeID(), new HashMap<>());
 				NetDevDequeueCycle.put(dev.getNodeID(), new HashMap<>());
 				NetDevArrivalMap.put(dev.getNodeID(), new TreeMap<>());
-				for(int QueueIndex : ((NetDevCoreTable) dev.getRoutingTable()).nodeMacPortMap.values()){
+				Set<Integer> QueueIndexSet = new HashSet<>();
+				for(int InComeNodeID : ((NetDevCoreTable) dev.getRoutingTable()).nodeMacPortMap.keySet()){
+					for(InterfaceIn_InterfaceOut The_InterfaceIn_InterfaceOut : ((NetDevCoreTable) dev.getRoutingTable()).nodeMacPortMap.get(InComeNodeID).values()) {
+						QueueIndexSet.add(The_InterfaceIn_InterfaceOut.InterfaceOut);
+					}
+				}
+				for(int QueueIndex : QueueIndexSet){
 					NetDevDequeueCycle.get(dev.getNodeID()).put(QueueIndex, new TreeMap<>());
 				}
 			}
@@ -300,7 +306,7 @@ public class SMR3SchedulingNoQueue {
 		if(scheduleFlag){
 			DeterminePBFTRequest(MAXTIME);
 		}else{
-			DeterminePBFTRequestWithoutSchedule(MAXTIME);
+			// DeterminePBFTRequestWithoutSchedule(MAXTIME);
 		}
 		if(ENABLE_SCHEDULED_RESULT) System.out.println("OverTimeRequests.Size:" + OverTimeRequests.size());
 		return PreDictTime;
@@ -343,7 +349,7 @@ public class SMR3SchedulingNoQueue {
 					System.out.println("NetDevScheduleCycle: " + Sr.NetDevScheduleCycle);
 			}
 		}
-        CheckQUEUEMESSAGESCHEDULED();
+        // CheckQUEUEMESSAGESCHEDULED();
         // System.out.println("\n--- 按 phase, from, to 依次从小到大打印 ---");
         //
         // // 1. 遍历 messageScheduled (第一层：按 phase 排序)
@@ -522,7 +528,7 @@ public class SMR3SchedulingNoQueue {
 								thisNodeID = getNextRouteNodeID(prevNextDevID,sr.request.to.getNodeID());// 现在更新到下一跳
 								sr.preNodeID = prevNextDevID;
 								sr.thisNodeID = thisNodeID;
-								int NextNodePortID = ((NetDevCoreTable) NODE_MAP.get(prevNextDevID).getRoutingTable()).nodeMacPortMap.get(thisNodeID);
+								int NextNodePortID = ((NetDevCoreTable) NODE_MAP.get(prevNextDevID).getRoutingTable()).nodeMacPortMap.get(thisNodeID).get(1).InterfaceOut;
 								NetDevDequeueCycle.get(prevNextDevID).get(NextNodePortID);
 								if(!NetDevDequeueCycle.get(prevNextDevID).get(NextNodePortID).containsKey(occupationCycle)){
 									NetDevDequeueCycle.get(prevNextDevID).get(NextNodePortID).put(occupationCycle, 1);

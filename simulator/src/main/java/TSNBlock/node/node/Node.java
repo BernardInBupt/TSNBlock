@@ -12,6 +12,8 @@ import static TSNBlock.settings.SimulationConfiguration.MPTCP_Start_Port;
 import static TSNBlock.simulator.Main.ROUTING_TEXT_FILE;
 import static TSNBlock.simulator.Timer.putTask;
 import static TSNBlock.node.routing.AbstractRoutingTable.ID_IDInterface;
+import static TSNBlock.node.routing.AbstractRoutingTable.InterfaceIn_InterfaceOut;
+
 
 public abstract class Node implements Comparable<Node>{
     /**
@@ -250,9 +252,17 @@ public abstract class Node implements Comparable<Node>{
         int B_InterfaceNum = NeighborB.SpareInterfaces.remove();
         SimplexLink A_SimplexLink = new SimplexLink(NeighborA, NeighborB, InterfaceNum, B_InterfaceNum, delay, MTUTransDelay);
         SimplexLink B_SimplexLink = new SimplexLink(NeighborB, NeighborA, B_InterfaceNum, InterfaceNum, delay, MTUTransDelay);
-        NeighborA.routingTable.nodeMacPortMap.put(new ID_IDInterface(NeighborB.getNodeID(), B_InterfaceNum), InterfaceNum);
-        NeighborB.routingTable.nodeMacPortMap.put(new ID_IDInterface(NeighborA.getNodeID(), InterfaceNum), B_InterfaceNum);
+
+        InterfaceIn_InterfaceOut NeighborA_IN = new InterfaceIn_InterfaceOut(InterfaceNum, B_InterfaceNum);
+        Map<Integer, InterfaceIn_InterfaceOut> NeighborA_InterfaceIn_InterfaceOut = new HashMap<>();
+        NeighborA_InterfaceIn_InterfaceOut.put(1, NeighborA_IN);
+        NeighborA.routingTable.nodeMacPortMap.put(NeighborB.getNodeID(), NeighborA_InterfaceIn_InterfaceOut);
         NeighborA.routingTable.ID_IDInterface2SimplexLink.put(new ID_IDInterface(NeighborB.getNodeID(), B_InterfaceNum), A_SimplexLink);
+
+        InterfaceIn_InterfaceOut NeighborB_IN = new InterfaceIn_InterfaceOut(B_InterfaceNum, InterfaceNum);
+        Map<Integer, InterfaceIn_InterfaceOut> NeighborB_InterfaceIn_InterfaceOut = new HashMap<>();
+        NeighborB_InterfaceIn_InterfaceOut.put(1, NeighborB_IN);
+        NeighborB.routingTable.nodeMacPortMap.put(NeighborA.getNodeID(), NeighborB_InterfaceIn_InterfaceOut);
         NeighborB.routingTable.ID_IDInterface2SimplexLink.put(new ID_IDInterface(NeighborA.getNodeID(), InterfaceNum), B_SimplexLink);
         return A_SimplexLink;
     }

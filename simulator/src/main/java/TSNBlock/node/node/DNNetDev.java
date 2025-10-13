@@ -538,7 +538,7 @@ public class DNNetDev extends BENetDev {
         for(Scheduled_NetDev_de_CQF_QueueTask scheduleTask:congestionQueue){
             AbstractMessageTask scheduleMessage = scheduleTask.messageTask;
             int nextNodeID = getNextRouteNodeID(this.nodeID, scheduleMessage.to.nodeID);
-            int PortID= ((NetDevCoreTable)this.routingTable).nodeMacPortMap.get(nextNodeID);
+            int PortID= ((NetDevCoreTable)this.routingTable).nodeMacPortMap.get(nextNodeID).get(1).InterfaceOut;
             if(!SerialStatus.contains(PortID)){// 阻塞状态值，只要该端口可用就放行
                 // 移除PortID后，AvailableTransmissionTime就更新了 见SendMessage
                 SerialStatus.add(PortID);
@@ -556,9 +556,9 @@ public class DNNetDev extends BENetDev {
                 DeQueueTasks.add(scheduleTask);
             }
             // 端口连接数
-            Set<ID_IDInterface> Neighbors = new HashSet<>(((NetDevCoreTable)this.routingTable).nodeMacPortMap.keySet());
+            Set<ID_IDInterface> InterfacesUsed = new HashSet<>(((NetDevCoreTable)this.routingTable).ID_IDInterface2SimplexLink.keySet());
             // 所有端口都在发送，不需要再检查
-            if(SerialStatus.size()==Neighbors.size()){
+            if(SerialStatus.size()==InterfacesUsed.size()){
                 break;
             }
 
@@ -570,7 +570,7 @@ public class DNNetDev extends BENetDev {
         Set<AbstractMessageTask> DeQueueMessages = new HashSet<>();
         for(AbstractMessageTask scheduleMessage:LogicQueue){
             int nextNodeID = getNextRouteNodeID(this.nodeID, scheduleMessage.to.nodeID);
-            int PortID= ((NetDevCoreTable)this.routingTable).nodeMacPortMap.get(nextNodeID);
+            int PortID= ((NetDevCoreTable)this.routingTable).nodeMacPortMap.get(nextNodeID).get(1).InterfaceOut;
             if(!SerialStatus.contains(PortID)){// 阻塞状态值，只要该端口可用就放行
                 // 移除PortID后，AvailableTransmissionTime就更新了 见sendMessage
                 SerialStatus.add(PortID);
@@ -636,7 +636,7 @@ public class DNNetDev extends BENetDev {
             }
         }
         long ScheduleTime = getCurrentTime();
-        int PortID = ((NetDevCoreTable)this.routingTable).nodeMacPortMap.get(nextNodeID);
+        int PortID = ((NetDevCoreTable)this.routingTable).nodeMacPortMap.get(nextNodeID).get(1).InterfaceOut;
         if(oddCycleStatus){
             SerialStatusEven.remove(PortID);
         }else{

@@ -18,16 +18,10 @@ package TSNBlock.node.routing;
 
 import java.util.*;
 
-import TSNBlock.math.HeuristicAlgorithms.CompareSets;
 import TSNBlock.node.node.End;
 import TSNBlock.node.node.Node;
 import TSNBlock.simulator.Simulator;
 import TSNBlock.math.FloydWarshallWithPath;
-
-
-import javax.sound.midi.Receiver;
-
-import static TSNBlock.node.node.Node.NODE_MAP;
 import static TSNBlock.settings.SimulationConfiguration.INF;
 import static TSNBlock.simulator.Main.OUT_JSON_FILE;
 import static TSNBlock.simulator.Main.ROUTING_TEXT_FILE;
@@ -37,8 +31,17 @@ import static TSNBlock.simulator.Timer.getCurrentTime;
  * An abstraction of the a routing table used by a {@link Node}.
  */
 public abstract class AbstractRoutingTable {
-  public Map<ID_IDInterface, Integer> nodeMacPortMap = new HashMap<ID_IDInterface, Integer>();// ID to Interface
+  public Map<Integer, Map<Integer, InterfaceIn_InterfaceOut>> nodeMacPortMap = new HashMap<>();// ID-InterfacePriority-InterfaceIn_InterfaceOut
   public Map<ID_IDInterface, SimplexLink> ID_IDInterface2SimplexLink = new HashMap<ID_IDInterface, SimplexLink>();// ID to Interface
+  // 接入的节点InterfaceIn与提供接入的交换机的InterfaceOut的标识组
+  public static class InterfaceIn_InterfaceOut { //
+    public int InterfaceIn;
+    public int InterfaceOut;
+    public InterfaceIn_InterfaceOut(int InterfaceIn, int InterfaceOut) {
+      this.InterfaceIn = InterfaceIn;
+      this.InterfaceOut = InterfaceOut;
+    }
+  }
   // (ID, IDInterface)接入的节点id与节点Interface的标识组
   public static class ID_IDInterface{ //
     public int ID;

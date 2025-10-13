@@ -23,18 +23,20 @@ package TSNBlock.simulator;
 //import org.json.JSONObject;
 
 import com.yourcompany.rl.RLEnvironmentServer;
-import TSNBlock.math.AlgorithmTimePrediction.QueueingLengthPrediction;
+// import TSNBlock.math.AlgorithmTimePrediction.QueueingLengthPrediction;
 import TSNBlock.math.ExponentialProbablility;
 import TSNBlock.math.RealTimeLossLineChart;
 import TSNBlock.math.RealTimeMultiLossLineChart;
 import TSNBlock.math.ScheduleAlgorithms.SMR3SchedulingNoQueue;
-import TSNBlock.math.ScheduleAlgorithms.SMR3SchedulingStable;
+// import TSNBlock.math.ScheduleAlgorithms.SMR3SchedulingStable;
 import TSNBlock.node.node.*;
 import TSNBlock.node.structure.Block;
 import TSNBlock.node.structure.PoW_GHOSTBlock;
 import TSNBlock.node.task.AbstractMintingTask;
 import TSNBlock.network.protocol.MPLS.NetDevPair;
 import TSNBlock.network.protocol.MPLS.LSP;
+import TSNBlock.node.structure.QueueTime;
+
 
 
 
@@ -47,10 +49,10 @@ import java.util.*;
 
 import static TSNBlock.network.protocol.MPLS.*;
 import static java.lang.Thread.sleep;
-import static TSNBlock.math.HeuristicAlgorithms.SimulatedAnnealing.*;
-import static TSNBlock.math.HeuristicAlgorithms.solution.currentSolution_ForSchedule;
-import static TSNBlock.math.AlgorithmTimePrediction.QueueingLengthPrediction.QUEUEMESSAGESCHEDULED;
-import static TSNBlock.math.AlgorithmTimePrediction.QueueingLengthPrediction.QUEUEMESSAGESCHEDULED_Reset;
+// import static TSNBlock.math.HeuristicAlgorithms.SimulatedAnnealing.*;
+// import static TSNBlock.math.HeuristicAlgorithms.solution.currentSolution_ForSchedule;
+// import static TSNBlock.math.AlgorithmTimePrediction.QUEUEMESSAGESCHEDULED;
+// import static TSNBlock.math.AlgorithmTimePrediction.QUEUEMESSAGESCHEDULED_Reset;
 import static TSNBlock.node.node.BENetDev.ServerTimeSet;
 import static TSNBlock.node.node.ElectEnd.*;
 import static TSNBlock.node.node.End.messageScheduled;
@@ -72,7 +74,7 @@ public class Main {
      * The constant to be used as the simulation seed.
      */
     public static Random random = new Random();
-    public static Map<Integer,Map<Integer, Map<Integer, Map<Integer, QueueingLengthPrediction.QueueTime>>>> MESSAGEQUEUETIME = new HashMap<>();// 仿真的排队时间
+    public static Map<Integer,Map<Integer, Map<Integer, Map<Integer, QueueTime>>>> MESSAGEQUEUETIME = new HashMap<>();// 仿真的排队时间
 
     /**
      * The initial simulation time.
@@ -322,28 +324,28 @@ public class Main {
                 boolean flagSCHEDULEPROCESS = true; // 首次进入循环
                 double Loss = 0;
 
-                // 运行模拟退火算法
+                // 运行模拟退火算法(弃用)
                 if(QUEUEPREDICTMODE){
-                    if(MESSAGESCHEDULEDMODE && NETDEV == "TSNBlock.node.node.DNNetDev"){
-                        RealTimeLossLineChart example = new RealTimeLossLineChart();
-                        RealTimeMultiLossLineChart example2 = new RealTimeMultiLossLineChart();
-                        example.setSize(800, 600);
-                        example.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
-                        example.setVisible(true);
-                        example2.setSize(800, 600);
-                        example2.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
-                        example2.setVisible(true);
-                        example.Annealing();
-                    }
-                    else{
-                        System.out.println("Error Wrong QUEUEPREDICTMODE Setting NETDEV " + NETDEV);
-                    }
-                    currentSolution_ForSchedule = bestSolution;// 输出迭代最优解
-                    scheduleProcess(true);
-                    MESSAGEQUEUETIME_reset();// 初始化仿真排队时间Map
-                    PropagationMain();
-                    Loss = QueueTimeLoss(QUEUEMESSAGESCHEDULED, MESSAGEQUEUETIME);
-                    System.out.println("BestLoss: " + Loss);
+                    // if(MESSAGESCHEDULEDMODE && NETDEV == "TSNBlock.node.node.DNNetDev"){
+                    //     RealTimeLossLineChart example = new RealTimeLossLineChart();
+                    //     RealTimeMultiLossLineChart example2 = new RealTimeMultiLossLineChart();
+                    //     example.setSize(800, 600);
+                    //     example.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+                    //     example.setVisible(true);
+                    //     example2.setSize(800, 600);
+                    //     example2.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+                    //     example2.setVisible(true);
+                    //     example.Annealing();
+                    // }
+                    // else{
+                    //     System.out.println("Error Wrong QUEUEPREDICTMODE Setting NETDEV " + NETDEV);
+                    // }
+                    // currentSolution_ForSchedule = bestSolution;// 输出迭代最优解
+                    // scheduleProcess(true);
+                    // MESSAGEQUEUETIME_reset();// 初始化仿真排队时间Map
+                    // PropagationMain();
+                    // Loss = QueueTimeLoss(QUEUEMESSAGESCHEDULED, MESSAGEQUEUETIME);
+                    // System.out.println("BestLoss: " + Loss);
                 }
                 else{
                     // TODO 当前写法必须要调度，否则传播过程的排队时间寄存器会因为未初始化报错
@@ -684,7 +686,7 @@ public class Main {
         if(MESSAGESCHEDULEDMODE){// 调度的嵌套矩阵初始化
             long startSchduTime = System.currentTimeMillis();
             if(StableFlag){// 是否使用文档版本的调度
-                SMR3SchedulingStable.ScheduleMain((int) PBFTBLOCKINTERVAL, true);// 带有调度算法的共识时间预测
+                // SMR3SchedulingStable.ScheduleMain((int) PBFTBLOCKINTERVAL, true);// 带有调度算法的共识时间预测
             }
             else{
                 SMR3SchedulingNoQueue.ScheduleMain((int) PBFTBLOCKINTERVAL, true);// 带有调度算法的共识时间预测
@@ -692,25 +694,26 @@ public class Main {
             SMR3SchedulingNoQueue.FirstFlag = false;// 启动时为真，之后不断赋值为false 首次保护
             long endSchedulingTime = System.currentTimeMillis();
             System.out.println("1Total SMR3Scheduling time taken: " + (endSchedulingTime - startSchduTime));
+            // 弃用
             if(QUEUEPREDICTMODE){
-                Map<Integer,Map<Integer, Map<Integer, Map<Integer, Integer>>>> LASTMessageScheduled;
-                // boolean flag = true;// 第一次必须进入循环
-                // while(flag || false && !ConditionConvergence(PreDictTime, ConsensusTimeDistribution)){// TODO 如果重新调度后差距太大，则再次进入预测时间循环，但是目前保护收敛暂时不做
-                //     flag = false;
-                //*根据初步STA调度进行排队时间预测
-                LASTMessageScheduled = messageScheduled;//使用最近一次STA调度进行排队时间预测
-                startSchduTime = System.currentTimeMillis();
-                QUEUEMESSAGESCHEDULED_Reset();// 预测排队时间Map
-                QueueingLengthPrediction.main(LASTMessageScheduled);
-                endSchedulingTime = System.currentTimeMillis();
-                System.out.println("2Total QueueingLengthPrediction time taken: " + (endSchedulingTime - startSchduTime));
-                // //*根据排队时间预测重新完成STA调度
-                // messageScheduled_reset(messageScheduled);// TODO 原本是init
+                // Map<Integer,Map<Integer, Map<Integer, Map<Integer, Integer>>>> LASTMessageScheduled;
+                // // boolean flag = true;// 第一次必须进入循环
+                // // while(flag || false && !ConditionConvergence(PreDictTime, ConsensusTimeDistribution)){// TODO 如果重新调度后差距太大，则再次进入预测时间循环，但是目前保护收敛暂时不做
+                // //     flag = false;
+                // //*根据初步STA调度进行排队时间预测
+                // LASTMessageScheduled = messageScheduled;//使用最近一次STA调度进行排队时间预测
                 // startSchduTime = System.currentTimeMillis();
-                // SMR3Scheduling.main((int) PBFTBLOCKINTERVAL, true);
+                // QUEUEMESSAGESCHEDULED_Reset();// 预测排队时间Map
+                // main(LASTMessageScheduled);
                 // endSchedulingTime = System.currentTimeMillis();
-                // System.out.println("3Total SMR3Scheduling time taken: " + (endSchedulingTime - startSchduTime));
-                // }
+                // System.out.println("2Total QueueingLengthPrediction time taken: " + (endSchedulingTime - startSchduTime));
+                // // //*根据排队时间预测重新完成STA调度
+                // // messageScheduled_reset(messageScheduled);// TODO 原本是init
+                // // startSchduTime = System.currentTimeMillis();
+                // // SMR3Scheduling.main((int) PBFTBLOCKINTERVAL, true);
+                // // endSchedulingTime = System.currentTimeMillis();
+                // // System.out.println("3Total SMR3Scheduling time taken: " + (endSchedulingTime - startSchduTime));
+                // // }
             }
         }else{
             if(NETDEV == "TSNBlock.node.node.DNNetDev"){
@@ -954,32 +957,32 @@ public class Main {
         }
     }
     public static void MESSAGEQUEUETIME_init() {
-        Map<Integer, Map<Integer, Map<Integer, QueueingLengthPrediction.QueueTime>>> hafromMap;
-        hafromMap = new HashMap<Integer, Map<Integer, Map<Integer, QueueingLengthPrediction.QueueTime>>>();
+        Map<Integer, Map<Integer, Map<Integer, QueueTime>>> hafromMap;
+        hafromMap = new HashMap<Integer, Map<Integer, Map<Integer, QueueTime>>>();
         MESSAGEQUEUETIME.put(1,hafromMap);
-        hafromMap = new HashMap<Integer, Map<Integer, Map<Integer, QueueingLengthPrediction.QueueTime>>>();
+        hafromMap = new HashMap<Integer, Map<Integer, Map<Integer, QueueTime>>>();
         MESSAGEQUEUETIME.put(2,hafromMap);
-        hafromMap = new HashMap<Integer, Map<Integer, Map<Integer, QueueingLengthPrediction.QueueTime>>>();
+        hafromMap = new HashMap<Integer, Map<Integer, Map<Integer, QueueTime>>>();
         MESSAGEQUEUETIME.put(3,hafromMap);
-        Map<Integer, Map<Integer, QueueingLengthPrediction.QueueTime>> ptimeMap;
-        ptimeMap = new HashMap<Integer, Map<Integer, QueueingLengthPrediction.QueueTime>>();
+        Map<Integer, Map<Integer, QueueTime>> ptimeMap;
+        ptimeMap = new HashMap<Integer, Map<Integer, QueueTime>>();
         for (End neighbor: NODE_MAP.get(1).getRoutingTable().getPeers()) {
-            Map<Integer, QueueingLengthPrediction.QueueTime> patimeMap = new HashMap<Integer, QueueingLengthPrediction.QueueTime>();
+            Map<Integer, QueueTime> patimeMap = new HashMap<Integer, QueueTime>();
             ptimeMap.put(neighbor.getNodeID(), patimeMap);
         }
         MESSAGEQUEUETIME.get(1).put(NODE_MAP.get(1).getNodeID(),ptimeMap);
         for (End from: NODE_MAP.get(1).getRoutingTable().getPeers()) {
-            Map<Integer, Map<Integer, QueueingLengthPrediction.QueueTime>> timeMap = new HashMap<Integer, Map<Integer, QueueingLengthPrediction.QueueTime>>();
+            Map<Integer, Map<Integer, QueueTime>> timeMap = new HashMap<Integer, Map<Integer, QueueTime>>();
             for (End to: SIMULATED_ENDS) {
-                Map<Integer, QueueingLengthPrediction.QueueTime> atimeMap = new HashMap<Integer, QueueingLengthPrediction.QueueTime>();
+                Map<Integer, QueueTime> atimeMap = new HashMap<Integer, QueueTime>();
                 timeMap.put(to.getNodeID(), atimeMap);
             }
             MESSAGEQUEUETIME.get(2).put(from.getNodeID(),timeMap);
         }
         for (End from: SIMULATED_ENDS) {
-            Map<Integer, Map<Integer, QueueingLengthPrediction.QueueTime>> timeMap = new HashMap<Integer, Map<Integer, QueueingLengthPrediction.QueueTime>>();
+            Map<Integer, Map<Integer, QueueTime>> timeMap = new HashMap<Integer, Map<Integer, QueueTime>>();
             for (End to: SIMULATED_ENDS) {
-                Map<Integer, QueueingLengthPrediction.QueueTime> atimeMap = new HashMap<Integer, QueueingLengthPrediction.QueueTime>();
+                Map<Integer, QueueTime> atimeMap = new HashMap<Integer, QueueTime>();
                 timeMap.put(to.getNodeID(), atimeMap);
             }
             MESSAGEQUEUETIME.get(3).put(from.getNodeID(),timeMap);
@@ -1006,7 +1009,7 @@ public class Main {
                     // 遍历第三层 Map Node
                     for (Integer level3Key : level3Map.keySet()) {
                         // 获取最内层的 Integer 值
-                        MESSAGEQUEUETIME.get(rootKey).get(level1Key).get(level2Key).put(level3Key,new QueueingLengthPrediction.QueueTime());
+                        MESSAGEQUEUETIME.get(rootKey).get(level1Key).get(level2Key).put(level3Key,new QueueTime());
                     }
                 }
             }
@@ -1152,22 +1155,22 @@ public class Main {
      * @param QueueTimeSimulate 仿真排队时间
      * @return
      */
-    public static double QueueTimeLoss(Map<Integer,Map<Integer, Map<Integer, Map<Integer, QueueingLengthPrediction.QueueTime>>>> QueueTimePre,
-                                       Map<Integer,Map<Integer, Map<Integer, Map<Integer, QueueingLengthPrediction.QueueTime>>>> QueueTimeSimulate) {
+    public static double QueueTimeLoss(Map<Integer,Map<Integer, Map<Integer, Map<Integer, QueueTime>>>> QueueTimePre,
+                                       Map<Integer,Map<Integer, Map<Integer, Map<Integer, QueueTime>>>> QueueTimeSimulate) {
         double loss = 0;
         for (Integer rootKey : QueueTimePre.keySet()) {
-            // 获取根节点的值，即 Map<Integer, Map<Integer, Map<Integer, QueueingLengthPrediction.QueueTime>>> Phase
-            Map<Integer, Map<Integer, Map<Integer, QueueingLengthPrediction.QueueTime>>> level1Map = QueueTimePre.get(rootKey);
+            // 获取根节点的值，即 Map<Integer, Map<Integer, Map<Integer, QueueTime>>> Phase
+            Map<Integer, Map<Integer, Map<Integer, QueueTime>>> level1Map = QueueTimePre.get(rootKey);
 
             // 遍历第一层 Map From
             for (Integer level1Key : level1Map.keySet()) {
                 // 获取第二层 Map 的值，即 Map<Integer, Map<Integer, Integer>>
-                Map<Integer, Map<Integer, QueueingLengthPrediction.QueueTime>> level2Map = level1Map.get(level1Key);
+                Map<Integer, Map<Integer, QueueTime>> level2Map = level1Map.get(level1Key);
 
                 // 遍历第二层 Map To
                 for (Integer level2Key : level2Map.keySet()) {
                     // 获取第三层 Map 的值，即 Map<Integer, Integer>
-                    Map<Integer, QueueingLengthPrediction.QueueTime> level3Map = level2Map.get(level2Key);
+                    Map<Integer, QueueTime> level3Map = level2Map.get(level2Key);
 
                     // 遍历第三层 Map Node
                     for (Integer level3Key : level3Map.keySet()) {

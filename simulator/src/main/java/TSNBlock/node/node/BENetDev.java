@@ -132,7 +132,7 @@ public class BENetDev extends NetDev {
         // Process
         message.EnInputTime = getCurrentTime();
         if(QUEUENETDEVMODE == "PRIVATE"){
-            int QueueIndex = ((NetDevCoreTable)this.routingTable).nodeMacPortMap.get(message.sendNode.getNodeID());
+            int QueueIndex = ((NetDevCoreTable)this.routingTable).nodeMacPortMap.get(message.sendNode.getNodeID()).get(1).InterfaceOut;
             if(InputProcessStatus ==false && inputPortQueue[QueueIndex].isEmpty()){
                 setInputProcessStatus(true);// 该布尔值确定了处理数据包的链式过程，如果为真则正在处理于是进入排队池等待，处理完成的触发器
                 // AbstractMessageTask scheduleMessage = scheduleMessage(message);

@@ -37,13 +37,13 @@ public class messageFlow implements Comparable<messageFlow> {
 		if (phaseCompare != 0) {
 			return phaseCompare;
 		}
-		
+
 		// phase相同时按from_node_id排序
 		int fromCompare = Integer.compare(this.FromNodeId, other.FromNodeId);
 		if (fromCompare != 0) {
 			return fromCompare;
 		}
-		
+
 		// 最后按to_node_id排序
 		return Integer.compare(this.ToNodeId, other.ToNodeId);
 	}

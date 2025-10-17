@@ -543,14 +543,14 @@ public class Main {
         ROUTING_TEXT_FILE.print("\"kind\":\"END\"");
         ROUTING_TEXT_FILE.println("}]");
         ROUTING_TEXT_FILE.println("}");
+        // addlink时赋值MacMap
+        initRoutingTable();
         // initial peers
         for (End AEnd : getSimulatedEnds()) {
             for (End BEnd : getSimulatedEnds()) {
                 AEnd.buildContact(BEnd);
             }
         }
-        // addlink时赋值MacMap
-        initRoutingTable();
         ROUTING_TEXT_FILE.flush();
         // 初始化排队时间Map
         messageScheduled_reset(messageScheduled);
@@ -827,70 +827,70 @@ public class Main {
             NetDevPair KeyLAN_PairLAN = new NetDevPair(MPLS_Candidate_NetDev, MPLS_Internetwork_NetDev);
             NetDevPairMap.put(1,KeyLAN_PairLAN);
             LSP KeyLAN_PairLAN_TS_LSP = new LSP();
-            KeyLAN_PairLAN_TS_LSP.LSP.add(KeyLAN_PairLAN.sender);
-            KeyLAN_PairLAN_TS_LSP.LSP.add(KeyLAN_PairLAN.receiver);
+            KeyLAN_PairLAN_TS_LSP.LSP.add(KeyLAN_PairLAN.sender.getNodeID());
+            KeyLAN_PairLAN_TS_LSP.LSP.add(KeyLAN_PairLAN.receiver.getNodeID());
             LSP_TS.put(1,KeyLAN_PairLAN_TS_LSP);
             LSP KeyLAN_PairLAN_HBW_LSP = new LSP();
-            KeyLAN_PairLAN_HBW_LSP.LSP.add(KeyLAN_PairLAN.sender);
-            KeyLAN_PairLAN_HBW_LSP.LSP.add(MPLS_Core_NetDev);
-            KeyLAN_PairLAN_HBW_LSP.LSP.add(KeyLAN_PairLAN.receiver);
+            KeyLAN_PairLAN_HBW_LSP.LSP.add(KeyLAN_PairLAN.sender.getNodeID());
+            KeyLAN_PairLAN_HBW_LSP.LSP.add(MPLS_Core_NetDev.getNodeID());
+            KeyLAN_PairLAN_HBW_LSP.LSP.add(KeyLAN_PairLAN.receiver.getNodeID());
             LSP_HBW.put(1,KeyLAN_PairLAN_HBW_LSP);
             NetDevPair PairLAN_KeyLAN = new NetDevPair(MPLS_Internetwork_NetDev, MPLS_Candidate_NetDev);
             NetDevPairMap.put(2,PairLAN_KeyLAN);
             LSP PairLAN_KeyLAN_TS_LSP = new LSP();
-            PairLAN_KeyLAN_TS_LSP.LSP.add(PairLAN_KeyLAN.sender);
-            PairLAN_KeyLAN_TS_LSP.LSP.add(PairLAN_KeyLAN.receiver);
+            PairLAN_KeyLAN_TS_LSP.LSP.add(PairLAN_KeyLAN.sender.getNodeID());
+            PairLAN_KeyLAN_TS_LSP.LSP.add(PairLAN_KeyLAN.receiver.getNodeID());
             LSP_TS.put(2,PairLAN_KeyLAN_TS_LSP);
             LSP PairLAN_KeyLAN_HBW_LSP = new LSP();
-            PairLAN_KeyLAN_HBW_LSP.LSP.add(PairLAN_KeyLAN.sender);
-            PairLAN_KeyLAN_HBW_LSP.LSP.add(MPLS_Core_NetDev);
-            PairLAN_KeyLAN_HBW_LSP.LSP.add(PairLAN_KeyLAN.receiver);
+            PairLAN_KeyLAN_HBW_LSP.LSP.add(PairLAN_KeyLAN.sender.getNodeID());
+            PairLAN_KeyLAN_HBW_LSP.LSP.add(MPLS_Core_NetDev.getNodeID());
+            PairLAN_KeyLAN_HBW_LSP.LSP.add(PairLAN_KeyLAN.receiver.getNodeID());
             LSP_HBW.put(2,PairLAN_KeyLAN_HBW_LSP);
             // 候选网与外网
             NetDevPair KeyLAN_InterNet = new NetDevPair(MPLS_Candidate_NetDev, MPLS_InterNet_NetDev);
             NetDevPairMap.put(3,KeyLAN_InterNet);
             LSP KeyLAN_InterNet_TS_LSP = new LSP();
-            KeyLAN_InterNet_TS_LSP.LSP.add(KeyLAN_InterNet.sender);
-            KeyLAN_InterNet_TS_LSP.LSP.add(KeyLAN_InterNet.receiver);
+            KeyLAN_InterNet_TS_LSP.LSP.add(KeyLAN_InterNet.sender.getNodeID());
+            KeyLAN_InterNet_TS_LSP.LSP.add(KeyLAN_InterNet.receiver.getNodeID());
             LSP_TS.put(3,KeyLAN_InterNet_TS_LSP);
             LSP KeyLAN_InterNet_HBW_LSP = new LSP();
-            KeyLAN_InterNet_HBW_LSP.LSP.add(KeyLAN_InterNet.sender);
-            KeyLAN_InterNet_HBW_LSP.LSP.add(MPLS_Core_NetDev);
-            KeyLAN_InterNet_HBW_LSP.LSP.add(KeyLAN_InterNet.receiver);
+            KeyLAN_InterNet_HBW_LSP.LSP.add(KeyLAN_InterNet.sender.getNodeID());
+            KeyLAN_InterNet_HBW_LSP.LSP.add(MPLS_Core_NetDev.getNodeID());
+            KeyLAN_InterNet_HBW_LSP.LSP.add(KeyLAN_InterNet.receiver.getNodeID());
             LSP_HBW.put(3,KeyLAN_InterNet_HBW_LSP);
             NetDevPair InterNet_KeyLAN = new NetDevPair(MPLS_InterNet_NetDev, MPLS_Candidate_NetDev);
             NetDevPairMap.put(4,InterNet_KeyLAN);
             LSP InterNet_KeyLAN_TS_LSP = new LSP();
-            InterNet_KeyLAN_TS_LSP.LSP.add(InterNet_KeyLAN.sender);
-            InterNet_KeyLAN_TS_LSP.LSP.add(InterNet_KeyLAN.receiver);
+            InterNet_KeyLAN_TS_LSP.LSP.add(InterNet_KeyLAN.sender.getNodeID());
+            InterNet_KeyLAN_TS_LSP.LSP.add(InterNet_KeyLAN.receiver.getNodeID());
             LSP_TS.put(4,InterNet_KeyLAN_TS_LSP);
             LSP InterNet_KeyLAN_HBW_LSP = new LSP();
-            InterNet_KeyLAN_HBW_LSP.LSP.add(InterNet_KeyLAN.sender);
-            InterNet_KeyLAN_HBW_LSP.LSP.add(MPLS_Core_NetDev);
-            InterNet_KeyLAN_HBW_LSP.LSP.add(InterNet_KeyLAN.receiver);
+            InterNet_KeyLAN_HBW_LSP.LSP.add(InterNet_KeyLAN.sender.getNodeID());
+            InterNet_KeyLAN_HBW_LSP.LSP.add(MPLS_Core_NetDev.getNodeID());
+            InterNet_KeyLAN_HBW_LSP.LSP.add(InterNet_KeyLAN.receiver.getNodeID());
             LSP_HBW.put(4,InterNet_KeyLAN_HBW_LSP);
             // 内到外网
             NetDevPair PairLAN_InterNet = new NetDevPair(MPLS_Internetwork_NetDev, MPLS_InterNet_NetDev);
             NetDevPairMap.put(5,PairLAN_InterNet);
             LSP PairLAN_InterNet_TS_LSP = new LSP();
-            PairLAN_InterNet_TS_LSP.LSP.add(PairLAN_InterNet.sender);
-            PairLAN_InterNet_TS_LSP.LSP.add(PairLAN_InterNet.receiver);
+            PairLAN_InterNet_TS_LSP.LSP.add(PairLAN_InterNet.sender.getNodeID());
+            PairLAN_InterNet_TS_LSP.LSP.add(PairLAN_InterNet.receiver.getNodeID());
             LSP_TS.put(5,PairLAN_InterNet_TS_LSP);
             LSP PairLAN_InterNet_HBW_LSP = new LSP();
-            PairLAN_InterNet_HBW_LSP.LSP.add(PairLAN_InterNet.sender);
-            PairLAN_InterNet_HBW_LSP.LSP.add(MPLS_Core_NetDev);
-            PairLAN_InterNet_HBW_LSP.LSP.add(PairLAN_InterNet.receiver);
+            PairLAN_InterNet_HBW_LSP.LSP.add(PairLAN_InterNet.sender.getNodeID());
+            PairLAN_InterNet_HBW_LSP.LSP.add(MPLS_Core_NetDev.getNodeID());
+            PairLAN_InterNet_HBW_LSP.LSP.add(PairLAN_InterNet.receiver.getNodeID());
             LSP_HBW.put(5,PairLAN_InterNet_HBW_LSP);
             NetDevPair InterNet_PairLAN = new NetDevPair(MPLS_InterNet_NetDev, MPLS_Internetwork_NetDev);
             NetDevPairMap.put(6,InterNet_PairLAN);
             LSP InterNet_PairLAN_TS_LSP = new LSP();
-            InterNet_PairLAN_TS_LSP.LSP.add(InterNet_PairLAN.sender);
-            InterNet_PairLAN_TS_LSP.LSP.add(InterNet_PairLAN.receiver);
+            InterNet_PairLAN_TS_LSP.LSP.add(InterNet_PairLAN.sender.getNodeID());
+            InterNet_PairLAN_TS_LSP.LSP.add(InterNet_PairLAN.receiver.getNodeID());
             LSP_TS.put(6,InterNet_PairLAN_TS_LSP);
             LSP InterNet_PairLAN_HBW_LSP = new LSP();
-            InterNet_PairLAN_HBW_LSP.LSP.add(InterNet_PairLAN.sender);
-            InterNet_PairLAN_HBW_LSP.LSP.add(MPLS_Core_NetDev);
-            InterNet_PairLAN_HBW_LSP.LSP.add(InterNet_PairLAN.receiver);
+            InterNet_PairLAN_HBW_LSP.LSP.add(InterNet_PairLAN.sender.getNodeID());
+            InterNet_PairLAN_HBW_LSP.LSP.add(MPLS_Core_NetDev.getNodeID());
+            InterNet_PairLAN_HBW_LSP.LSP.add(InterNet_PairLAN.receiver.getNodeID());
             LSP_HBW.put(6,InterNet_PairLAN_HBW_LSP);
             printLSPMap(LSP_TS, "LSP_TS");
             printLSPMap(LSP_HBW, "LSP_HBW");

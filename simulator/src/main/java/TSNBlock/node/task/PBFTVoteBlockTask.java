@@ -16,6 +16,7 @@
 
 package TSNBlock.node.task;
 
+import TSNBlock.node.routing.SP;
 import TSNBlock.node.structure.Block;
 import TSNBlock.node.node.ElectEnd;
 
@@ -51,9 +52,10 @@ public class PBFTVoteBlockTask extends PBFTVoteTask {
    * @param block       the parent
    * @param processDuration       the process Duration
    */
-  public PBFTVoteBlockTask(ElectEnd from, ElectEnd to, Block block, Integer processDuration, Integer phase, long RaiseTime) {
+  public PBFTVoteBlockTask(ElectEnd from, ElectEnd to, Block block, Integer processDuration, Integer phase, long RaiseTime, SP PeerSP) {
     super(from, to, block, processDuration, phase, RaiseTime);
     this.block = block;
+    this.MessageSP = PeerSP;
   }
   @Override
   public void run() {

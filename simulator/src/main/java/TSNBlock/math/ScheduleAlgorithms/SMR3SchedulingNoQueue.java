@@ -528,6 +528,9 @@ public class SMR3SchedulingNoQueue {
 								thisNodeID = getNextRouteNodeID(prevNextDevID,sr.request.to.getNodeID());// 现在更新到下一跳
 								sr.preNodeID = prevNextDevID;
 								sr.thisNodeID = thisNodeID;
+								// if(((NetDevCoreTable) NODE_MAP.get(prevNextDevID).getRoutingTable()).nodeMacPortMap.get(thisNodeID).keySet().iterator().next() == 2){
+								// 	System.out.println("nodeMacPortMap:" + ((NetDevCoreTable) NODE_MAP.get(prevNextDevID).getRoutingTable()).nodeMacPortMap.get(thisNodeID));
+								// }
 								int NextNodePortID = ((NetDevCoreTable) NODE_MAP.get(prevNextDevID).getRoutingTable()).nodeMacPortMap.get(thisNodeID).get(1).InterfaceOut;
 								NetDevDequeueCycle.get(prevNextDevID).get(NextNodePortID);
 								if(!NetDevDequeueCycle.get(prevNextDevID).get(NextNodePortID).containsKey(occupationCycle)){

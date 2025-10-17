@@ -1,5 +1,9 @@
 package TSNBlock.node.node;
 import TSNBlock.math.ScheduleAlgorithms.SMR3SchedulingNoQueue;
+import TSNBlock.network.protocol.MPTCP;
+import TSNBlock.network.protocol.TCP;
+import TSNBlock.node.routing.EndRoutingTable;
+import TSNBlock.node.routing.SP;
 import TSNBlock.node.structure.*;
 import TSNBlock.node.consensus.AbstractConsensusAlgo;
 import TSNBlock.node.routing.AbstractRoutingTable;
@@ -234,7 +238,18 @@ public class ElectEnd extends End {
                 while(AssignedEndTimeSlot.contains(ScheduledTime + SendShift)){
                     SendShift++;//1微秒的发送处理延迟
                 }
-                PBFTVoteBlockTask messageTask = new PBFTVoteBlockTask(this, (ElectEnd) NODE_MAP.get(ToNodeID), ((Block)dataBlock), makeVoteProcessDuration, phase, RaiseTime);
+                TCP ThePeerTCP = ((EndRoutingTable)this.getRoutingTable()).TCPs.get(ToNodeID);
+                SP ThePeerSP = null;
+                if(PeerMPTCPMode){
+                    MPTCP ThePeerMPTCP = ((MPTCP)ThePeerTCP);
+                    if(ThePeerMPTCP.SPUnits.get(ThePeerMPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port).get(HBW_LSP_ReceiverPort)) != null){
+                        ThePeerSP = ThePeerMPTCP.SPUnits.get(ThePeerMPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port).get(HBW_LSP_ReceiverPort)).clone();
+                    }
+                }else {
+                    // TODO
+                    ThePeerSP = null;
+                }
+                PBFTVoteBlockTask messageTask = new PBFTVoteBlockTask(this, (ElectEnd) NODE_MAP.get(ToNodeID), ((Block)dataBlock), makeVoteProcessDuration, phase, RaiseTime, ThePeerSP);
                 AssignedEndTimeSlot.add(ScheduledTime + SendShift);
                 messageTask.StartTime = ScheduledTime + SendShift;
                 // if(ScheduledTime - getCurrentTime() > 6000){

@@ -31,6 +31,8 @@ import TSNBlock.node.node.End;
 import TSNBlock.node.node.Node;
 import TSNBlock.node.routing.SP;
 
+import java.util.LinkedList;
+
 /**
  * The type Abstract message task.
  */
@@ -142,7 +144,7 @@ public abstract class AbstractMessageTask extends Task implements Cloneable {
   }
   /**
    * Get the message delay with regards to respective regions.移动代表该任务的所在位置是否变更
-   * @param Flow True表示下一段耗时,然后会移动，Flase表示下一段耗时但是不移动
+   * @param Flow True表示下一段耗时,然后会移动，Flase表示下一段耗时但是不移动，暂时只能用false
    * @return the message sending interval
    */
   public int experienceDuration(boolean Flow) {
@@ -190,7 +192,6 @@ public abstract class AbstractMessageTask extends Task implements Cloneable {
     if(this.FragmentFlag == true && this.selfNode.identify() == "End"){
       ((End)this.selfNode).receiveDataFragment(this);
     }else{
-
       this.selfNode.receiveMessage(this);
     }
     // }
@@ -205,11 +206,13 @@ public abstract class AbstractMessageTask extends Task implements Cloneable {
    * 发生在，End发送,NetDev转发时
    */
   public void goToNextRouteNode() {
+    this.sendNode = this.selfNode;
     if(MessageSP == null){
-      this.sendNode = this.selfNode;
       this.selfNode = NODE_MAP.get(getNextRouteNodeID(this.selfNode.getNodeID(), this.to.getNodeID()));
     }else{
-      // TODO pass
+      System.out.println("GotoSend message:" + this + "current time:" + getCurrentTime() + "sendNode:" + this.sendNode.getNodeID() + "selfNode:" + this.selfNode.getNodeID());
+      // System.out.println("MessageSP.SwitchingPath:" + MessageSP.SwitchingPath + "Code:"+MessageSP);
+      this.selfNode = NODE_MAP.get(MessageSP.SwitchingPath.remove());
     }
 
     if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("GotoSend message:" + this + "current time:" + getCurrentTime() + "sendNode:" + this.sendNode.getNodeID() + "selfNode:" + this.selfNode.getNodeID());
@@ -219,6 +222,11 @@ public abstract class AbstractMessageTask extends Task implements Cloneable {
   public AbstractMessageTask clone() {
     try {
       AbstractMessageTask cloned = (AbstractMessageTask) super.clone();
+      if (this.MessageSP != null) {
+        cloned.MessageSP = this.MessageSP.clone();
+      }
+      cloned.sendNode =  this.sendNode;
+      cloned.selfNode = this.selfNode;
       return cloned;//TODO 这个clone是父类还是子类
     } catch (CloneNotSupportedException e) {
       throw new AssertionError();

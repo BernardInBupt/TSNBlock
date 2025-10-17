@@ -139,7 +139,7 @@ public abstract class AbstractRoutingTable {
   /**
    * Add a neighbor to the list of neighbors.
    *
-   * @param Node the newNeighbor
+   * @param newNeighbor the newNeighbor
    * @return the success state of the operation
    */
   public boolean addNeighbor(Node newNeighbor){

@@ -2,7 +2,7 @@ package TSNBlock.node.node;
 
 import TSNBlock.node.routing.AbstractRoutingTable;
 import TSNBlock.node.routing.EndRoutingTable;
-import TSNBlock.node.routing.SimplexConnectionLabel;
+import TSNBlock.node.routing.SimplexLinkLabel;
 import TSNBlock.node.structure.Block;
 import TSNBlock.node.consensus.AbstractConsensusAlgo;
 import TSNBlock.node.structure.Transaction;
@@ -21,7 +21,7 @@ public abstract class End extends Node {
     public final static Map<Integer,Map<Integer, Map<Integer, Map<Integer, Integer>>>>messageScheduled = new HashMap<Integer,Map<Integer, Map<Integer, Map<Integer, Integer>>>>();
     // 最近可用传输时间。在该时间采用空闲的传输带宽。
     public long EndAvailableTransmissionTime = 0L;
-    public final Map<Integer, SimplexConnectionLabel> EndSimplexConnectionLinkLabel = new HashMap<Integer, SimplexConnectionLabel>();// InterfaceNum-SimplexConnectionLabel
+    public final Map<Integer, SimplexLinkLabel> EndSimplexLinkLabel = new HashMap<Integer, SimplexLinkLabel>();// InterfaceNum-SimplexLinkLabel
 
     // /**
     //  * 调度指令是否抵达。MESSAGESCHEDULEDMODE = True代表启动调度。
@@ -146,10 +146,11 @@ public abstract class End extends Node {
             EndAvailableTransmissionTime = ScheduleTime;
         }
         putScheduledMesTask(messageTask, ScheduleTime, TransmissionDelay);// 第一个分片
+        AbstractMessageTask OriginMessageTask = messageTask.clone();
         messageTask.goToNextRouteNode();
         if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println(this.nodeID + "NODEID,Phase:"+ ((PBFTVoteBlockTask) messageTask).getPhase()+ " From:" +messageTask.getFrom().getNodeID()+" To:"+ messageTask.getTo().getNodeID() + "Send CurrentTime Is" + (ScheduleTime + TransmissionDelay) + " No:" + messageTask.FragmentNo);
         for(int i = 2; i <= messageTask.TotalFragment; i++) {
-            AbstractMessageTask messageTaskFragment = messageTask.clone();
+            AbstractMessageTask messageTaskFragment = OriginMessageTask.clone();
             messageTaskFragment.FragmentSource = messageTask;
             messageTaskFragment.FragmentNo = i;
             EndAvailableTransmissionTime += EndMTUTransmissionDelay;// 先占有再发送

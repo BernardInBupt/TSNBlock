@@ -20,6 +20,7 @@ public abstract class Node implements Comparable<Node>{
      * Unique node ID. Final Variable.
      */
     public final static Map<Integer,Node> NODE_MAP = new HashMap<>();
+
     /**
      * Unique node ID. Final Variable.
      */
@@ -63,11 +64,13 @@ public abstract class Node implements Comparable<Node>{
         return "N:" +
                 "ID=" + nodeID;
     }
+
     /**
      * 重置回起始状态,不改组网络
      */
     public void reset(){
     }
+
     /**
      * Gets the node id.
      *
@@ -94,6 +97,7 @@ public abstract class Node implements Comparable<Node>{
     public AbstractRoutingTable getRoutingTable() {
         return this.routingTable;
     }
+
     /**
      * Receive message.
      *
@@ -206,10 +210,11 @@ public abstract class Node implements Comparable<Node>{
                     for(int InterfaceNum:NeighborA.SpareInterfaces){
                         System.out.println("End ID:" + NeighborA.getNodeID() + ":" + NeighborA.SpareInterfaces.size());
                         System.out.println("NetDev Spare:" + NeighborB.SpareInterfaces.size());
-                        SimplexLink A_SimplexLink = Allocate_A_PhysicLink(NeighborA, NeighborB, delay, MTUTransDelay, InterfaceNum);
-                        SimplexConnectionLabel newSimplexConnectionLabel = new SimplexConnectionLabel(
+                        SimplexLink A_SimplexLink = Allocate_A_PhysicLink(NeighborA, NeighborB, delay, MTUTransDelay, InterfaceNum,
+                                PortIndexShift+1,PortIndexShift+1);
+                        SimplexLinkLabel newSimplexLinkLabel = new SimplexLinkLabel(
                                 MPTCP_Start_Port+PortIndexShift, MPTCP_Start_Port+PortIndexShift, InterfaceNum, A_SimplexLink);
-                        ((End)NeighborA).EndSimplexConnectionLinkLabel.put(InterfaceNum, newSimplexConnectionLabel);
+                        ((End)NeighborA).EndSimplexLinkLabel.put(InterfaceNum, newSimplexLinkLabel);
                         PortIndexShift++;
                     }
                     NeighborA.SpareInterfaces.clear();
@@ -221,16 +226,17 @@ public abstract class Node implements Comparable<Node>{
                     for(int InterfaceNum:NeighborA.SpareInterfaces){
                         System.out.println("End ID:" + NeighborA.getNodeID() + ":" + NeighborA.SpareInterfaces.size());
                         System.out.println("NetDev Spare:" + NeighborB.SpareInterfaces.size());
-                        SimplexLink A_SimplexLink = Allocate_A_PhysicLink(NeighborA, NeighborB, delay, MTUTransDelay, InterfaceNum);
-                        SimplexConnectionLabel newSimplexConnectionLabel = new SimplexConnectionLabel(
+                        SimplexLink A_SimplexLink = Allocate_A_PhysicLink(NeighborA, NeighborB, delay, MTUTransDelay, InterfaceNum,
+                                PortIndexShift+1,PortIndexShift+1);
+                        SimplexLinkLabel newSimplexLinkLabel = new SimplexLinkLabel(
                                 MPTCP_Start_Port+PortIndexShift, MPTCP_Start_Port+PortIndexShift, InterfaceNum, A_SimplexLink);
-                        ((End)NeighborA).EndSimplexConnectionLinkLabel.put(InterfaceNum, newSimplexConnectionLabel);
+                        ((End)NeighborA).EndSimplexLinkLabel.put(InterfaceNum, newSimplexLinkLabel);
                         PortIndexShift++;
                     }
                     NeighborA.SpareInterfaces.clear();
                 }else{// 交换机互联
                     int InterfaceNum = NeighborA.SpareInterfaces.remove();// A_InterfaceNum
-                    Allocate_A_PhysicLink(NeighborA, NeighborB, delay, MTUTransDelay, InterfaceNum);
+                    Allocate_A_PhysicLink(NeighborA, NeighborB, delay, MTUTransDelay, InterfaceNum, 1, 1);
                 }
             }
         }else{
@@ -244,25 +250,34 @@ public abstract class Node implements Comparable<Node>{
      * buidPhysicsLinkAndConfirNeighbor中的重构函数，主要创建B_SimplexLink，并配置Interface.
      * @param NeighborA 发起节点
      * @param NeighborB 接收节点
-     * @param delay 传播时延-+
+     * @param delay 传播时延
      * @param MTUTransDelay MTU数据包的传输时延（依据带宽计算）
      * @param InterfaceNum MTU数据包的传输时延（依据带宽计算）
      */
-    public SimplexLink Allocate_A_PhysicLink(Node NeighborA, Node NeighborB, int delay, int MTUTransDelay, int InterfaceNum){
+    public SimplexLink Allocate_A_PhysicLink(Node NeighborA, Node NeighborB, int delay, int MTUTransDelay, int InterfaceNum,
+                                             int NeighborA_Priority, int NeighborB_Priority){
         int B_InterfaceNum = NeighborB.SpareInterfaces.remove();
         SimplexLink A_SimplexLink = new SimplexLink(NeighborA, NeighborB, InterfaceNum, B_InterfaceNum, delay, MTUTransDelay);
         SimplexLink B_SimplexLink = new SimplexLink(NeighborB, NeighborA, B_InterfaceNum, InterfaceNum, delay, MTUTransDelay);
 
         InterfaceIn_InterfaceOut NeighborA_IN = new InterfaceIn_InterfaceOut(InterfaceNum, B_InterfaceNum);
-        Map<Integer, InterfaceIn_InterfaceOut> NeighborA_InterfaceIn_InterfaceOut = new HashMap<>();
-        NeighborA_InterfaceIn_InterfaceOut.put(1, NeighborA_IN);
-        NeighborA.routingTable.nodeMacPortMap.put(NeighborB.getNodeID(), NeighborA_InterfaceIn_InterfaceOut);
+        if(NeighborA.routingTable.nodeMacPortMap.containsKey(NeighborB.getNodeID())){
+            NeighborA.routingTable.nodeMacPortMap.get(NeighborB.getNodeID()).put(NeighborA_Priority, NeighborA_IN);
+        }else{
+            Map<Integer, InterfaceIn_InterfaceOut> NeighborA_InterfaceIn_InterfaceOut = new HashMap<>();
+            NeighborA_InterfaceIn_InterfaceOut.put(NeighborA_Priority, NeighborA_IN);
+            NeighborA.routingTable.nodeMacPortMap.put(NeighborB.getNodeID(), NeighborA_InterfaceIn_InterfaceOut);
+        }
         NeighborA.routingTable.ID_IDInterface2SimplexLink.put(new ID_IDInterface(NeighborB.getNodeID(), B_InterfaceNum), A_SimplexLink);
 
         InterfaceIn_InterfaceOut NeighborB_IN = new InterfaceIn_InterfaceOut(B_InterfaceNum, InterfaceNum);
-        Map<Integer, InterfaceIn_InterfaceOut> NeighborB_InterfaceIn_InterfaceOut = new HashMap<>();
-        NeighborB_InterfaceIn_InterfaceOut.put(1, NeighborB_IN);
-        NeighborB.routingTable.nodeMacPortMap.put(NeighborA.getNodeID(), NeighborB_InterfaceIn_InterfaceOut);
+        if(NeighborB.routingTable.nodeMacPortMap.containsKey(NeighborA.getNodeID())){
+            NeighborB.routingTable.nodeMacPortMap.get(NeighborA.getNodeID()).put(NeighborB_Priority, NeighborB_IN);
+        }else{
+            Map<Integer, InterfaceIn_InterfaceOut> NeighborB_InterfaceIn_InterfaceOut = new HashMap<>();
+            NeighborB_InterfaceIn_InterfaceOut.put(NeighborB_Priority, NeighborB_IN);
+            NeighborB.routingTable.nodeMacPortMap.put(NeighborA.getNodeID(), NeighborB_InterfaceIn_InterfaceOut);
+        }
         NeighborB.routingTable.ID_IDInterface2SimplexLink.put(new ID_IDInterface(NeighborA.getNodeID(), InterfaceNum), B_SimplexLink);
         return A_SimplexLink;
     }

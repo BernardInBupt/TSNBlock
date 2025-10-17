@@ -191,6 +191,10 @@ public class SimulationConfiguration {
     // public static final String HOPTABLE;//为什么TABLE变量可以这么使用？
     public static String NETDEVTABLE;// 别再配置文档外修改！
     public static final boolean PeerMPTCPMode = true;// 是否升级MPTCP
+    public static final int Basic_LSP_ReceiverPort = 8080;// Best Effort路径
+    public static final int TS_LSP_ReceiverPort = 8081;// 低时延路径的接收端口过滤规则
+    public static final int HBW_LSP_ReceiverPort = 8082;// 高带宽路径的接收端口过滤规则
+
     public static final String NETDEV = "TSNBlock.node.node.DNNetDev";// DNNetDev
     static {
         if(NETDEV.equals("TSNBlock.node.node.BENetDev")) {
@@ -210,6 +214,7 @@ public class SimulationConfiguration {
     public static final boolean ENABLE_OUTPUTPORT_CONGESTION = false;// 是否考虑输出队列拥塞
     public static final boolean ENABLE_INPUTPORT_CONGESTION = true;// 是否考虑输入队列拥塞
     public static final int MTU = 1500 ;//1500字节 https://info.support.huawei.com/info-finder/encyclopedia/zh/MTU.html
+    public static final int MSS = MTU-40 ;//1500字节 https://info.support.huawei.com/info-finder/encyclopedia/zh/MTU.html
     public static final boolean MTUMode = true ;// 是否考虑MTU
     public static final int MPLS_Delay = 10;//2公里的线
     public static final int Internetwork_Delay = 10;//2公里的线
@@ -226,7 +231,7 @@ public class SimulationConfiguration {
     public static final int MPLS_InBound_NetDevMTUTransmissionDelay = MTU_TRANSMISSION_40Gpbs;// MPLS内网带宽
     // public static final String Network_Topology = "Dense";// 网络拓扑模式 普通 和 MPLS
     public static final String Network_Topology = "MPLS";// 网络拓扑模式 普通 和 MPLS
-    public static final int MPTCP_Start_Port = 8080;
+    public static final int MPTCP_Start_Port = 8080;// 8080-1 8081-2 Port-Priority
 
 
     /**

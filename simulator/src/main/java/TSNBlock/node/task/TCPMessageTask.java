@@ -3,10 +3,9 @@ package TSNBlock.node.task;
 import TSNBlock.network.protocol.MPTCP;
 import TSNBlock.node.routing.SPLabel;
 
-import TSNBlock.network.protocol.MPLS.SP;
 import TSNBlock.network.protocol.TCP;
 import TSNBlock.node.node.End;
-
+// 弃用
 public class TCPMessageTask extends AbstractMessageTask{
 	public final TCP connection;
 	// public final SPLabel PathLabel;

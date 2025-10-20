@@ -210,7 +210,7 @@ public class ElectEnd extends End {
         if(MESSAGESCHEDULEDMODE){// 调度模式
             for (End electNode:endList) {
                 if(messageScheduled.get(phase).get(this.nodeID).containsKey(electNode.getNodeID())){
-                    System.out.println("electNode:"+electNode.getNodeID());
+                    System.out.println("phase:" + phase + "this.nodeID:" + this.nodeID + "electNode:"+electNode.getNodeID());
                     int time = messageScheduled.get(phase).get(this.nodeID).get(electNode.getNodeID()).get(this.nodeID);
                     TimeMap.put(electNode.getNodeID(), time);
                 }else{

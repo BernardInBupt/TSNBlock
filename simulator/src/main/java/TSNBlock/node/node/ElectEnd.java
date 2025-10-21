@@ -301,7 +301,6 @@ public class ElectEnd extends End {
                 // 全局函数 // TODO 待重构
                 if(BlockConsensus.get((Block)Vote.getBlock()) < ((int)Math.floor(((NUM_OF_NODES-1)/3.0))+1) -1){// -1是因为后加
                     BlockConsensus.put((Block)Vote.getBlock() , (BlockConsensus.get((Block)Vote.getBlock())+1));// 计数
-
                 }else {
                     if (BlockConsensus.get((Block) Vote.getBlock()) == ((int) Math.floor(((NUM_OF_NODES - 1) / 3.0)) + 1) - 1) {// -1是因为后加。记录
                         // 检查调度是否准确

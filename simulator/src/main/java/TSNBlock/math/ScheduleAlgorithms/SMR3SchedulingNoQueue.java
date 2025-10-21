@@ -1,8 +1,11 @@
 package TSNBlock.math.ScheduleAlgorithms;
 
 import TSNBlock.math.HeuristicAlgorithms.messageFlow;
+import TSNBlock.network.protocol.MPTCP;
+import TSNBlock.network.protocol.TCP;
 import TSNBlock.node.node.End;
 import TSNBlock.node.node.NetDev;
+import TSNBlock.node.routing.EndRoutingTable;
 import TSNBlock.node.routing.NetDevCoreTable;
 import TSNBlock.node.routing.SP;
 
@@ -64,6 +67,8 @@ public class SMR3SchedulingNoQueue {
 	// TODO
 	public static final int  OutputQueueDelay = 5;//
 	public static int BlockPreTime = 0;// 调度是预测的共识时间
+	// Request 更像是一个流
+	// SchedulingRequest 更像是一个包
 	public static class Request implements Comparable<Request>,Cloneable { //Request
 		public int dataSize;
 		public int startTime;
@@ -76,10 +81,8 @@ public class SMR3SchedulingNoQueue {
 		public int TotalFragment = 1;
 		public Request FragmentSource = this;
 		private int scheduledTime = -1;
-		public int FragmentNo = 1;// MTU No
+		public int FragmentNo = 1;// MTU Number
 		public int time_shift = 0;
-		public SP AllocatedSP = null;
-		public int Interface_Priority = 1;// clone安全
 		public Map<Integer, Integer> NetDevScheduleCycle = new HashMap<Integer, Integer>();// 预计离开设备的时间NetDev Cycle
 		private SchedulingRequest schedulingRequest = null;
 		public Request(End from, End to, int phase,int dataSize, int startTime, Integer completeTime, int delay) {
@@ -155,21 +158,31 @@ public class SMR3SchedulingNoQueue {
 		public Map<Integer, Integer> theCycleArrivalMap = new HashMap<>();//NetDev-Cycle
 		public int firstHopDDL;
 		Map<Integer, Integer> occupationCycles = new HashMap<>();// 涉及网络设备处理器空闲占用周期 NetDevID-Cycles
-		public SchedulingRequest(Request r) {
-			this.request = r;
-			this.TimePoint = r.startTime;
-			this.preNodeID = r.from.getNodeID();
-			this.thisNodeID = getNextRouteNodeID(r.from.getNodeID(),r.to.getNodeID());
-			r.SetSchedulingRequest(this);
-		}
-		public SchedulingRequest(Request r, int SendEndQueueTime) {
+		public SP AllocatedSP;
+		public int Interface_Priority;// clone安全
+		// public SchedulingRequest(Request r) {
+		// 	this.request = r;
+		// 	this.TimePoint = r.startTime;
+		// 	this.preNodeID = r.from.getNodeID();
+		// 	this.thisNodeID = getNextRouteNodeID(r.from.getNodeID(),r.to.getNodeID());
+		// 	r.SetSchedulingRequest(this);
+		// }
+		public SchedulingRequest(Request r, int SendEndQueueTime, SP AllocatedSP, int Interface_Priority) {
 			this.request = r;
 			this.TimePoint = LeastScheduleTime + SendEndQueueTime;
 			this.OriginalSendTime = this.TimePoint;//原先发送时间，实际为原先发送时间加时间偏置
 			this.preNodeID = r.from.getNodeID();
-			this.thisNodeID = getNextRouteNodeID(r.from.getNodeID(),r.to.getNodeID());
+			this.Interface_Priority = Interface_Priority;
+			if(this.AllocatedSP == null){
+				this.thisNodeID = getNextRouteNodeID(r.from.getNodeID(),r.to.getNodeID());
+				this.AllocatedSP = null;
+			}else{
+				this.AllocatedSP = AllocatedSP.clone();
+				this.thisNodeID = this.AllocatedSP.SwitchingPath.remove();
+			}
 			r.SetSchedulingRequest(this);
 			this.SendEndQueueTime = SendEndQueueTime;
+
 			// int TransCycle = this.request.startTime + this.time_shift + this.NodeTransQueueDelay;
 			// EndTransmissionStatus.get(this.request.from.getNodeID()).add(Time2EndTransmissionCycle(TransCycle));
 		}
@@ -426,7 +439,7 @@ public class SMR3SchedulingNoQueue {
 		EndEaliestTransTime.get(L).put(2, 0);
 		EaliestEndTransTime = 0;
 		// 主节点有空闲带宽可以发送
-		 Global_TransNextRequest();
+		Global_TransNextRequest();
 		// 初始化TSR和SR队列
 		ReSetToScheduleRequests();
 		if(QUEUENETDEVMODE == "SINGLE") {
@@ -541,7 +554,12 @@ public class SMR3SchedulingNoQueue {
 								if(sr.preNodeID == sr.request.from.getNodeID()){sr.firstHopDDL = getNextCycleTime(occupationCycle*PROCESSCYCLE);}
 								// 下一跳
 								int prevNextDevID = thisNodeID;// 过去指向现在
-								thisNodeID = getNextRouteNodeID(prevNextDevID,sr.request.to.getNodeID());// 现在更新到下一跳
+								// 现在更新到下一跳
+								if(sr.AllocatedSP == null){
+									thisNodeID = getNextRouteNodeID(prevNextDevID,sr.request.to.getNodeID());
+								}else{
+									thisNodeID = sr.AllocatedSP.SwitchingPath.remove();
+								}
 								sr.preNodeID = prevNextDevID;
 								sr.thisNodeID = thisNodeID;
 								// if(((NetDevCoreTable) NODE_MAP.get(prevNextDevID).getRoutingTable()).nodeMacPortMap.get(thisNodeID).keySet().iterator().next() == 2){
@@ -607,7 +625,7 @@ public class SMR3SchedulingNoQueue {
 										}
 										Request NewREQUEST = new Request((sr.request.to), neighbor, 2, DATA_SIZE_P, sr.request.completeTime , -1, getDistance(sr.request.to, neighbor),priority);
 										PhaseQueue.get(sr.request.to.getNodeID()).add(NewREQUEST);
-										ReSetEarliestTransTime(sr.request.to.getNodeID(), sr.request.Interface_Priority, true);
+										ReSetEarliestTransTime(sr.request.from.getNodeID(), sr.Interface_Priority, true);
 									}
 								}else if(sr.request.phase == 2){
 									VoteCountP.put(sr.request.to.getNodeID(), VoteCountP.get(sr.request.to.getNodeID())+1 );
@@ -629,7 +647,7 @@ public class SMR3SchedulingNoQueue {
 											Request NewREQUEST = new Request((sr.request.to), neighbor, 3, DATA_SIZE_C, sr.request.completeTime , -1, getDistance(sr.request.to, neighbor),
 													priority);
 											PhaseQueue.get(sr.request.to.getNodeID()).add(NewREQUEST);
-											ReSetEarliestTransTime(sr.request.to.getNodeID(), sr.request.Interface_Priority, true);
+											ReSetEarliestTransTime(sr.request.from.getNodeID(), sr.Interface_Priority, true);
 										}
 									}
 								}else if(sr.request.phase == 3){
@@ -907,14 +925,25 @@ public class SMR3SchedulingNoQueue {
 		}
 		Request NewREQUEST = PhaseQueue.get(SendNodeID).remove();
 		if (EndTransmissionStatus.get(SendNodeID).get(Priority) <= LeastScheduleTime) {
-			System.out.println("phase:" + NewREQUEST.phase + " From:" + NewREQUEST.from + " To:" + NewREQUEST.to);
-			if (MTUMode) {
+			// System.out.println("phase:" + NewREQUEST.phase + " From:" + NewREQUEST.from + " To:" + NewREQUEST.to);
+			if (MTUMode) { 
 				int NodeTransQueueDelay = 0;
-				for (Request Request : DataFragment(NewREQUEST)) {
-					SchedulingRequest sr = new SchedulingRequest(Request, NodeTransQueueDelay);
+				TCP ThePeerTCP = ((EndRoutingTable)NewREQUEST.from.getRoutingTable()).TCPs.get(NewREQUEST.to.getNodeID());
+				SP ThePeerSP = null;
+				if(PeerMPTCPMode){
+					MPTCP ThePeerMPTCP = ((MPTCP)ThePeerTCP);
+					if(ThePeerMPTCP.SPUnits.get(ThePeerMPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port).get(HBW_LSP_ReceiverPort)) != null){
+						ThePeerSP = ThePeerMPTCP.SPUnits.get(ThePeerMPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port).get(HBW_LSP_ReceiverPort)).clone();
+					}
+				}else {
+					// TODO
+					ThePeerSP = null;
+				}
+				for (Request r : DataFragment(NewREQUEST)) {
+					SchedulingRequest sr = new SchedulingRequest(r, NodeTransQueueDelay, ThePeerSP, Priority);
 					int theCycleArrival = getProcessCycle(sr.TimePoint);
 					sr.request.NetDevScheduleCycle.put(sr.preNodeID, theCycleArrival);// 预测的离开时间
-					Request.SetSchedulingRequest(sr);
+					r.SetSchedulingRequest(sr);
 					ToScheduleRequests.add(sr);
 					NodeTransQueueDelay += EndMTUTransmissionDelay;
 					RequestNum++;
@@ -933,6 +962,7 @@ public class SMR3SchedulingNoQueue {
 	public static void ReSetEarliestTransTime(int SendNodeID, int Priority, boolean isAdd){
 		Request NextRequest = PhaseQueue.get(SendNodeID).peek();
 		if(NextRequest != null){//加入请求后和绝大多数发送后的情况，PhaseQueue.get(SendNodeID)是有序队列
+			// System.out.println("EndTransmissionStatus: " + EndTransmissionStatus + "SendID" + SendNodeID + "Priority" + Priority + "isAdd" + isAdd);
 			int NextAvailibleTransTime = EndTransmissionStatus.get(SendNodeID).get(Priority);
 			int EaliestTransTime = Math.max(NextRequest.startTime, NextAvailibleTransTime);
 			EndEaliestTransTime.get(SendNodeID).put(Priority, EaliestTransTime);

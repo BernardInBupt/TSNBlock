@@ -551,6 +551,7 @@ public class Main {
                 AEnd.buildContact(BEnd);
             }
         }
+
         ROUTING_TEXT_FILE.flush();
         // 初始化排队时间Map
         messageScheduled_reset(messageScheduled);

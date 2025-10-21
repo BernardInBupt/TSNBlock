@@ -3,6 +3,7 @@ package TSNBlock.math.ScheduleAlgorithms;
 import TSNBlock.math.HeuristicAlgorithms.messageFlow;
 import TSNBlock.network.protocol.MPTCP;
 import TSNBlock.network.protocol.TCP;
+import TSNBlock.node.node.ElectEnd;
 import TSNBlock.node.node.End;
 import TSNBlock.node.node.NetDev;
 import TSNBlock.node.routing.EndRoutingTable;
@@ -173,7 +174,10 @@ public class SMR3SchedulingNoQueue {
 			this.OriginalSendTime = this.TimePoint;//原先发送时间，实际为原先发送时间加时间偏置
 			this.preNodeID = r.from.getNodeID();
 			this.Interface_Priority = Interface_Priority;
-			if(this.AllocatedSP == null){
+			if(r.from.getNodeID()==2&&r.to.getNodeID()==9){
+				System.out.println("Pass");
+			}
+			if(AllocatedSP == null){
 				this.thisNodeID = getNextRouteNodeID(r.from.getNodeID(),r.to.getNodeID());
 				this.AllocatedSP = null;
 			}else{
@@ -559,6 +563,7 @@ public class SMR3SchedulingNoQueue {
 									thisNodeID = getNextRouteNodeID(prevNextDevID,sr.request.to.getNodeID());
 								}else{
 									thisNodeID = sr.AllocatedSP.SwitchingPath.remove();
+									System.out.println("thisNodeID: "+thisNodeID+" From:"+sr.request.from.getNodeID()+" To:"+sr.request.to.getNodeID());
 								}
 								sr.preNodeID = prevNextDevID;
 								sr.thisNodeID = thisNodeID;
@@ -625,7 +630,7 @@ public class SMR3SchedulingNoQueue {
 										}
 										Request NewREQUEST = new Request((sr.request.to), neighbor, 2, DATA_SIZE_P, sr.request.completeTime , -1, getDistance(sr.request.to, neighbor),priority);
 										PhaseQueue.get(sr.request.to.getNodeID()).add(NewREQUEST);
-										ReSetEarliestTransTime(sr.request.from.getNodeID(), sr.Interface_Priority, true);
+										ReSetEarliestTransTime(sr.request.to.getNodeID(), 0, true);
 									}
 								}else if(sr.request.phase == 2){
 									VoteCountP.put(sr.request.to.getNodeID(), VoteCountP.get(sr.request.to.getNodeID())+1 );
@@ -647,7 +652,7 @@ public class SMR3SchedulingNoQueue {
 											Request NewREQUEST = new Request((sr.request.to), neighbor, 3, DATA_SIZE_C, sr.request.completeTime , -1, getDistance(sr.request.to, neighbor),
 													priority);
 											PhaseQueue.get(sr.request.to.getNodeID()).add(NewREQUEST);
-											ReSetEarliestTransTime(sr.request.from.getNodeID(), sr.Interface_Priority, true);
+											ReSetEarliestTransTime(sr.request.to.getNodeID(), 0, true);
 										}
 									}
 								}else if(sr.request.phase == 3){
@@ -962,11 +967,19 @@ public class SMR3SchedulingNoQueue {
 	public static void ReSetEarliestTransTime(int SendNodeID, int Priority, boolean isAdd){
 		Request NextRequest = PhaseQueue.get(SendNodeID).peek();
 		if(NextRequest != null){//加入请求后和绝大多数发送后的情况，PhaseQueue.get(SendNodeID)是有序队列
-			// System.out.println("EndTransmissionStatus: " + EndTransmissionStatus + "SendID" + SendNodeID + "Priority" + Priority + "isAdd" + isAdd);
-			int NextAvailibleTransTime = EndTransmissionStatus.get(SendNodeID).get(Priority);
-			int EaliestTransTime = Math.max(NextRequest.startTime, NextAvailibleTransTime);
-			EndEaliestTransTime.get(SendNodeID).put(Priority, EaliestTransTime);
 			if(isAdd){
+				// System.out.println("EndTransmissionStatus: " + EndTransmissionStatus + "SendID" + SendNodeID + "Priority" + Priority + "isAdd" + isAdd);
+				int NextAvailibleTransTime = EndTransmissionStatus.get(SendNodeID).get(1);
+				int LeastPriority = 1;
+				for(int thisPriority:EndTransmissionStatus.get(SendNodeID).keySet()){
+					int thisPriorityAvailibleTransTime = EndTransmissionStatus.get(SendNodeID).get(thisPriority);
+					if(NextAvailibleTransTime > thisPriorityAvailibleTransTime){
+						LeastPriority = thisPriority;
+						NextAvailibleTransTime = thisPriorityAvailibleTransTime;
+					}
+				}
+				int EaliestTransTime = Math.max(NextRequest.startTime, NextAvailibleTransTime);
+				EndEaliestTransTime.get(SendNodeID).put(LeastPriority, EaliestTransTime);
 				if(EaliestEndTransTime > EaliestTransTime){
 					// TODO 存疑语句 如果该节点新的发送时间比全局发送触发时间更小则更新，否则无操作
 					EaliestEndTransTime = EaliestTransTime;
@@ -974,6 +987,9 @@ public class SMR3SchedulingNoQueue {
 				}
 			}
 			else{
+				int NextAvailibleTransTime = EndTransmissionStatus.get(SendNodeID).get(Priority);
+				int EaliestTransTime = Math.max(NextRequest.startTime, NextAvailibleTransTime);
+				EndEaliestTransTime.get(SendNodeID).put(Priority, EaliestTransTime);
 				// 完成该节点的INF赋值后，从全网找最优
 				EaliestEndTransTime = EndEaliestTransTime.values().stream()
 						// flatMap 将所有终端ID对应的 Map<Priority, Time> 中的所有 Time 值，合并到一个单一的 Stream 中
@@ -984,6 +1000,10 @@ public class SMR3SchedulingNoQueue {
 				System.out.println("Old EaliestEndTransTime:" + EaliestEndTransTime);
 			}
 		}else{
+			//冒险isAdd为true时不可能走该语句
+			if(Priority == 0){
+				throw new IllegalStateException("不该为0，发生冒险");
+			}
 			if(SendNodeID == L){
 				for (int ThisPriority  : EndEaliestTransTime.get(SendNodeID).keySet()) {
 					EndEaliestTransTime.get(SendNodeID).put(ThisPriority,INF);

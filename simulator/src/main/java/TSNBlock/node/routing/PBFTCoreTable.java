@@ -104,6 +104,7 @@ public class PBFTCoreTable extends EndRoutingTable {
           Map<SPLabel, SP> SPUnits= new HashMap<SPLabel, SP>();
           LSP TS_LSP = null;
           LSP HBW_LSP = null;
+
           if(((ElectEnd) this.selfNode).CandidateFlag&&!(((ElectEnd) node).CandidateFlag)){
             // 候选网到内网(1,KeyLAN_PairLAN)
             TS_LSP = LSP_TS.get(1);

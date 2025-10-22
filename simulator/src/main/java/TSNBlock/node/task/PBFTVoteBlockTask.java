@@ -53,9 +53,13 @@ public class PBFTVoteBlockTask extends PBFTVoteTask {
    * @param processDuration       the process Duration
    */
   public PBFTVoteBlockTask(ElectEnd from, ElectEnd to, Block block, Integer processDuration, Integer phase, long RaiseTime, SP PeerSP) {
-    super(from, to, block, processDuration, phase, RaiseTime);
+    super(from, to, block, processDuration, phase, RaiseTime, PeerSP);
     this.block = block;
-    this.MessageSP = PeerSP;
+    if(PeerSP==null){
+      this.MessageSP = null;
+    }else{
+      this.MessageSP = PeerSP.clone();
+    }
   }
   @Override
   public void run() {

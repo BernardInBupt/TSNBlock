@@ -17,6 +17,8 @@
 package TSNBlock.node.task;
 
 import TSNBlock.network.protocol.TCP;
+import TSNBlock.node.routing.EndRoutingTable;
+import TSNBlock.node.routing.SP;
 import TSNBlock.node.structure.DataBlock;
 import TSNBlock.node.node.ElectEnd;
 import TSNBlock.node.structure.Block;
@@ -56,8 +58,8 @@ public abstract class PBFTVoteTask extends TCPMessageTask {
    * @param block       the parent
    * @param processDuration       the process Duration
    */
-  public PBFTVoteTask(ElectEnd from, ElectEnd to, DataBlock block, Integer processDuration, Integer phase, long RaiseTime) {
-    super(from,to, new TCP(from, to));
+  public PBFTVoteTask(ElectEnd from, ElectEnd to, DataBlock block, Integer processDuration, Integer phase, long RaiseTime, SP PeerSP) {
+    super(from,to, ((EndRoutingTable)from.getRoutingTable()).TCPs.get(to.getNodeID()), PeerSP);
     this.dataBlock = block;
     this.phase = phase;
     this.processDuration = processDuration;

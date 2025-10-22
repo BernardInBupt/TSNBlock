@@ -227,7 +227,7 @@ public class ElectEnd extends End {
             for (Map.Entry<Integer, Integer> entry : sortedTimeMapEntries) {
                 int ToNodeID = entry.getKey(); // ToNodeID 实际上是 electNodeID
                 int time = entry.getValue(); // 这是时间值
-                System.out.println("ElectNodeID: " + ToNodeID + ", Time: " + time);
+                // System.out.println("ElectNodeID: " + ToNodeID + ", Time: " + time);
                 long ScheduledTime = RaiseTime + messageScheduled.get(phase).get(this.nodeID).get(ToNodeID).get(this.nodeID);
                 if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("From:" + nodeID + " To:"+ToNodeID + " ScheduledTime:"+messageScheduled.get(phase).get(this.nodeID).get(ToNodeID).get(this.nodeID)+" ScheduledTime:"+ScheduledTime);
                 if(ScheduledTime < EarliestStartTime){
@@ -249,7 +249,13 @@ public class ElectEnd extends End {
                     // TODO
                     ThePeerSP = null;
                 }
-                PBFTVoteBlockTask messageTask = new PBFTVoteBlockTask(this, (ElectEnd) NODE_MAP.get(ToNodeID), ((Block)dataBlock), makeVoteProcessDuration, phase, RaiseTime, ThePeerSP);
+                SP AllocatedSP;
+                if(ThePeerSP == null){
+                    AllocatedSP = null;
+                }else {
+                    AllocatedSP = ThePeerSP.clone();
+                }
+                PBFTVoteBlockTask messageTask = new PBFTVoteBlockTask(this, (ElectEnd) NODE_MAP.get(ToNodeID), ((Block)dataBlock), makeVoteProcessDuration, phase, RaiseTime, AllocatedSP);
                 AssignedEndTimeSlot.add(ScheduledTime + SendShift);
                 messageTask.StartTime = ScheduledTime + SendShift;
                 // if(ScheduledTime - getCurrentTime() > 6000){
@@ -391,6 +397,17 @@ public class ElectEnd extends End {
      * @param message the message
      */
     public void receiveMessage(AbstractMessageTask message) {
+        //*TCP回传*//
+        if(message instanceof TCPMessageTask){
+            ACKMessageTask ackMessageTask = new ACKMessageTask(message.from, message.to, (TCPMessageTask)message);
+            putTask(ackMessageTask);
+        }
+        if(message instanceof ACKMessageTask){
+            TCP TheTCPToACK = ((ACKMessageTask)message).TheMessageToACK.connection;
+            // TODO 拥塞控制
+            System.out.println("ACKMessageTask");
+        }
+        //*处理*//
         if(ENABLE_HOP_MEASURE&&MESSAGESCHEDULEDMODE)if(message instanceof PBFTVoteBlockTask){
             if(message.FragmentNo == message.TotalFragment){
                 int ScheduledTime = messageScheduled.get(((PBFTVoteBlockTask) message).getPhase()).get(message.getFrom().getNodeID()).get(message.getTo().getNodeID()).

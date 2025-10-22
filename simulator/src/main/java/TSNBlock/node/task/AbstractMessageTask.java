@@ -210,7 +210,7 @@ public abstract class AbstractMessageTask extends Task implements Cloneable {
     if(MessageSP == null){
       this.selfNode = NODE_MAP.get(getNextRouteNodeID(this.selfNode.getNodeID(), this.to.getNodeID()));
     }else{
-      System.out.println("GotoSend message:" + this + "current time:" + getCurrentTime() + "sendNode:" + this.sendNode.getNodeID() + "selfNode:" + this.selfNode.getNodeID());
+      // System.out.println("GotoSend message:" + this + "current time:" + getCurrentTime() + "sendNode:" + this.sendNode.getNodeID() + "selfNode:" + this.selfNode.getNodeID());
       // System.out.println("MessageSP.SwitchingPath:" + MessageSP.SwitchingPath + "Code:"+MessageSP);
       this.selfNode = NODE_MAP.get(MessageSP.SwitchingPath.remove());
     }

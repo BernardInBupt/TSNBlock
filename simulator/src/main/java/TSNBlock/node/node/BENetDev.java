@@ -259,7 +259,7 @@ public class BENetDev extends NetDev {
             putTask(new Scheduled_NetDev_ProcessTask(this, ServerTime, getCurrentTime()+ServerTime, message));
         }else{
             inputPortLogicQueue.add(message);
-            System.out.println("EnQueue: " + inputPortLogicQueue.size() + "Message:" + message);
+            // System.out.println("EnQueue: " + inputPortLogicQueue.size() + "Message:" + message);
         }
     }
     // TODO 待验证代码////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -271,7 +271,7 @@ public class BENetDev extends NetDev {
             AbstractMessageTask scheduleMessage = scheduleMessage();// 下一个处理的数据包
             if(scheduleMessage != null){
                 processMessage(scheduleMessage);
-                System.out.println("DeQueue: " + inputPortLogicQueue.size() + "Message:" + scheduleMessage);
+                // System.out.println("DeQueue: " + inputPortLogicQueue.size() + "Message:" + scheduleMessage);
             }
         }
     }
@@ -294,8 +294,6 @@ public class BENetDev extends NetDev {
      * @param message the message
      */
     public void en_Output_QueueMessage(AbstractMessageTask message) {
-
-
         // 进入输出队列
         // ***<没有排队过程>
         // ***因为处理时间大于最大传输时间，所以每次进入输出队列的包必然直接进入输出接口不需要排队。
@@ -309,10 +307,6 @@ public class BENetDev extends NetDev {
                 setOutputProcessStatus(true);// 该布尔值确定了处理数据包的链式过程，如果为真则正在处理于是进入排队池等待，处理完成的触发器
                 if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("message EnInputQueue:"+ message + "CurrentTime:" + getCurrentTime());
                 deOutputQueue(message);
-                // TODO 忘记意义了
-                // if(scheduleMessage()!=null){
-                //     System.out.println("Error");
-                // }
             }
             // Queue
             else{
@@ -366,14 +360,6 @@ public class BENetDev extends NetDev {
         // 输入队列出队，输出队列入队。之间隔着处理时延
         if(task instanceof Scheduled_NetDev_ProcessTask){
             doScheduledNetDevProcessTask(task);
-            // enOutputQueueMessage(((Scheduled_NetDev_ProcessTask) task).messageTask);
-            // AbstractMessageTask scheduleMessage = scheduleMessage(null);
-            // if(scheduleMessage==null){
-            //     setProcessStatus(false);
-            // }
-            // else{
-            //     processMessage(scheduleMessage);
-            // }
             return;
         }
 

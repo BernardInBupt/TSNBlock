@@ -69,12 +69,12 @@ public class MPTCP extends TCP{
 		}
 	}
 	// 发送后确认数改变 ，PayLoad对应数据包MSS而不是MTU
-	public void SEND_BytesInFlightAdapt(SPLabel ACK_SPLabel, int PayLoad, End from, End to){
+	public void SEND_BytesInFlightAdapt(SPLabel ACK_SPLabel, int PayLoad, TCPMessageTask task) {
 		if (ACK_SPLabel == null) {
 			throw new IllegalArgumentException("MPTCP 没有ACK_SPLabel");
 		}
 		MPTCP_BytesInFlight.compute(ACK_SPLabel, (k, BytesInFlight) -> BytesInFlight + PayLoad);
-		System.out.println("EN BytesInFlight:" + MPTCP_BytesInFlight.get(ACK_SPLabel)  + "XFrom " + from + " To " + to);
+		// System.out.println("EN BytesInFlight:" + MPTCP_BytesInFlight.get(ACK_SPLabel) + "Message:" + task + " XFrom " + task.from + " To " + task.to);
 	}
 	// 接收ACK后确认数改变 ，PayLoad对应数据包MSS而不是MTU
 	public void ACK_BytesInFlightAdapt(SPLabel ACK_SPLabel, int PayLoad, TCPMessageTask task){
@@ -82,7 +82,7 @@ public class MPTCP extends TCP{
 			throw new IllegalArgumentException("MPTCP 没有ACK_SPLabel");
 		}
 		MPTCP_BytesInFlight.compute(ACK_SPLabel, (k, BytesInFlight) -> BytesInFlight - PayLoad);
-		System.out.println("DE BytesInFlight:" + MPTCP_BytesInFlight.get(ACK_SPLabel) + "Message:" + task.hashCode() + "XFrom " + task.from + " To " + task.to);
+		// System.out.println("DE BytesInFlight:" + MPTCP_BytesInFlight.get(ACK_SPLabel) + "Message:" + task + " XFrom " + task.from + " To " + task.to);
 		if (MPTCP_BytesInFlight.get(ACK_SPLabel) < 0) {
 			System.out.println("BytesInFlight小于零： " + MPTCP_BytesInFlight.get(ACK_SPLabel) );
 			// throw new IllegalArgumentException("BytesInFlight小于零： " + MPTCP_BytesInFlight.get(ACK_SPLabel) );

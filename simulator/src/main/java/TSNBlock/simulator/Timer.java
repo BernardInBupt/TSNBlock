@@ -143,7 +143,7 @@ public class Timer {
       }
       currentTime = currentScheduledTask.getScheduledTime();// 先走时间再执行任务
       // System.out.println("RunTask:" + currentTask + "\tscheduledTime:" + currentTime);
-
+      if(ENABLE_RUNTASK_DEBUGGERLOG) System.out.println("RunTask:" + currentTask + "\tscheduledTime:" + currentTime);
       if(ENABLE_RUNTASK_DEBUGGERLOG)
         // if(!(currentTask instanceof PBFTVoteBlockTask))
           DEBUGGER_TEXT_FILE.println("RunTask:" + currentTask + "\tscheduledTime:" + currentTime);
@@ -217,21 +217,12 @@ public class Timer {
    */
   @SuppressWarnings("unused")
   public static void putTaskAbsoluteTime(Task task, long time) {
-    System.out.println("Task:" + task.hashCode() + "\tTime:" + time + "\tCurrentTime:" + getCurrentTime());
-
     if (time < currentTime) {
-      System.out.println("Error Time-Travel putTask:" + task + "\tscheduledTime:" + time + "\tCurrentTime:" + getCurrentTime());
-      time = currentTime;
+      throw new IllegalArgumentException("Error Time-Travel putTask:" + task + "\tscheduledTime:" + time + "\tCurrentTime:" + getCurrentTime());
+      // time = currentTime;
     }
     ScheduledTask scheduledTask = new ScheduledTask(task, time);
-    // System.out.println("PutTask:" + task + "\tscheduledTime:" + scheduledTask.scheduledTime);
-
-    if(ENABLE_PUTTASK_DEBUGGERLOG)
-      // if(!(task instanceof PBFTVoteBlockTask))
-        DEBUGGER_TEXT_FILE.println("PutTask:" + task + "\tscheduledTime:" + scheduledTask.scheduledTime);
-    if(task instanceof LeaderRaisePBFTProposalTask) {
-      DEBUGGER_TEXT_FILE.println("PutTask:" + task + "\tscheduledTime:" + scheduledTask.scheduledTime);
-    }
+    if(ENABLE_RUNTASK_DEBUGGERLOG)System.out.println("Task:" + task + "\tTime:" + time + "\tCurrentTime:" + getCurrentTime() + "\tscheduledTime:" + scheduledTask.scheduledTime);
     taskMap.put(task, scheduledTask);
     taskQueue.add(scheduledTask);
   }

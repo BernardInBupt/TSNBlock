@@ -162,7 +162,7 @@ public abstract class AbstractMessageTask extends Task implements Cloneable {
     //   System.out.println("Error:experienceDuration with True parameter");
     // }
     int Duration = (int) (getDistance(oldPosition, NextPosition) + RandomDelay);
-    System.out.println("oldPosition"+oldPosition.getNodeID()+"NextPosition"+NextPosition.getNodeID()+ "Time:" + getCurrentTime() + "Message:" + this.hashCode());
+    // System.out.println("oldPosition"+oldPosition.getNodeID()+"NextPosition"+NextPosition.getNodeID()+ "Time:" + getCurrentTime() + "Message:" + this.hashCode());
     // if(ENABLE_HOP_MEASURE)System.out.println("oldPosition"+oldPosition.getNodeID()+"NextPosition"+NextPosition.getNodeID()+ "Duration:" + Duration + "Message:" + this);
     return Duration;
   }
@@ -198,6 +198,7 @@ public abstract class AbstractMessageTask extends Task implements Cloneable {
     }else{
       this.selfNode.receiveMessage(this);
     }
+    // System.out.println("Running:"+getCurrentTime()+"Message:"+this);
     // }
     // else{
     //   // 保护：中转必须是NetDev

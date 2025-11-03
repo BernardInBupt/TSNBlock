@@ -165,7 +165,7 @@ public abstract class End extends Node {
         }else{
             System.out.println("Sended Messages already added");
         }
-        ((MPTCP)TheTCP).SEND_BytesInFlightAdapt(TheSPLabel, messageTask.Payload, messageTask.from, messageTask.to);// 记录发送量
+        ((MPTCP)TheTCP).SEND_BytesInFlightAdapt(TheSPLabel, messageTask.Payload, (TCPMessageTask) messageTask);// 记录发送量
         AbstractMessageTask OriginMessageTask = messageTask.clone();
         // TODO 存疑语句删去
         // messageTask.goToNextRouteNode();
@@ -188,7 +188,7 @@ public abstract class End extends Node {
             }else{
                 System.out.println("Sended Messages already added");
             }
-            ((MPTCP)TheTCP).SEND_BytesInFlightAdapt(TheSPLabel, messageTask.Payload, messageTask.from, messageTask.to);;// 记录发送量
+            ((MPTCP)TheTCP).SEND_BytesInFlightAdapt(TheSPLabel, messageTask.Payload, (TCPMessageTask) messageTask);;// 记录发送量
             // messageTaskFragment.goToNextRouteNode();
         }
     }

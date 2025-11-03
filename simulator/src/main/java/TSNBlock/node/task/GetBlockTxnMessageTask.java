@@ -30,7 +30,7 @@ public class GetBlockTxnMessageTask extends AbstractMessageTask {
 	private Block block;
 
 	public GetBlockTxnMessageTask(MiningEnd from, MiningEnd to, Block block) {
-		super(from, to);
+		super(from, to, 1460);
 		this.block = block;
 	}
     

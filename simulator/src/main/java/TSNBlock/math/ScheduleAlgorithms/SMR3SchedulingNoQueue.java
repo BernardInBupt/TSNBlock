@@ -563,7 +563,7 @@ public class SMR3SchedulingNoQueue {
 									thisNodeID = getNextRouteNodeID(prevNextDevID,sr.request.to.getNodeID());
 								}else{
 									thisNodeID = sr.AllocatedSP.SwitchingPath.remove();
-									System.out.println("thisNodeID: "+thisNodeID+" From:"+sr.request.from.getNodeID()+" To:"+sr.request.to.getNodeID());
+									// System.out.println("thisNodeID: "+thisNodeID+" From:"+sr.request.from.getNodeID()+" To:"+sr.request.to.getNodeID());
 								}
 								sr.preNodeID = prevNextDevID;
 								sr.thisNodeID = thisNodeID;

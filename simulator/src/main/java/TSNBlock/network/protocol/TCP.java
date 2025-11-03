@@ -1,17 +1,85 @@
 package TSNBlock.network.protocol;
 
 import TSNBlock.node.node.End;
+import TSNBlock.node.routing.SP;
+import TSNBlock.node.routing.SPLabel;
+import TSNBlock.node.task.TCPMessageTask;
 
-import java.util.LinkedList;
-import java.util.Queue;
-import java.util.Random;
+import static TSNBlock.settings.SimulationConfiguration.*;
+
 // TCP connection
 public class TCP {
+	public final End Sender;
+	public final End Receiver;
+	public CongestionState CurrentCGStatus = CongestionState.CONGESTION_AVOIDANCE; // CongestionStatus 本该为慢启动
+	public int SSThresh = MSS*CWND_DEFAULT;// SP-RWND接收窗口 暂时不考虑
+	public int CWND = SSThresh;// SP-CWND拥塞窗口 这个是载荷每1460对应一个满MTU 10 继承后弃用
+	public int RWND = INF;// SP-RWND接收窗口 暂时不考虑 继承后弃用
+	// public CCA TheCCA;
+	// 当前被占用的程度或已发送但尚未确认的数据量的术语是：Bytes In Flight 继承后弃用
+	public int BytesInFlight = 0;
 
+	public SP AllocatedSP;
+ 	// TODO Sender自动初始化为调用节点
+	public TCP(End Sender, End Receiver) {
+		this.Sender = Sender;
+		this.Receiver = Receiver;
+		System.out.printf("Connection %s to %s%n", Sender.getNodeID(), Receiver.getNodeID());
+		// this.currentState = State.CLOSED;
+		// connect();
+		// this.currentState = State.ESTABLISHED;
+	}
+	public void ACK_CCA(SPLabel ACK_SPLabel){
+		if (ACK_SPLabel != null) {
+			throw new IllegalArgumentException("TCP 没有ACK_SPLabel");
+		}
+		// 慢启动
+		if(CurrentCGStatus == CongestionState.SLOW_START){
+			CWND+=MSS;
+			if(CWND>=SSThresh){
+				CurrentCGStatus = CongestionState.CONGESTION_AVOIDANCE;
+			}
+		}
+		// 拥塞避免
+		if(CurrentCGStatus == CongestionState.CONGESTION_AVOIDANCE){
+			CWND += (MSS*MSS)/CWND;
+		}
+		// 快速重传
+		if(CurrentCGStatus == CongestionState.FAST_RETRANSMIT){
+			SSThresh = ((CWND/MSS)/2)*MSS ;
+			CWND = SSThresh;
+			CurrentCGStatus = CongestionState.CONGESTION_AVOIDANCE;
+		}
+	}
+	// 收到重传ACK
+	public void DuplicaACK(){
+		CurrentCGStatus = CongestionState.FAST_RETRANSMIT;
+	}
+	// 拥塞状态
+	public enum CongestionState {
+		SLOW_START,//慢启动 1->CWND>SSThresh->2
+		CONGESTION_AVOIDANCE,//拥塞避免2->发送方收到三个重复的ACK->3
+		FAST_RETRANSMIT,//快速重传3->发送方收到三个重复的ACK->4
+		FAST_RECOVERY//快速恢复4->发送方收到三个重复的ACK->2 有不想做了，忽略
+	}
+	// 发送后确认数改变 ，PayLoad对应数据包MSS而不是MTU
+	public void SEND_BytesInFlightAdapt(SPLabel ACK_SPLabel, int PayLoad){
+		if (ACK_SPLabel != null) {
+			throw new IllegalArgumentException("TCP 没有ACK_SPLabel");
+		}
+		BytesInFlight = BytesInFlight + PayLoad;
+	}
+	// 接收ACK后确认数改变 ，PayLoad对应数据包MSS而不是MTU
+	public void ACK_BytesInFlightAdapt(SPLabel ACK_SPLabel, int PayLoad, TCPMessageTask theTCPToACK){
+		if (ACK_SPLabel != null) {
+			throw new IllegalArgumentException("TCP 没有ACK_SPLabel");
+		}
+		BytesInFlight = BytesInFlight - PayLoad;
+		if (BytesInFlight < 0) {
+			throw new IllegalArgumentException("BytesInFlight小于零： " + BytesInFlight );
+		}
+	}
 
-
-	private final End Sender;
-	private final End Receiver;
 	// *简化TCP* //
 	// private State currentState;
 	// private final Queue<TCPPacket> receiveBuffer = new LinkedList<>();
@@ -57,16 +125,8 @@ public class TCP {
 	// 				syn, ack, fin, seqNum, ackNum, data);
 	// 	}
 	// }
-	// TODO Sender自动初始化为调用节点
-	public TCP(End Sender, End Receiver) {
-		this.Sender = Sender;
-		this.Receiver = Receiver;
-		// this.currentState = State.CLOSED;
-		System.out.printf("Connection %s to %s%n", Sender.getNodeID(), Receiver.getNodeID());
-		// connect();
-		// this.currentState = State.ESTABLISHED;
-	}
 
+	// 忽略建立TCP连接个过程，还有维持TCP的KeepAlive开销（克服防火墙NAT的Idle Timeout）
 	// public State getState() {
 	// 	return currentState;
 	// }

@@ -38,7 +38,7 @@ public class BusyMessageTask extends AbstractMessageTask {
      * @param message the message to being busy
      */
     public BusyMessageTask(MiningEnd from, MiningEnd to, RecMessageTask message) {
-        super(from, to);
+        super(from, to,1460);
         this.block = message.getBlock();
         this.message = message;
     }

@@ -17,6 +17,7 @@
 package TSNBlock.node.task;
 
 import TSNBlock.node.routing.SP;
+import TSNBlock.node.routing.SPLabel;
 import TSNBlock.node.structure.Block;
 import TSNBlock.node.node.ElectEnd;
 
@@ -34,16 +35,7 @@ public class PBFTVoteBlockTask extends PBFTVoteTask {
    * The {@link Block} that is sent.
    */
   private final Block block;
-  public int getLength(){
-    if(getPhase()==1)
-      return DATA_SIZE_PP;
-    if(getPhase()==2)
-      return DATA_SIZE_P;
-    if(getPhase()==3)
-      return DATA_SIZE_C;
-    return 64;
-    // return 1024 * 1024; //1MB
-  }
+
   /**
    * Instantiates a new Mining task.
    *
@@ -52,8 +44,8 @@ public class PBFTVoteBlockTask extends PBFTVoteTask {
    * @param block       the parent
    * @param processDuration       the process Duration
    */
-  public PBFTVoteBlockTask(ElectEnd from, ElectEnd to, Block block, Integer processDuration, Integer phase, long RaiseTime, SP PeerSP) {
-    super(from, to, block, processDuration, phase, RaiseTime, PeerSP);
+  public PBFTVoteBlockTask(ElectEnd from, ElectEnd to, int Payload, Block block, Integer processDuration, Integer phase, long RaiseTime, SP PeerSP, SPLabel AllocatedSPLabel) {
+    super(from, to, Payload, block, processDuration, phase, RaiseTime, AllocatedSPLabel);
     this.block = block;
     if(PeerSP==null){
       this.MessageSP = null;

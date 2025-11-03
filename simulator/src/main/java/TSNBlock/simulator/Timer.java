@@ -217,6 +217,8 @@ public class Timer {
    */
   @SuppressWarnings("unused")
   public static void putTaskAbsoluteTime(Task task, long time) {
+    System.out.println("Task:" + task.hashCode() + "\tTime:" + time + "\tCurrentTime:" + getCurrentTime());
+
     if (time < currentTime) {
       System.out.println("Error Time-Travel putTask:" + task + "\tscheduledTime:" + time + "\tCurrentTime:" + getCurrentTime());
       time = currentTime;

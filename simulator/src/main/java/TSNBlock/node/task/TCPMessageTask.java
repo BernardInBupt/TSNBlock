@@ -8,8 +8,7 @@ import TSNBlock.network.protocol.TCP;
 import TSNBlock.node.node.End;
 public class TCPMessageTask extends AbstractMessageTask{
 	public final TCP connection;
-	public SP AllocatedSP;
-	// public final SPLabel PathLabel;
+	public SPLabel AllocatedSPLabel;
 
 	/**
 	 * Instantiates a new Abstract message task.
@@ -17,11 +16,11 @@ public class TCPMessageTask extends AbstractMessageTask{
 	 * @param from the sending entity
 	 * @param to   the receiving entity
 	 */
-	public TCPMessageTask(End from, End to, TCP connection, SP AllocatedSP) {
-		super(from, to);
+	public TCPMessageTask(End from, End to,int Payload, TCP connection, SPLabel AllocatedSPLabel ) {
+		super(from, to, Payload);
 		// TCP
 		// MPTCP
 		this.connection = connection;
-		this.AllocatedSP = AllocatedSP;
+		this.AllocatedSPLabel = AllocatedSPLabel;
 	}
 }

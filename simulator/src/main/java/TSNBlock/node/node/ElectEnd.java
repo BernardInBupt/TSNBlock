@@ -4,6 +4,7 @@ import TSNBlock.network.protocol.MPTCP;
 import TSNBlock.network.protocol.TCP;
 import TSNBlock.node.routing.EndRoutingTable;
 import TSNBlock.node.routing.SP;
+import TSNBlock.node.routing.SPLabel;
 import TSNBlock.node.structure.*;
 import TSNBlock.node.consensus.AbstractConsensusAlgo;
 import TSNBlock.node.routing.AbstractRoutingTable;
@@ -92,7 +93,7 @@ public class ElectEnd extends End {
         if(Block_Consensus_Mode == "FIXED_INTERVAL"){
             if(MESSAGESCHEDULEDMODE){
                 LeaderRaiseTime = (getCurrentTime()+PBFTBlockInterval) + (CYCLE-((getCurrentTime()+PBFTBlockInterval)%CYCLE));
-                putTaskAbsoluteTime(new LeaderRaisePBFTProposalTask(this, 0, getCurrentTime(), LeaderRaiseTime), LeaderRaiseTime);
+                 putTaskAbsoluteTime(new LeaderRaisePBFTProposalTask(this, 0, getCurrentTime(), LeaderRaiseTime), LeaderRaiseTime);
                 if((LeaderRaiseTime)%CYCLE != 0){
                     System.out.println("CYCLE ERROR");
                 }
@@ -240,29 +241,40 @@ public class ElectEnd extends End {
                 }
                 TCP ThePeerTCP = ((EndRoutingTable)this.getRoutingTable()).TCPs.get(ToNodeID);
                 SP ThePeerSP = null;
+                SPLabel AllocatedSPLabel = null;
                 if(PeerMPTCPMode){
                     MPTCP ThePeerMPTCP = ((MPTCP)ThePeerTCP);
-                    if(ThePeerMPTCP.SPUnits.get(ThePeerMPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port).get(HBW_LSP_ReceiverPort)) != null){
-                        ThePeerSP = ThePeerMPTCP.SPUnits.get(ThePeerMPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port).get(HBW_LSP_ReceiverPort)).clone();
+                    AllocatedSPLabel = ThePeerMPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port).get(HBW_LSP_ReceiverPort);
+                    if(ThePeerMPTCP.SPUnits.get(AllocatedSPLabel) != null){
+                        ThePeerSP = ThePeerMPTCP.SPUnits.get(AllocatedSPLabel).clone();
+                    }else{
+                        AllocatedSPLabel = ThePeerMPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port).get(Basic_LSP_ReceiverPort);
                     }
+
                 }else {
                     // TODO
                     ThePeerSP = null;
                 }
-                SP AllocatedSP;
-                if(ThePeerSP == null){
-                    AllocatedSP = null;
+                int Payload;
+
+                if (phase == 1) {
+                    Payload = DATA_SIZE_PP;
+                } else if (phase == 2) {
+                    Payload = DATA_SIZE_P;
+                } else if (phase == 3) {
+                    Payload = DATA_SIZE_C;
                 }else {
-                    AllocatedSP = ThePeerSP.clone();
+                    throw new IllegalArgumentException("phase 非法 phase：" + phase);
                 }
-                PBFTVoteBlockTask messageTask = new PBFTVoteBlockTask(this, (ElectEnd) NODE_MAP.get(ToNodeID), ((Block)dataBlock), makeVoteProcessDuration, phase, RaiseTime, AllocatedSP);
+                PBFTVoteBlockTask messageTask = new PBFTVoteBlockTask(this, (ElectEnd) NODE_MAP.get(ToNodeID), Payload, ((Block)dataBlock), makeVoteProcessDuration, phase, RaiseTime, ThePeerSP, AllocatedSPLabel);
                 AssignedEndTimeSlot.add(ScheduledTime + SendShift);
                 messageTask.StartTime = ScheduledTime + SendShift;
                 // if(ScheduledTime - getCurrentTime() > 6000){
                 //     System.out.println("Warn ScheduledTime - getCurrentTime():"+(ScheduledTime - getCurrentTime()));
                 // }
                 // System.out.println(" Phase:" + phase + "From:"+ this.nodeID + " To:" + electNode.getNodeID());
-                sendDataFragment(messageTask, ScheduledTime + SendShift);
+                System.out.println("Send From: " + ThePeerTCP.Sender + " To: " + ThePeerTCP.Receiver  + " SPLabel: " + AllocatedSPLabel);
+                sendDataFragment(ThePeerTCP, AllocatedSPLabel, messageTask, ScheduledTime + SendShift);
             }
             System.out.println("BrocastFinished!");
         }
@@ -397,15 +409,31 @@ public class ElectEnd extends End {
      * @param message the message
      */
     public void receiveMessage(AbstractMessageTask message) {
+        System.out.println("Recv Message: " + message.hashCode() + " Message：" + message);
+
         //*TCP回传*//
         if(message instanceof TCPMessageTask){
-            ACKMessageTask ackMessageTask = new ACKMessageTask(message.from, message.to, (TCPMessageTask)message);
+            ACKMessageTask ackMessageTask = new ACKMessageTask(message.to, message.from, (TCPMessageTask)message);
+            System.out.println("Send ACKMessageTask: " + ackMessageTask.hashCode() + "ToACK：" + message.hashCode());
             putTask(ackMessageTask);
         }
         if(message instanceof ACKMessageTask){
-            TCP TheTCPToACK = ((ACKMessageTask)message).TheMessageToACK.connection;
+            TCPMessageTask TheMessageToACK = ((ACKMessageTask)message).TheMessageToACK;
+            TCP TheTCPToACK = TheMessageToACK.connection;
+            System.out.println("Recv ACKMessageTask: " + message.hashCode() + "ToACK：" + TheMessageToACK.hashCode());
+            // 窗口调整
+            // Congestion Window 拥塞窗口 Send Window
+            if(TheMessageToACK.AllocatedSPLabel == null){
+                throw new IllegalArgumentException("AllocatedSPLabel is null");
+            }
+            SPLabel AllocatedSPLabel = TheMessageToACK.AllocatedSPLabel;
+            TheTCPToACK.ACK_CCA(TheMessageToACK.AllocatedSPLabel);
+            // BytesInFlight
+            System.out.println("Recv From: " + TheTCPToACK.Sender + " To: " + TheTCPToACK.Receiver + " SPLabel: " + AllocatedSPLabel  +" No:" + TheMessageToACK.FragmentNo + " Phase:" + ((PBFTVoteBlockTask)TheMessageToACK).getPhase());
+            TheTCPToACK.ACK_BytesInFlightAdapt(AllocatedSPLabel, TheMessageToACK.Payload, TheMessageToACK);
+            ACK_BUFWindowControl(TheTCPToACK, TheMessageToACK.AllocatedSPLabel);
+            // SO_SNDBUF 拥塞
             // TODO 拥塞控制
-            System.out.println("ACKMessageTask");
         }
         //*处理*//
         if(ENABLE_HOP_MEASURE&&MESSAGESCHEDULEDMODE)if(message instanceof PBFTVoteBlockTask){
@@ -469,12 +497,14 @@ public class ElectEnd extends End {
             }
         }
     }
+
     /**
-     * Do Schedule. //TODO 弃用
+     * Do Schedule.
      *
      * @param task the message
      */
     public void doSchedule(AbstractScheduledTask task) {
+        super.doSchedule(task);
         // if(task instanceof LeaderRaisePBFTProposalTask){// 改用nextBlock
         //     LeaderRaiseTime = getCurrentTime();
         //     if(Block_Consensus_Mode == "FIXED_INTERVAL"){

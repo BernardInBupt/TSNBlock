@@ -2,11 +2,15 @@ package TSNBlock.node.node;
 
 import TSNBlock.node.routing.AbstractRoutingTable;
 import TSNBlock.node.routing.EndRoutingTable;
+import TSNBlock.node.routing.SPLabel;
 import TSNBlock.node.routing.SimplexLinkLabel;
 import TSNBlock.node.structure.Block;
 import TSNBlock.node.consensus.AbstractConsensusAlgo;
 import TSNBlock.node.structure.Transaction;
 import TSNBlock.node.task.*;
+import TSNBlock.network.protocol.TCP;
+import TSNBlock.network.protocol.MPTCP;
+
 
 import java.util.*;
 
@@ -22,7 +26,7 @@ public abstract class End extends Node {
     // 最近可用传输时间。在该时间采用空闲的传输带宽。
     public long EndAvailableTransmissionTime = 0L;
     public final Map<Integer, SimplexLinkLabel> EndSimplexLinkLabel = new HashMap<Integer, SimplexLinkLabel>();// InterfaceNum-SimplexLinkLabel
-
+    public static Set<AbstractMessageTask> SendedMessages = new HashSet<>();
     // /**
     //  * 调度指令是否抵达。MESSAGESCHEDULEDMODE = True代表启动调度。
     //  */
@@ -79,6 +83,7 @@ public abstract class End extends Node {
      */
     public final Set<Transaction> TxnPool = new HashSet<>();
 
+    public Map<Integer, Map<SPLabel, Integer>> TCPConnection_SO_SNDBUF;
     /**
      * Gets balance.
      *
@@ -130,10 +135,11 @@ public abstract class End extends Node {
      * 按MTU发送数据
      * TODO Delay
      */
-    public void sendDataFragment(AbstractMessageTask messageTask, long FragementTime) {
+    public void sendDataFragment(TCP TheTCP, SPLabel TheSPLabel, AbstractMessageTask messageTask, long FragementTime) {
         //Fragment Data
+        int originPayload = messageTask.Payload;
         messageTask.FragmentFlag = true;
-        messageTask.TotalFragment = (int) Math.ceil((double) messageTask.getLength() / MTU);
+        messageTask.TotalFragment = (int) Math.ceil((double) messageTask.Payload / MSS);
         int TransmissionDelay = EndMTUTransmissionDelay;
         int SendShift = EndMTUTransmissionDelay;
         SendShift += EndMTUTransmissionDelay;
@@ -145,17 +151,45 @@ public abstract class End extends Node {
         }else{
             EndAvailableTransmissionTime = ScheduleTime;
         }
+        // TODO Payload改为final
+        if(messageTask.Payload > MSS){
+            originPayload = originPayload - MSS;
+            messageTask.Payload = MSS;
+        }else{
+            messageTask.Payload = originPayload;
+            originPayload = 0;
+        }
         putScheduledMesTask(messageTask, ScheduleTime, TransmissionDelay);// 第一个分片
+        if(!SendedMessages.contains(messageTask)){
+            SendedMessages.add(messageTask);
+        }else{
+            System.out.println("Sended Messages already added");
+        }
+        ((MPTCP)TheTCP).SEND_BytesInFlightAdapt(TheSPLabel, messageTask.Payload, messageTask.from, messageTask.to);// 记录发送量
         AbstractMessageTask OriginMessageTask = messageTask.clone();
-        messageTask.goToNextRouteNode();
+        // TODO 存疑语句删去
+        // messageTask.goToNextRouteNode();
         if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println(this.nodeID + "NODEID,Phase:"+ ((PBFTVoteBlockTask) messageTask).getPhase()+ " From:" +messageTask.getFrom().getNodeID()+" To:"+ messageTask.getTo().getNodeID() + "Send CurrentTime Is" + (ScheduleTime + TransmissionDelay) + " No:" + messageTask.FragmentNo);
         for(int i = 2; i <= messageTask.TotalFragment; i++) {
             AbstractMessageTask messageTaskFragment = OriginMessageTask.clone();
             messageTaskFragment.FragmentSource = messageTask;
             messageTaskFragment.FragmentNo = i;
             EndAvailableTransmissionTime += EndMTUTransmissionDelay;// 先占有再发送
+            if(messageTask.Payload > MSS){
+                originPayload = originPayload - MSS;
+                messageTaskFragment.Payload = MSS;
+            }else{
+                messageTaskFragment.Payload = originPayload;
+                originPayload = 0;
+            }
             putScheduledMesTask(messageTaskFragment, EndAvailableTransmissionTime, TransmissionDelay);// 第N个分片
-            messageTaskFragment.goToNextRouteNode();
+            if(!SendedMessages.contains(messageTaskFragment)){
+                SendedMessages.add(messageTaskFragment);
+            }else{
+                System.out.println("Sended Messages already added");
+            }
+            ((MPTCP)TheTCP).SEND_BytesInFlightAdapt(TheSPLabel, messageTask.Payload, messageTask.from, messageTask.to);;// 记录发送量
+            // messageTaskFragment.goToNextRouteNode();
         }
     }
     /**
@@ -188,6 +222,12 @@ public abstract class End extends Node {
             }
         }
         //TODO 接收加入传输时延EndMTUTransmissionDelay
+    }
+    /**
+     * 收到ACK后应用层调整的BUF窗口
+     */
+    public void ACK_BUFWindowControl(TCP ScheduleTCP ,SPLabel ScheduleSPLabel){
+        // this.SO_SNDBUF = this.SO_SNDBUF;
     }
     /**
      * addBalance.
@@ -268,5 +308,19 @@ public abstract class End extends Node {
                 this.addOrphans(orphanBlock, validBlock.getParent());
             }
         }
+    }
+    /**
+     * Do Schedule.
+     *
+     * @param task the message
+     */
+    public void doSchedule(AbstractScheduledTask task) {
+        // if(task instanceof Scheduled_End_RTT_ReTrans_Detect){
+        //     TCPMessageTask TheTCPMessage = ((Scheduled_End_RTT_ReTrans_Detect)task).TheTCPMessageTask;
+        //     // 暂时只支持 MPTCP
+        //     MPTCP PeerTCP = (MPTCP)TheTCPMessage.connection;
+        //     SPLabel TheSPLabel = TheTCPMessage.AllocatedSPLabel;
+        //     PeerTCP.TheCCA.LossPacketEvent(TheSPLabel);
+        // }
     }
 }

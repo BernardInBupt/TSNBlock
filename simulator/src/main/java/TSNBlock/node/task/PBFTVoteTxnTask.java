@@ -17,6 +17,7 @@
 package TSNBlock.node.task;
 
 import TSNBlock.node.routing.SP;
+import TSNBlock.node.routing.SPLabel;
 import TSNBlock.node.structure.Block;
 import TSNBlock.node.structure.DataBlock;
 import TSNBlock.node.node.ElectEnd;
@@ -52,8 +53,8 @@ public class PBFTVoteTxnTask extends PBFTVoteTask {
    * @param block       the parent
    * @param processDuration       the process Duration
    */
-  public PBFTVoteTxnTask(ElectEnd from, ElectEnd to, Block block, Integer processDuration, Integer phase, Set<Transaction> TxnSet, long RaiseTime, SP allocatedSP) {
-    super(from, to, block, processDuration, phase, RaiseTime, allocatedSP);
+  public PBFTVoteTxnTask(ElectEnd from, ElectEnd to, int Payload, Block block, Integer processDuration, Integer phase, Set<Transaction> TxnSet, long RaiseTime, SPLabel AllocatedSPLabel) {
+    super(from, to, Payload, block, processDuration, phase, RaiseTime, AllocatedSPLabel);
     this.datablock = block;
     this.TxnSet.addAll(TxnSet);
   }

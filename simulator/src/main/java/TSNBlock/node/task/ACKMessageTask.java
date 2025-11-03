@@ -10,7 +10,7 @@ public class ACKMessageTask extends AbstractMessageTask {
 	//  ACK 是 TCP 的专属机制，UDP 不使用、也不需要 TCP 头部。UDP的可靠性需要应用层配合实现。
 	public TCPMessageTask TheMessageToACK;
 	public ACKMessageTask(End from, End to, TCPMessageTask TheMessageToACK) {
-		super(from, to);
+		super(from, to ,0);
 		this.TheMessageToACK = TheMessageToACK;
 	}
 	// TCP20
@@ -18,8 +18,5 @@ public class ACKMessageTask extends AbstractMessageTask {
 	// Ethereum 14
 	// FCS 4 CRC
 	// Padding 6
-	@Override
-	public int getLength(){
-		return 64;
-	}
+
 }

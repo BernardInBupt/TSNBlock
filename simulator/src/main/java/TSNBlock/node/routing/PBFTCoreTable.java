@@ -117,14 +117,16 @@ public class PBFTCoreTable extends EndRoutingTable {
           }
           // 候选网与外网(3,KeyLAN_InterNet)(4,InterNet_KeyLAN)
           // 内到外网(5,PairLAN_InterNet)(6,InterNet_PairLAN)
-
+          SPLabel BE_SPLabel = null;
           for(SimplexLinkLabel a_SimplexLinkLabel:((End) this.selfNode).EndSimplexLinkLabel.values()){
             int SenderInterface = a_SimplexLinkLabel.SenderInterface;
 
             SPLabel a_SPLabel = new SPLabel(a_SimplexLinkLabel.SenderPort , Basic_LSP_ReceiverPort, SenderInterface);
             SP A_SP = null;
             SPUnits.put(a_SPLabel, A_SP);
-
+            if(a_SimplexLinkLabel.SenderPort == MPTCP_Start_Port){
+              BE_SPLabel = a_SPLabel;
+            }
             a_SPLabel = new SPLabel(a_SimplexLinkLabel.SenderPort , TS_LSP_ReceiverPort, SenderInterface);// TS
             A_SP = new SP();
             if (TS_LSP != null) {
@@ -169,7 +171,12 @@ public class PBFTCoreTable extends EndRoutingTable {
               SPUnits.put(a_SPLabel, A_SP);
             }
           }
-          this.TCPs.put(node.getNodeID(), new MPTCP((End) this.selfNode, node, SPUnits));
+          if(BE_SPLabel != null){
+            this.TCPs.put(node.getNodeID(), new MPTCP((End) this.selfNode, node, SPUnits, BE_SPLabel));
+          }
+          else {
+            throw new IllegalArgumentException("BE_SPLabel 没有正常初始化");
+          }
         }else{
           this.TCPs.put(node.getNodeID(), new TCP((End) this.selfNode, node));
         }

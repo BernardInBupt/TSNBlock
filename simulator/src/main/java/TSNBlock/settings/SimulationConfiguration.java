@@ -44,6 +44,7 @@ public class SimulationConfiguration {
     public static int QueueProcessGuardTime_S = 4 * NETDEVPROCESSDURATION;// 调度中处理时延的保护时间 平均值加上三倍标准差
     public static final int RTT = CYCLE * 10;// 拥塞重传时间 应当是3条X2=6CYCLE，但是由于排队延长设为10个
     public static final double CD_FACTOR = 1;// CD系数 CD loss 会乘以这个值
+    public static final double RTT_SAMPLE_NUM = 100;// CD系数 CD loss 会乘以这个值
 
     /**
      * The expected value of block generation interval. The difficulty of mining is automatically
@@ -194,6 +195,7 @@ public class SimulationConfiguration {
     public static final int Basic_LSP_ReceiverPort = 8080;// Best Effort路径
     public static final int TS_LSP_ReceiverPort = 8081;// 低时延路径的接收端口过滤规则
     public static final int HBW_LSP_ReceiverPort = 8082;// 高带宽路径的接收端口过滤规则
+    public static final int CWND_DEFAULT = 10000;// 高带宽路径的接收端口过滤规则
 
     public static final String NETDEV = "TSNBlock.node.node.DNNetDev";// DNNetDev
     static {
@@ -238,7 +240,7 @@ public class SimulationConfiguration {
      * The number of nodes participating in the blockchain network.
      */
     //TODO revert
-    public static int NUM_OF_NODES = 15;//00;//600;//800;//6000;
+    public static int NUM_OF_NODES = 8;//00;//600;//800;//6000;
     public static int L = 1;//主节点序号
     public static int NUM_OF_CANDIDATE = 8;//候选节点数
     public static int NUM_OF_MPLS_DEV = 4;//3LER+1CORE
@@ -256,7 +258,7 @@ public class SimulationConfiguration {
     public static final long BLOCK_SIZE = 1048576;//535000;//6110;//8000;
     // 535000;//0.5MB  //10485760 10MB //1048576 1MB // 314573;//0.5MB
 //    public static final int DATA_SIZE_PP = 1024*1024;//1MB
-    public static final int DATA_SIZE_PP = 70*1500;//100KB 700*1500;//1MB
+    public static final int DATA_SIZE_PP = 3*1460;//100KB 700*1500;//1MB
     public static final int DATA_SIZE_P = 1*1024;//1KB
     public static final int DATA_SIZE_C = 1*1024;//1KB
     // 置信区间

@@ -56,7 +56,7 @@ public class CmpctBlockMessageTask extends AbstractMessageTask {
    * @param delay the delay of the message transmission
    */
   public CmpctBlockMessageTask(MiningEnd from, MiningEnd to, Block block, long delay) {
-    super(from, to);
+    super(from, to, 1460);
     this.from = from;
     this.to = to;
     this.block = block;

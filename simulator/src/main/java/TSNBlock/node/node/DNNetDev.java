@@ -659,7 +659,7 @@ public class DNNetDev extends BENetDev {
             }
         }
         message.goToNextRouteNode();// 转发
-        putScheduledMesTask(message, ScheduleTime, TransmissionDelay);// 第N个分片
+        putScheduledMesTask(message, ScheduleTime, TransmissionDelay);
         if(DeBug_SET){
             if(message.from.getNodeID()==1 && ((PBFTVoteBlockTask)message).getPhase() == 1){
                 DebugSetMap.get(4).get(message.to.getNodeID()).add(message.FragmentNo);

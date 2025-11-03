@@ -51,7 +51,7 @@ public abstract class AbstractMessageTask extends Task implements Cloneable {
   public final End to;
 
   /**
-   * The Start Time.
+   * The Start Time.开始在消息队列的开始时间
    */
   public long StartTime;
 
@@ -101,14 +101,16 @@ public abstract class AbstractMessageTask extends Task implements Cloneable {
    */
   // private Node selfNode; 在Task里
 
-  // /**
-  //  * byte 长度
-  //  */
-  // private final int length;
+  //$14 (\text{EthH}) + 20 (\text{IPH}) + 20 (\text{TCPH}) + 4 (\text{FCS}) = 58$ 字节
   public int getLength(){
-    return 64;
-    // return 1024 * 1024; //1MB
+    if(Payload <= 6){
+      return 64;
+    }else{
+      return Payload + 58;
+    }
   }
+
+  public int Payload;
 
   /**
    * Instantiates a new Abstract message task.
@@ -116,13 +118,14 @@ public abstract class AbstractMessageTask extends Task implements Cloneable {
    * @param from the sending entity
    * @param to   the receiving entity
    */
-  public AbstractMessageTask(End from, End to) {
+  public AbstractMessageTask(End from, End to, int payload) {
     super(from);
     addSimulatedSendMesTimes();
     this.from = from;
     this.sendNode = from;
     this.to = to;
     this.StartTime = getCurrentTime();
+    this.Payload = payload;
     goToNextRouteNode();// 发送
   }
 
@@ -159,6 +162,7 @@ public abstract class AbstractMessageTask extends Task implements Cloneable {
     //   System.out.println("Error:experienceDuration with True parameter");
     // }
     int Duration = (int) (getDistance(oldPosition, NextPosition) + RandomDelay);
+    System.out.println("oldPosition"+oldPosition.getNodeID()+"NextPosition"+NextPosition.getNodeID()+ "Time:" + getCurrentTime() + "Message:" + this.hashCode());
     // if(ENABLE_HOP_MEASURE)System.out.println("oldPosition"+oldPosition.getNodeID()+"NextPosition"+NextPosition.getNodeID()+ "Duration:" + Duration + "Message:" + this);
     return Duration;
   }

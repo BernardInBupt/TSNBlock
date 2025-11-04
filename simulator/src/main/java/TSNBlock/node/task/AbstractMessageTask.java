@@ -19,19 +19,17 @@ package TSNBlock.node.task;
 import static TSNBlock.node.node.Node.NODE_MAP;
 import static TSNBlock.node.routing.AbstractRoutingTable.*;
 import static TSNBlock.settings.NetworkConfiguration.LINKDELAY_DISTRIBUTION;
-import static TSNBlock.settings.SimulationConfiguration.ENABLE_HOP_MEASURE;
-import static TSNBlock.settings.SimulationConfiguration.MTU;
+import static TSNBlock.settings.SimulationConfiguration.*;
 import static TSNBlock.simulator.Main.generateLinkDelay;
 // import static simblock.simulator.Simulator.SIMULATED_NODES_MAP;
 import static TSNBlock.simulator.Simulator.addSimulatedSendMesTimes;
 import static TSNBlock.simulator.Timer.getCurrentTime;
 import static TSNBlock.simulator.Main.DEBUGGER_TEXT_FILE;
+import static TSNBlock.simulator.Timer.putScheduledMesTask;
 
 import TSNBlock.node.node.End;
 import TSNBlock.node.node.Node;
 import TSNBlock.node.routing.SP;
-
-import java.util.LinkedList;
 
 /**
  * The type Abstract message task.
@@ -128,7 +126,6 @@ public abstract class AbstractMessageTask extends Task implements Cloneable {
     this.Payload = payload;
     goToNextRouteNode();// 发送
   }
-
   /**
    * Get the sending node.
    *
@@ -193,12 +190,13 @@ public abstract class AbstractMessageTask extends Task implements Cloneable {
     // if(selfNode == to){
     if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("Run message:" + this + "current time:" + getCurrentTime() + "selfNode:" + selfNode.getNodeID() + "next ID:" + (next[selfNode.getNodeID() - 1][to.getNodeID() - 1]+1));
     DEBUGGER_TEXT_FILE.flush();
+    if(ENABLE_RUNTASK_DEBUGGERLOG)System.out.println("Run message:" + this + "current time:" + getCurrentTime() + "selfNode:" + selfNode.getNodeID() + "next ID:" + (next[selfNode.getNodeID() - 1][to.getNodeID() - 1]+1));
     if(this.FragmentFlag == true && this.selfNode.identify() == "End"){
       ((End)this.selfNode).receiveDataFragment(this);
     }else{
       this.selfNode.receiveMessage(this);
     }
-    // System.out.println("Running:"+getCurrentTime()+"Message:"+this);
+    // if(ENABLE_RUNTASK_DEBUGGERLOG)System.out.println("Running:"+getCurrentTime()+"Message:"+this.hashCode());
     // }
     // else{
     //   // 保护：中转必须是NetDev
@@ -222,7 +220,9 @@ public abstract class AbstractMessageTask extends Task implements Cloneable {
 
     if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("GotoSend message:" + this + "current time:" + getCurrentTime() + "sendNode:" + this.sendNode.getNodeID() + "selfNode:" + this.selfNode.getNodeID());
   }
-
+  public void EndSendMessage(long ScheduleTime, int TransmissionDelay){
+    putScheduledMesTask(this, ScheduleTime, TransmissionDelay);// 第一个分片
+  }
   @Override
   public AbstractMessageTask clone() {
     try {

@@ -143,7 +143,8 @@ public class Timer {
       }
       currentTime = currentScheduledTask.getScheduledTime();// 先走时间再执行任务
       // System.out.println("RunTask:" + currentTask + "\tscheduledTime:" + currentTime);
-      if(ENABLE_RUNTASK_DEBUGGERLOG) System.out.println("RunTask:" + currentTask + "\tscheduledTime:" + currentTime);
+      if(ENABLE_RUNTASK_DEBUGGERLOG) System.out.println("RunTask:" + currentTask.hashCode() + "\tscheduledTime:" + currentTime);
+      if(ENABLE_RUNTASK_DEBUGGERLOG) System.out.println("RunTask:" + currentTask + "\tscheduledTime:" + currentTime + " TASKMAP：" + taskMap.size());
       if(ENABLE_RUNTASK_DEBUGGERLOG)
         // if(!(currentTask instanceof PBFTVoteBlockTask))
           DEBUGGER_TEXT_FILE.println("RunTask:" + currentTask + "\tscheduledTime:" + currentTime);
@@ -204,6 +205,7 @@ public class Timer {
     // int DurationCost;
     // int PropagationCost = (messageTask).experienceDuration(true);
     // scheduledTime发生，PropagationCost抵达，TransmissionCost完成接收
+    messageTask.StartTime = scheduledTime;
     putTaskAbsoluteTime(messageTask, scheduledTime + (messageTask).experienceDuration(false) + TransmissionDelay);
     // System.out.println("Sended Time:"+(scheduledTime));
     // System.out.println("Arrived Time:"+(scheduledTime + ((AbstractMessageTask)task).experienceDuration(false)));
@@ -222,7 +224,8 @@ public class Timer {
       // time = currentTime;
     }
     ScheduledTask scheduledTask = new ScheduledTask(task, time);
-    if(ENABLE_RUNTASK_DEBUGGERLOG)System.out.println("Task:" + task + "\tTime:" + time + "\tCurrentTime:" + getCurrentTime() + "\tscheduledTime:" + scheduledTask.scheduledTime);
+    if(ENABLE_PUTTASK_DEBUGGERLOG)System.out.println("PutTask:" + task.hashCode()  + " TASKMAP：" + taskMap.size());
+    if(ENABLE_PUTTASK_DEBUGGERLOG)System.out.println("PutTask:" + task + "\tTime:" + time + "\tCurrentTime:" + getCurrentTime() + "\tscheduledTime:" + scheduledTask.scheduledTime);
     taskMap.put(task, scheduledTask);
     taskQueue.add(scheduledTask);
   }

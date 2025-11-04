@@ -10,7 +10,7 @@ import static TSNBlock.settings.SimulationConfiguration.RTT_SAMPLE_NUM;
 
 // 参考文章 2012年 Delay-based Congestion Control for Multipath TCP
 // L最小 Path 是 接着，是子流r， Flow是端到端下的总路径，s
-public class wVegasMPTCPCCA  extends CCA{
+public class wVegasMPTCPCCA{
 	public enum wVegasMode {
 		RATE_BASED,        // 基于速率的 wVegas (理论公式 19)曾经认为有，后来认为是误解，故弃用该模式
 		WINDOW_BASED       // 基于窗口的 wVegas (实际实现算法 3)
@@ -31,10 +31,10 @@ public class wVegasMPTCPCCA  extends CCA{
 		public int queue_delay = 0;// 预估排队时间
 
 
-		public SubflowState(SPLabel id, double initialCwnd, double totalAlpha_r, double totalAlpha_w, double initialWeight) {
+		public SubflowState(SPLabel id, double initialCwnd, int baseRTT, double totalAlpha_r, double totalAlpha_w, double initialWeight) {
 			this.subflowId = id;
 			this.cwnd = initialCwnd;
-			this.baseRTT = 100;// TODO 待初始化
+			this.baseRTT = baseRTT;// TODO 待初始化
 			this.currentRTT = 0;
 			this.totalAlpha_r = totalAlpha_r;
 			this.totalAlpha_w = totalAlpha_w;
@@ -60,7 +60,7 @@ public class wVegasMPTCPCCA  extends CCA{
 
 		// 用于 Window-based
 		public double calculateDiff() {
-			if (baseRTT == Double.MAX_VALUE || currentRTT <= baseRTT) {
+			if (this.baseRTT == Double.MAX_VALUE || currentRTT <= this.baseRTT) {
 				return 0.0;
 			}
 			return this.cwnd * (1.0  - this.baseRTT / this.currentRTT);
@@ -71,7 +71,7 @@ public class wVegasMPTCPCCA  extends CCA{
 			this.alpha_r = Math.max(2, alpha_r);
 		}
 	}
-	private final Map<SPLabel, SubflowState> subflows = new ConcurrentHashMap<>();
+	public final Map<SPLabel, SubflowState> subflows = new ConcurrentHashMap<>();
 	private wVegasMode currentMode; // 模式选择标识符
 
 	private static final int DATA_PACKET_SIZE = MSS; // MSS (Bytes)
@@ -87,8 +87,8 @@ public class wVegasMPTCPCCA  extends CCA{
 		System.out.println("--- 切换 wVegas 模式到: " + mode + " ---");
 	}
 
-	public void addSubflow(SPLabel id, double initialCwnd, double initialWeight) {
-		subflows.put(id, new SubflowState(id, initialCwnd,
+	public void addSubflow(SPLabel id, double initialCwnd, int baseRTT, double initialWeight) {
+		subflows.put(id, new SubflowState(id, initialCwnd, baseRTT,
 				WVEGAS_TOTAL_ALPHA, WVEGAS_TOTAL_BETA, initialWeight));
 	}
 
@@ -102,7 +102,7 @@ public class wVegasMPTCPCCA  extends CCA{
 		state.updateBaseRTT(measuredRTT);
 		double diff = state.calculateDiff();
 		if (diff >= state.alpha_r) {
-			state.equilibrium_rate = state.weight/state.currentRTT;
+			state.equilibrium_rate = state.cwnd/state.currentRTT;
 			adjustWeights();
 			state.updateWeightedParams();
 		}
@@ -124,7 +124,7 @@ public class wVegasMPTCPCCA  extends CCA{
 			state.cwnd *= BackOff_Factor;
 			state.queue_delay = 0;
 		}
-		state.cwnd = Math.max(2, state.cwnd);
+		state.cwnd = Math.max(2 * MSS, state.cwnd);
 		System.out.printf("CWND -> %.2f B, Weight=%.3f%n", state.cwnd, state.weight);
 	}
 	// MD (拥塞)
@@ -140,10 +140,9 @@ public class wVegasMPTCPCCA  extends CCA{
 				.sum();
 		if (totalRate <= 0.0) throw new IllegalArgumentException("Total Rate must be greater than zero");
 		for (SubflowState state : subflows.values()) {
-			double rate = state.cwnd / state.baseRTT;
+			double rate = state.equilibrium_rate;
 			if (!Double.isInfinite(rate) && !Double.isNaN(rate) && rate > 0) {
 				state.weight = rate / totalRate;
-				state.updateWeightedParams();
 			}
 		}
 	}
@@ -177,8 +176,8 @@ public class wVegasMPTCPCCA  extends CCA{
 		SPLabel SP_BE = new SPLabel( 8080, 8080, 1);
 		SPLabel SP_TS = new SPLabel( 8080, 8081, 1);
 		// 注册两个子流
-		cca.addSubflow(SP_BE, 10.0, 0.5);
-		cca.addSubflow(SP_TS, 10.0, 0.5);
+		cca.addSubflow(SP_BE, 10.0,50, 0.5);
+		cca.addSubflow(SP_TS, 10.0,50, 0.5);
 
 		// 模拟 BaseRTT 稳定
 		cca.subflows.get(SP_BE).updateBaseRTT(50);

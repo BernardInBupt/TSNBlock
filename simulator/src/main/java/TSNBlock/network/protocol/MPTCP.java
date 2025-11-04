@@ -9,6 +9,7 @@ import TSNBlock.node.task.TCPMessageTask;
 import java.util.HashMap;
 import java.util.Map;
 
+import static TSNBlock.node.routing.AbstractRoutingTable.getDistance;
 import static TSNBlock.settings.SimulationConfiguration.*;
 
 public class MPTCP extends TCP{
@@ -19,7 +20,7 @@ public class MPTCP extends TCP{
 	// 当前被占用的程度或已发送但尚未确认的数据量的术语是：Bytes In Flight
 	public Map<SPLabel, Integer> MPTCP_BytesInFlight = new HashMap<SPLabel, Integer>();
 	public Map<SPLabel, SP> SPUnits;
-	// public CCA TheCCA = new wVegasMPTCPCCA(wVegasMPTCPCCA.wVegasMode.WINDOW_BASED);
+	public wVegasMPTCPCCA TheCCA = new wVegasMPTCPCCA(wVegasMPTCPCCA.wVegasMode.WINDOW_BASED);
 
 	public SPLabel BE_SPLabel;// BE_SPLabel 8080-8080端口
 	// 弃用 是随机从多个可发送口中选最块的口发送,区别于8080接收端口
@@ -39,7 +40,8 @@ public class MPTCP extends TCP{
 				SPort_RPort2SPLabel.get(a_SPLabel.SenderPort).put(a_SPLabel.RecieverPort, a_SPLabel);
 			}
 			// TODO 实例化SWND
-			// TheCCA.addSubflow(a_SPLabel, MSS*CWND_DEFAULT, 1.0/SPUnits.keySet().size());
+			int BaseRTT = getDistance(Sender, Receiver)*2;
+			TheCCA.addSubflow(a_SPLabel, MSS*CWND_DEFAULT, BaseRTT, 1.0/SPUnits.keySet().size());
 			MPTCP_CWND.put(a_SPLabel, MSS*CWND_DEFAULT);// 10
 			MPTCP_RWND.put(a_SPLabel, INF);
 			MPTCP_BytesInFlight.put(a_SPLabel, 0);

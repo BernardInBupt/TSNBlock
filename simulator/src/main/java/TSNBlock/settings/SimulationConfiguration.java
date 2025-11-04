@@ -240,7 +240,7 @@ public class SimulationConfiguration {
      * The number of nodes participating in the blockchain network.
      */
     //TODO revert
-    public static int NUM_OF_NODES = 8;//00;//600;//800;//6000;
+    public static int NUM_OF_NODES = 30;//00;//600;//800;//6000;
     public static int L = 1;//主节点序号
     public static int NUM_OF_CANDIDATE = 8;//候选节点数
     public static int NUM_OF_MPLS_DEV = 4;//3LER+1CORE

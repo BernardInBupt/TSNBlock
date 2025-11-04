@@ -1,10 +1,12 @@
 package TSNBlock.network.protocol;
 
+import TSNBlock.node.routing.SPLabel;
+
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 
-public class VegasTCPCCA extends CCA{
+public class VegasTCPCCA{
 
 	public class SubflowState {
 		// TCP Vegas / wVegas 核心参数
@@ -34,6 +36,9 @@ public class VegasTCPCCA extends CCA{
 				this.minRTT = Math.min(this.minRTT, latestRTT);
 			}
 		}
+	}
+	public void addSubflow(SPLabel id, double initialCwnd, int baseRTT, double initialWeight) {
+		return;
 	}
 	// 存储所有子流状态的 Map
 	private final Map<String, SubflowState> subflows = new ConcurrentHashMap<>();

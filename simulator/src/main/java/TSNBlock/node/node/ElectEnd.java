@@ -410,31 +410,8 @@ public class ElectEnd extends End {
      */
     public void receiveMessage(AbstractMessageTask message) {
         // System.out.println("Recv Message: " + message.hashCode() + " Message：" + message);
+        ElectEnd from = (ElectEnd) message.getFrom();
 
-        //*TCP回传*//
-        if(message instanceof TCPMessageTask){
-            ACKMessageTask ackMessageTask = new ACKMessageTask(message.to, message.from, (TCPMessageTask)message);
-            // System.out.println("Send ACKMessageTask: " + ackMessageTask.hashCode() + "ToACK：" + message.hashCode());
-            putTask(ackMessageTask);
-        }
-        if(message instanceof ACKMessageTask){
-            TCPMessageTask TheMessageToACK = ((ACKMessageTask)message).TheMessageToACK;
-            TCP TheTCPToACK = TheMessageToACK.connection;
-            // System.out.println("Recv ACKMessageTask: " + message.hashCode() + "ToACK：" + TheMessageToACK.hashCode());
-            // 窗口调整
-            // Congestion Window 拥塞窗口 Send Window
-            if(TheMessageToACK.AllocatedSPLabel == null){
-                throw new IllegalArgumentException("AllocatedSPLabel is null");
-            }
-            SPLabel AllocatedSPLabel = TheMessageToACK.AllocatedSPLabel;
-            TheTCPToACK.ACK_CCA(TheMessageToACK.AllocatedSPLabel);
-            // BytesInFlight
-            // System.out.println("Recv From: " + TheTCPToACK.Sender + " To: " + TheTCPToACK.Receiver + " SPLabel: " + AllocatedSPLabel  +" No:" + TheMessageToACK.FragmentNo + " Phase:" + ((PBFTVoteBlockTask)TheMessageToACK).getPhase());
-            TheTCPToACK.ACK_BytesInFlightAdapt(AllocatedSPLabel, TheMessageToACK.Payload, TheMessageToACK);
-            ACK_BUFWindowControl(TheTCPToACK, TheMessageToACK.AllocatedSPLabel);
-            // SO_SNDBUF 拥塞
-            // TODO 拥塞控制
-        }
         //*处理*//
         if(ENABLE_HOP_MEASURE&&MESSAGESCHEDULEDMODE)if(message instanceof PBFTVoteBlockTask){
             if(message.FragmentNo == message.TotalFragment){
@@ -450,7 +427,6 @@ public class ElectEnd extends End {
                 HOPMEASURE_TEXT_FILE.println("Node:" + this.nodeID + "Received PBFTVoteBlockTask No" + message.FragmentNo + "CurrentTime Is" + getCurrentTime()%PBFTBLOCKINTERVAL);
             }
         }
-        ElectEnd from = (ElectEnd) message.getFrom();
         if (message instanceof PBFTVoteTask) {// 接收节点收到新选票
             DataBlock dataBlock = ((PBFTVoteTask) message).getBlock();
             if(message instanceof PBFTVoteBlockTask){

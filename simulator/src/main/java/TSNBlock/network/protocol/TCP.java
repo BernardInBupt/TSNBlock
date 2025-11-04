@@ -15,9 +15,9 @@ public class TCP {
 	public int SSThresh = MSS*CWND_DEFAULT;// SP-RWND接收窗口 暂时不考虑
 	public int CWND = SSThresh;// SP-CWND拥塞窗口 这个是载荷每1460对应一个满MTU 10 继承后弃用
 	public int RWND = INF;// SP-RWND接收窗口 暂时不考虑 继承后弃用
-	// public CCA TheCCA;
+	public wVegasMPTCPCCA TheCCA;
 	// 当前被占用的程度或已发送但尚未确认的数据量的术语是：Bytes In Flight 继承后弃用
-	public int BytesInFlight = 0;
+	public int BytesInFlight = 0;// BytesInFlight < Effective Window
 
 	public SP AllocatedSP;
  	// TODO Sender自动初始化为调用节点

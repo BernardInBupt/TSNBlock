@@ -260,7 +260,7 @@ public abstract class Node implements Comparable<Node>{
         SimplexLink A_SimplexLink = new SimplexLink(NeighborA, NeighborB, InterfaceNum, B_InterfaceNum, delay, MTUTransDelay);
         SimplexLink B_SimplexLink = new SimplexLink(NeighborB, NeighborA, B_InterfaceNum, InterfaceNum, delay, MTUTransDelay);
 
-        InterfaceIn_InterfaceOut NeighborA_IN = new InterfaceIn_InterfaceOut(InterfaceNum, B_InterfaceNum);
+        InterfaceIn_InterfaceOut NeighborA_IN = new InterfaceIn_InterfaceOut(B_InterfaceNum, InterfaceNum);
         if(NeighborA.routingTable.nodeMacPortMap.containsKey(NeighborB.getNodeID())){
             NeighborA.routingTable.nodeMacPortMap.get(NeighborB.getNodeID()).put(NeighborA_Priority, NeighborA_IN);
         }else{
@@ -270,7 +270,7 @@ public abstract class Node implements Comparable<Node>{
         }
         NeighborA.routingTable.ID_IDInterface2SimplexLink.put(new ID_IDInterface(NeighborB.getNodeID(), B_InterfaceNum), A_SimplexLink);
 
-        InterfaceIn_InterfaceOut NeighborB_IN = new InterfaceIn_InterfaceOut(B_InterfaceNum, InterfaceNum);
+        InterfaceIn_InterfaceOut NeighborB_IN = new InterfaceIn_InterfaceOut(InterfaceNum, B_InterfaceNum);
         if(NeighborB.routingTable.nodeMacPortMap.containsKey(NeighborA.getNodeID())){
             NeighborB.routingTable.nodeMacPortMap.get(NeighborA.getNodeID()).put(NeighborB_Priority, NeighborB_IN);
         }else{

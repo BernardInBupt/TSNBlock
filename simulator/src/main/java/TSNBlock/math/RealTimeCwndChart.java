@@ -41,9 +41,9 @@ public class RealTimeCwndChart extends JFrame {
 
         // 创建折线图
         JFreeChart chart = ChartFactory.createXYLineChart(
-                "Real-Time Loss Function",  // 图表标题
-                "Iterations",               // X 轴标签
-                "Loss",                     // Y 轴标签
+                "CWND Vary through Time",  // 图表标题
+                "ACK_Consequence",               // X 轴标签
+                "CWND(B)",                     // Y 轴标签
                 dataset,                    // 数据集
                 PlotOrientation.VERTICAL,
                 true,                       // 显示图例

@@ -24,7 +24,7 @@ public class RealTimeCwndChart extends JFrame {
 
     private static int iteration = 0; // 迭代计数
     // private static final int MAXITERATION = END_BLOCK_HEIGHT; // 迭代上限
-    private static final int MAXITERATION = 10000; // 迭代上限
+    private static final int MAXITERATION = 50000; // 迭代上限
 
 
     public RealTimeCwndChart() {

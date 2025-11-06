@@ -228,6 +228,7 @@ public abstract class AbstractMessageTask extends Task implements Cloneable {
     if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("GotoSend message:" + this + "current time:" + getCurrentTime() + "sendNode:" + this.sendNode.getNodeID() + "selfNode:" + this.selfNode.getNodeID());
   }
   public void EndSendMessage(long ScheduleTime, int TransmissionDelay){
+    this.StartTime = ScheduleTime;
     putScheduledMesTask(this, ScheduleTime, TransmissionDelay);// 第一个分片
   }
   @Override

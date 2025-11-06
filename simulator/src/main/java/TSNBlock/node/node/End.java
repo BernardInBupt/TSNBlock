@@ -222,7 +222,7 @@ public abstract class End extends Node {
         if(messageTask instanceof TCPMessageTask){
             ACKMessageTask ackMessageTask = new ACKMessageTask(messageTask.to, messageTask.from, (TCPMessageTask)messageTask);
             // System.out.println("Send ACKMessageTask: " + ackMessageTask.hashCode() + "ToACK：" + messageTask.hashCode());
-            putTask(ackMessageTask);
+            ackMessageTask.EndSendMessage(getCurrentTime(), 0);
             // System.out.println("The_RTO_Scheduled Remove: " + messageTask.from.getNodeID()
             //         + " TO:"+messageTask.getTo().getNodeID()+ " NO:"+messageTask.FragmentNo);
             removeTask(((TCPMessageTask) messageTask).The_RTO_Scheduled);

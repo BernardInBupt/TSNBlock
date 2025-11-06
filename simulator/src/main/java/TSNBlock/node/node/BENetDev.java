@@ -131,6 +131,10 @@ public class BENetDev extends NetDev {
         // 输入队列延迟
         // Process
         message.EnInputTime = getCurrentTime();
+        if(message.EnInputTime < message.StartTime){
+            System.out.println("StartTime:" + message.StartTime);
+        }
+
         if(QUEUENETDEVMODE == "PRIVATE"){
             int QueueIndex = ((NetDevCoreTable)this.routingTable).nodeMacPortMap.get(message.sendNode.getNodeID()).get(1).InterfaceOut;
             if(InputProcessStatus ==false && inputPortQueue[QueueIndex].isEmpty()){

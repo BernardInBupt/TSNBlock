@@ -28,7 +28,7 @@ public class TCPMessageTask extends AbstractMessageTask{
 		this.AllocatedSPLabel = AllocatedSPLabel;
 	}
 	public void EndSendMessage(long ScheduleTime, int TransmissionDelay){
-		// System.out.println("Message:" + this);
+		this.StartTime = ScheduleTime;
 		putScheduledMesTask(this, ScheduleTime, TransmissionDelay);// 第一个分片
 		Make_RTO_Scheduled(ScheduleTime);
 	}

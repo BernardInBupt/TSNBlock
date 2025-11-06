@@ -205,7 +205,6 @@ public class Timer {
     // int DurationCost;
     // int PropagationCost = (messageTask).experienceDuration(true);
     // scheduledTime发生，PropagationCost抵达，TransmissionCost完成接收
-    messageTask.StartTime = scheduledTime;
     putTaskAbsoluteTime(messageTask, scheduledTime + (messageTask).experienceDuration(false) + TransmissionDelay);
     // System.out.println("Sended Time:"+(scheduledTime));
     // System.out.println("Arrived Time:"+(scheduledTime + ((AbstractMessageTask)task).experienceDuration(false)));

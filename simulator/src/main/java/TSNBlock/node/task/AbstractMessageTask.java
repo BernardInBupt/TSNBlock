@@ -191,11 +191,18 @@ public abstract class AbstractMessageTask extends Task implements Cloneable {
     if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("Run message:" + this + "current time:" + getCurrentTime() + "selfNode:" + selfNode.getNodeID() + "next ID:" + (next[selfNode.getNodeID() - 1][to.getNodeID() - 1]+1));
     DEBUGGER_TEXT_FILE.flush();
     if(ENABLE_RUNTASK_DEBUGGERLOG)System.out.println("Run message:" + this + "current time:" + getCurrentTime() + "selfNode:" + selfNode.getNodeID() + "next ID:" + (next[selfNode.getNodeID() - 1][to.getNodeID() - 1]+1));
-    if(this.FragmentFlag == true && this.selfNode.identify() == "End"){
-      ((End)this.selfNode).receiveDataFragment(this);
+    boolean NetLayerFlag = false;// 网络层数据包处理
+    if(this.selfNode.identify() == "End"){
+      if(this instanceof ACKMessageTask){// TCP 的ACK
+        NetLayerFlag = true;
+      }
+      if(NetLayerFlag|| this.FragmentFlag){
+        ((End)this.selfNode).receiveDataFragment(this);
+      }
     }else{
       this.selfNode.receiveMessage(this);
     }
+
     // if(ENABLE_RUNTASK_DEBUGGERLOG)System.out.println("Running:"+getCurrentTime()+"Message:"+this.hashCode());
     // }
     // else{

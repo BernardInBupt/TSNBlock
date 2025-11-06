@@ -195,7 +195,10 @@ public class SimulationConfiguration {
     public static final int Basic_LSP_ReceiverPort = 8080;// Best Effort路径
     public static final int TS_LSP_ReceiverPort = 8081;// 低时延路径的接收端口过滤规则
     public static final int HBW_LSP_ReceiverPort = 8082;// 高带宽路径的接收端口过滤规则
-    public static final int CWND_DEFAULT = 10000;// 高带宽路径的接收端口过滤规则
+    public static final int CWND_DEFAULT = 100;// 高带宽路径的接收端口过滤规则
+    // public static final String Network_Topology = "Dense";// 网络拓扑模式 普通 和 MPLS
+    public static final String Network_Topology = "MPLS";// 网络拓扑模式 普通 和 MPLS
+    public static final int MPTCP_Start_Port = 8080;// 8080-1 8081-2 Port-Priority
 
     public static final String NETDEV = "TSNBlock.node.node.DNNetDev";// DNNetDev
     static {
@@ -224,6 +227,7 @@ public class SimulationConfiguration {
     public static final int MTU_TRANSMISSION_10Gpbs = 2;// 1.2
     public static final int MTU_TRANSMISSION_40Gpbs = 1;// 0.3
     public static final int MTU_TRANSMISSION_100Gpbs = 0;// 0.12
+    public static final int RTO_RTTFactor = 100;// Should Be 3
     // public static final String Block_Consensus_Mode = "FIXED_INTERVAL";// 周期出块
     // public static final String Block_Consensus_Mode = "FIXED_SIZE";// TODO累积大小出块
     public static final String Block_Consensus_Mode = "BEST_EFFORT";// 达成共识就进行下一轮出块
@@ -231,16 +235,14 @@ public class SimulationConfiguration {
     public static final int NetDevMTUTransmissionDelay = MTU_TRANSMISSION_10Gpbs;
     public static final int MPLS_OutBound_NetDevMTUTransmissionDelay = MTU_TRANSMISSION_40Gpbs;// MPLS外接带宽
     public static final int MPLS_InBound_NetDevMTUTransmissionDelay = MTU_TRANSMISSION_40Gpbs;// MPLS内网带宽
-    // public static final String Network_Topology = "Dense";// 网络拓扑模式 普通 和 MPLS
-    public static final String Network_Topology = "MPLS";// 网络拓扑模式 普通 和 MPLS
-    public static final int MPTCP_Start_Port = 8080;// 8080-1 8081-2 Port-Priority
+
 
 
     /**
      * The number of nodes participating in the blockchain network.
      */
     //TODO revert
-    public static int NUM_OF_NODES = 30;//00;//600;//800;//6000;
+    public static int NUM_OF_NODES = 10;//00;//600;//800;//6000;
     public static int L = 1;//主节点序号
     public static int NUM_OF_CANDIDATE = 8;//候选节点数
     public static int NUM_OF_MPLS_DEV = 4;//3LER+1CORE
@@ -249,7 +251,7 @@ public class SimulationConfiguration {
      * The block height when a simulation ends.
      */
     //TODO revert
-    public static final int END_BLOCK_HEIGHT = 25;//00;
+    public static final int END_BLOCK_HEIGHT = 100;//00;
     //10k 10000
 
     /**
@@ -258,7 +260,7 @@ public class SimulationConfiguration {
     public static final long BLOCK_SIZE = 1048576;//535000;//6110;//8000;
     // 535000;//0.5MB  //10485760 10MB //1048576 1MB // 314573;//0.5MB
 //    public static final int DATA_SIZE_PP = 1024*1024;//1MB
-    public static final int DATA_SIZE_PP = 3*1460;//100KB 700*1500;//1MB
+    public static final int DATA_SIZE_PP = 70*1460;//100KB 700*1500;//1MB
     public static final int DATA_SIZE_P = 1*1024;//1KB
     public static final int DATA_SIZE_C = 1*1024;//1KB
     // 置信区间

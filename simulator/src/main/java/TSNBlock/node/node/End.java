@@ -13,7 +13,10 @@ import TSNBlock.network.protocol.MPTCP;
 
 
 import java.util.*;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
+import static TSNBlock.math.RealTimeCwndChart.updateChart;
 import static TSNBlock.settings.SimulationConfiguration.*;
 import static TSNBlock.simulator.Main.*;
 import static TSNBlock.simulator.Timer.*;
@@ -24,7 +27,7 @@ public abstract class End extends Node {
      */
     public final static Map<Integer,Map<Integer, Map<Integer, Map<Integer, Integer>>>>messageScheduled = new HashMap<Integer,Map<Integer, Map<Integer, Map<Integer, Integer>>>>();
     // 最近可用传输时间。在该时间采用空闲的传输带宽。
-    public long EndAvailableTransmissionTime = 0L;
+    public final Map<Integer, Long> EndAvailableTransmissionTime = new HashMap<Integer, Long>();// Priority
     public final Map<Integer, SimplexLinkLabel> EndSimplexLinkLabel = new HashMap<Integer, SimplexLinkLabel>();// InterfaceNum-SimplexLinkLabel
     public static Set<AbstractMessageTask> SendedMessages = new HashSet<>();
     // /**
@@ -109,6 +112,17 @@ public abstract class End extends Node {
         } catch (Exception e) {
             e.printStackTrace();
         }
+        int arraySize = 1;
+        if(nodeID == L){
+            arraySize = 2;
+        }
+        this.SpareInterfaces = IntStream.rangeClosed(1, arraySize)
+                .boxed()
+                .collect(Collectors.toCollection(LinkedList::new));
+        for(int i = 1; i <= arraySize; i++) {
+            EndAvailableTransmissionTime.put(i, 0L);
+        }
+
 
     }
     /**
@@ -145,11 +159,12 @@ public abstract class End extends Node {
         SendShift += EndMTUTransmissionDelay;
         long ScheduleTime = FragementTime + SendShift;
         // 如果安排时间不能传输，则修改调度时间
-        if(EndAvailableTransmissionTime > ScheduleTime){
-            ScheduleTime = EndAvailableTransmissionTime;
-            EndAvailableTransmissionTime += EndMTUTransmissionDelay;
+        int Priority = TheSPLabel.SenderInterface;
+        if(EndAvailableTransmissionTime.get(Priority) > ScheduleTime){
+            ScheduleTime = EndAvailableTransmissionTime.get(Priority);
+            EndAvailableTransmissionTime.put(Priority, EndAvailableTransmissionTime.get(Priority) + EndMTUTransmissionDelay);
         }else{
-            EndAvailableTransmissionTime = ScheduleTime;
+            EndAvailableTransmissionTime.put(Priority, ScheduleTime);
         }
         // TODO Payload改为final
         if(messageTask.Payload > MSS){
@@ -174,7 +189,7 @@ public abstract class End extends Node {
             AbstractMessageTask messageTaskFragment = OriginMessageTask.clone();
             messageTaskFragment.FragmentSource = messageTask;
             messageTaskFragment.FragmentNo = i;
-            EndAvailableTransmissionTime += EndMTUTransmissionDelay;// 先占有再发送
+            EndAvailableTransmissionTime.put(Priority, EndAvailableTransmissionTime.get(Priority) + EndMTUTransmissionDelay);// 先占有再发送
             if(messageTask.Payload > MSS){
                 originPayload = originPayload - MSS;
                 messageTaskFragment.Payload = MSS;
@@ -182,7 +197,7 @@ public abstract class End extends Node {
                 messageTaskFragment.Payload = originPayload;
                 originPayload = 0;
             }
-            messageTaskFragment.EndSendMessage(EndAvailableTransmissionTime, TransmissionDelay);// 第N个分片
+            messageTaskFragment.EndSendMessage(EndAvailableTransmissionTime.get(Priority), TransmissionDelay);// 第N个分片
             if(!SendedMessages.contains(messageTaskFragment)){
                 SendedMessages.add(messageTaskFragment);
             }else{
@@ -203,13 +218,14 @@ public abstract class End extends Node {
             }
         }
         if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println(this.nodeID + "NODEID,Phase:"+ ((PBFTVoteBlockTask) messageTask).getPhase()+ " From:" +messageTask.getFrom().getNodeID()+" To:"+ messageTask.getTo().getNodeID() + "Received CurrentTime Is" + getCurrentTime() + " No:" + messageTask.FragmentNo);
+        System.out.println("MessageClass:" + messageTask.getClass());
         //*TCP回传*//
         if(messageTask instanceof TCPMessageTask){
             ACKMessageTask ackMessageTask = new ACKMessageTask(messageTask.to, messageTask.from, (TCPMessageTask)messageTask);
             // System.out.println("Send ACKMessageTask: " + ackMessageTask.hashCode() + "ToACK：" + messageTask.hashCode());
             putTask(ackMessageTask);
-            System.out.println("The_RTO_Scheduled Remove: " + messageTask.from.getNodeID()
-                    + " TO:"+messageTask.getTo().getNodeID()+ " NO:"+messageTask.FragmentNo);
+            // System.out.println("The_RTO_Scheduled Remove: " + messageTask.from.getNodeID()
+            //         + " TO:"+messageTask.getTo().getNodeID()+ " NO:"+messageTask.FragmentNo);
             removeTask(((TCPMessageTask) messageTask).The_RTO_Scheduled);
         }
         if(messageTask instanceof ACKMessageTask){
@@ -228,6 +244,19 @@ public abstract class End extends Node {
             // System.out.println("Recv From: " + TheTCPToACK.Sender + " To: " + TheTCPToACK.Receiver + " SPLabel: " + AllocatedSPLabel  +" No:" + TheMessageToACK.FragmentNo + " Phase:" + ((PBFTVoteBlockTask)TheMessageToACK).getPhase());
             TheTCPToACK.ACK_BytesInFlightAdapt(AllocatedSPLabel, TheMessageToACK.Payload, TheMessageToACK);
             // ACK_BUFWindowControl(TheTCPToACK, TheMessageToACK.AllocatedSPLabel);
+            if(this.getNodeID() == L && TheMessageToACK.getTo().getNodeID() == 9){
+                End LeaderEnd = (End)this;
+                TCP End2TCP = ((EndRoutingTable)LeaderEnd.getRoutingTable()).TCPs.get(9);
+                MPTCP End2MPTCP = ((MPTCP)End2TCP);
+                Map<Integer, SPLabel> RPort2SPLabel = End2MPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port);
+                SPLabel BE_SPLabel = RPort2SPLabel.get(Basic_LSP_ReceiverPort);
+                SPLabel TS_SPLabel = RPort2SPLabel.get(TS_LSP_ReceiverPort);
+                SPLabel HBW_SPLabel = RPort2SPLabel.get(HBW_LSP_ReceiverPort);
+                System.out.println("AllocatedSPLabel:" + AllocatedSPLabel.RecieverPort);
+                double TS_CWND = End2MPTCP.TheCCA.subflows.get(BE_SPLabel).cwnd;
+                double HBW_CWND = End2MPTCP.TheCCA.subflows.get(HBW_SPLabel).cwnd;
+                updateChart(TS_CWND, HBW_CWND);
+            }
             // SO_SNDBUF 拥塞
             // TODO 拥塞控制
         }

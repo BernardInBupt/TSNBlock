@@ -22,6 +22,7 @@ package TSNBlock.simulator;
 //import net.sf.json.JSONObject;
 //import org.json.JSONObject;
 
+import TSNBlock.math.RealTimeCwndChart;
 import com.yourcompany.rl.RLEnvironmentServer;
 // import TSNBlock.math.AlgorithmTimePrediction.QueueingLengthPrediction;
 import TSNBlock.math.ExponentialProbablility;
@@ -106,7 +107,7 @@ public class Main {
     /**
      * The initial simulation time.
      */
-    public static final long TotalSimulationEpoch = 30;
+    public static final long TotalSimulationEpoch = 1;
     /**
      * The initial simulation time.
      */
@@ -348,18 +349,12 @@ public class Main {
                     // System.out.println("BestLoss: " + Loss);
                 }
                 else{
+                    RealTimeCwndChart example = new RealTimeCwndChart();
+                    example.setSize(800, 600);
+                    example.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+                    example.setVisible(true);
                     // TODO 当前写法必须要调度，否则传播过程的排队时间寄存器会因为未初始化报错
-                    // scheduleProcess(true);
-                    // MESSAGEQUEUETIME_reset();// 初始化仿真排队时间Map
-                    // PropagationMain();
-                    // for(int i=1;i<=NUM_OF_NODES;i++){
-                    //     NODE_MAP.get(i).reset();
-                    // }
-                    // scheduleProcess(false);
-                    // MESSAGEQUEUETIME_reset();// 初始化仿真排队时间Map
-                    // PropagationMain();
                     scheduleProcess(false);
-                    // scheduleProcess(true);
                     MESSAGEQUEUETIME_reset();// 初始化仿真排队时间Map
                     PropagationMain();
                 }
@@ -372,17 +367,11 @@ public class Main {
                     meanFromStream = 0.0; // 集合为空时，您可以选择处理方式，例如设置为 0.0 或抛出异常
                     System.out.println("方法二（Stream API） - 集合为空，没有平均值。meanFromStream 设置为: " + meanFromStream);
                 }
-
-                DEBUGGER_TEXT_FILE.println("SimulationFinished");
-                //************************************//
                 //-       PoW统计值        汇总        -//
-                //************************************//
                 if(BitcoinMode) {
                     BitcoinLog(start, getCurrentTime());
                 }
-                //************************************//
                 //-       PBFT统计值        汇总       -//
-                //************************************//
                 else if(PBFTMode){
                     PBFTLog();
                 }
@@ -396,6 +385,7 @@ public class Main {
             NUM_OF_NODES ++;
             break;
         }
+        DEBUGGER_TEXT_FILE.println("SimulationFinished");
         OUT_JSON_FILE.print("]");
         OUT_JSON_FILE.flush();
         NODE_CONSENSUS_TEXT_FILE.close();
@@ -589,8 +579,8 @@ public class Main {
      *
      */
     public static void ResetSimulator(){
-        resetTask();
         clearNode();
+        resetTask();
         NodeConsensus.clear();
         BlockConsensus.clear();
         // NetWork createRoutingTable(int size) 不需要处理

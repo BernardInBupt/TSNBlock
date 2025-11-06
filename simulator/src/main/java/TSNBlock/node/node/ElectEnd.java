@@ -14,6 +14,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
+import static TSNBlock.math.RealTimeCwndChart.updateChart;
 import static TSNBlock.math.ScheduleAlgorithms.SMR3SchedulingNoQueue.BlockPreTime;
 import static TSNBlock.node.routing.AbstractRoutingTable.getDistance;
 import static TSNBlock.node.task.LeaderRaisePBFTProposalTask.PBFTBlockInterval;
@@ -66,13 +67,7 @@ public class ElectEnd extends End {
     ) {
 
         super(nodeID, regionID, routingTableName, numConnection, consensusAlgoName);
-        int arraySize = 1;
-        if(nodeID == L){
-            arraySize = 2;
-        }
-        this.SpareInterfaces = IntStream.rangeClosed(1, arraySize)
-                .boxed()
-                .collect(Collectors.toCollection(LinkedList::new));
+
         this.CandidateFlag = CandidateFlag;
         try {
             this.routingTable = (AbstractRoutingTable) Class.forName(routingTableName).getConstructor(
@@ -88,9 +83,22 @@ public class ElectEnd extends End {
      */
     public void genesisBlock() {
         Block genesis = this.consensusAlgo.genesisBlock();
-        this.raiseProposal(genesis);
-        long LeaderRaiseTime = getCurrentTime()+PBFTBlockInterval;
+        if(genesis instanceof Block){
+            NodeConsensus.put((Block)genesis, new HashMap<>());
+            BlockConsensus.put((Block)genesis, 0L);
+        }
+        End LeaderEnd = (End)this;
+        TCP End2TCP = ((EndRoutingTable)LeaderEnd.getRoutingTable()).TCPs.get(9);
+        MPTCP End2MPTCP = ((MPTCP)End2TCP);
+        Map<Integer, SPLabel> RPort2SPLabel = End2MPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port);
+        SPLabel TS_SPLabel = RPort2SPLabel.get(TS_LSP_ReceiverPort);
+        SPLabel HBW_SPLabel = RPort2SPLabel.get(HBW_LSP_ReceiverPort);
+        double TS_CWND = End2MPTCP.TheCCA.subflows.get(TS_SPLabel).cwnd;
+        double HBW_CWND = End2MPTCP.TheCCA.subflows.get(HBW_SPLabel).cwnd;
+        updateChart(TS_CWND, HBW_CWND);
+        makeFastPath(genesis, 1,null);
         if(Block_Consensus_Mode == "FIXED_INTERVAL"){
+            long LeaderRaiseTime = getCurrentTime()+PBFTBlockInterval;
             if(MESSAGESCHEDULEDMODE){
                 LeaderRaiseTime = (getCurrentTime()+PBFTBlockInterval) + (CYCLE-((getCurrentTime()+PBFTBlockInterval)%CYCLE));
                  putTaskAbsoluteTime(new LeaderRaisePBFTProposalTask(this, 0, getCurrentTime(), LeaderRaiseTime), LeaderRaiseTime);
@@ -153,14 +161,26 @@ public class ElectEnd extends End {
      * raiseProposal.
      * 含有
      * receivedBlock.add(createdBlock);
-     * @param dataBlock the DataBlock
      */
-    private void raiseProposal(DataBlock dataBlock){
-        if(dataBlock instanceof Block){
-            NodeConsensus.put((Block)dataBlock, new HashMap<>());
-            BlockConsensus.put((Block)dataBlock, 0L);
+    private void raiseProposal(){
+        PBFTBlock createdBlock = new PBFTBlock((PBFTBlock) this.block, this, getCurrentTime(), 160L, this.TxnPool);
+        if(createdBlock.getHeight()%100 == 0){
+            System.out.println("Simulation Height:" + createdBlock.getHeight());
         }
-        makeFastPath(dataBlock, 1,null);
+        if(createdBlock instanceof Block){
+            NodeConsensus.put((Block)createdBlock, new HashMap<>());
+            BlockConsensus.put((Block)createdBlock, 0L);
+        }
+        // End LeaderEnd = (End)this;
+        // TCP End2TCP = ((EndRoutingTable)LeaderEnd.getRoutingTable()).TCPs.get(9);
+        // MPTCP End2MPTCP = ((MPTCP)End2TCP);
+        // Map<Integer, SPLabel> RPort2SPLabel = End2MPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port);
+        // SPLabel TS_SPLabel = RPort2SPLabel.get(TS_LSP_ReceiverPort);
+        // SPLabel HBW_SPLabel = RPort2SPLabel.get(HBW_LSP_ReceiverPort);
+        // double TS_CWND = End2MPTCP.TheCCA.subflows.get(TS_SPLabel).cwnd;
+        // double HBW_CWND = End2MPTCP.TheCCA.subflows.get(HBW_SPLabel).cwnd;
+        // updateChart(TS_CWND, HBW_CWND);
+        makeFastPath(createdBlock, 1,null);
     }
 
     /**
@@ -242,6 +262,9 @@ public class ElectEnd extends End {
                 TCP ThePeerTCP = ((EndRoutingTable)this.getRoutingTable()).TCPs.get(ToNodeID);
                 SP ThePeerSP = null;
                 SPLabel AllocatedSPLabel = null;
+                // if(this.getNodeID() == 2){
+                //     SPLabel AllocatedSPLabel2 = null;
+                // }
                 if(PeerMPTCPMode){
                     MPTCP ThePeerMPTCP = ((MPTCP)ThePeerTCP);
                     AllocatedSPLabel = ThePeerMPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port).get(HBW_LSP_ReceiverPort);
@@ -273,7 +296,7 @@ public class ElectEnd extends End {
                 //     System.out.println("Warn ScheduledTime - getCurrentTime():"+(ScheduledTime - getCurrentTime()));
                 // }
                 // System.out.println(" Phase:" + phase + "From:"+ this.nodeID + " To:" + electNode.getNodeID());
-                System.out.println("Send From: " + ThePeerTCP.Sender + " To: " + ThePeerTCP.Receiver  + " SPLabel: " + AllocatedSPLabel);
+                // System.out.println("Send From: " + ThePeerTCP.Sender + " To: " + ThePeerTCP.Receiver  + " SPLabel: " + AllocatedSPLabel);
                 sendDataFragment(ThePeerTCP, AllocatedSPLabel, messageTask, ScheduledTime + SendShift);
             }
             System.out.println("BrocastFinished!");
@@ -391,11 +414,8 @@ public class ElectEnd extends End {
                     System.out.println("CYCLE ERROR");
                 }
             }
-            PBFTBlock createdBlock = new PBFTBlock((PBFTBlock) this.block, this, getCurrentTime(), 160L, this.TxnPool);
-            if(createdBlock.getHeight()%100 == 0){
-                System.out.println("Simulation Height:" + createdBlock.getHeight());
-            }
-            this.raiseProposal(createdBlock);
+
+            this.raiseProposal();
             this.TxnPool.clear();
 
             if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.flush();

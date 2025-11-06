@@ -118,6 +118,7 @@ public class PBFTCoreTable extends EndRoutingTable {
           // 候选网与外网(3,KeyLAN_InterNet)(4,InterNet_KeyLAN)
           // 内到外网(5,PairLAN_InterNet)(6,InterNet_PairLAN)
           SPLabel BE_SPLabel = null;
+
           for(SimplexLinkLabel a_SimplexLinkLabel:((End) this.selfNode).EndSimplexLinkLabel.values()){
             int SenderInterface = a_SimplexLinkLabel.SenderInterface;
 

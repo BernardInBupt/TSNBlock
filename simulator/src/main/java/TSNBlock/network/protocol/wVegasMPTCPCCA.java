@@ -63,7 +63,7 @@ public class wVegasMPTCPCCA{
 			if (this.baseRTT == Double.MAX_VALUE || currentRTT <= this.baseRTT) {
 				return 0.0;
 			}
-			return this.cwnd * (1.0  - this.baseRTT / this.currentRTT);
+			return this.cwnd * (1.0  - (double)this.baseRTT / this.currentRTT);
 		}
 
 		public void updateWeightedParams() {
@@ -75,7 +75,7 @@ public class wVegasMPTCPCCA{
 	private wVegasMode currentMode; // 模式选择标识符
 
 	private static final int DATA_PACKET_SIZE = MSS; // MSS (Bytes)
-	private static final double WVEGAS_TOTAL_ALPHA = 10;
+	private static final double WVEGAS_TOTAL_ALPHA = 200;
 	private static final double WVEGAS_TOTAL_BETA = 10;// Alpha_s
 
 	public wVegasMPTCPCCA(wVegasMode mode) {
@@ -101,13 +101,13 @@ public class wVegasMPTCPCCA{
 		// average RTT estimated in the last round
 		state.updateBaseRTT(measuredRTT);
 		double diff = state.calculateDiff();
-		if (diff >= state.alpha_r) {
+		if (diff >= state.alpha_r * MSS) {
 			state.equilibrium_rate = state.cwnd/state.currentRTT;
 			adjustWeights();
 			state.updateWeightedParams();
 		}
 		// window adjustment
-		if (diff > state.alpha_r) {
+		if (diff > state.alpha_r * MSS) {
 			state.cwnd -= MSS;
 			System.out.printf("[Window-based MD] %s: Diff=%.2f > Beta_r=%.2f. ", state.subflowId, diff, state.alpha_r);
 		} else {

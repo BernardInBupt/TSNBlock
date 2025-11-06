@@ -7,6 +7,7 @@ import TSNBlock.node.routing.SPLabel;
 import TSNBlock.network.protocol.TCP;
 import TSNBlock.node.node.End;
 
+import static TSNBlock.settings.SimulationConfiguration.RTO_RTTFactor;
 import static TSNBlock.simulator.Timer.*;
 
 public class TCPMessageTask extends AbstractMessageTask{
@@ -27,7 +28,7 @@ public class TCPMessageTask extends AbstractMessageTask{
 		this.AllocatedSPLabel = AllocatedSPLabel;
 	}
 	public void EndSendMessage(long ScheduleTime, int TransmissionDelay){
-		System.out.println("Message:" + this);
+		// System.out.println("Message:" + this);
 		putScheduledMesTask(this, ScheduleTime, TransmissionDelay);// 第一个分片
 		Make_RTO_Scheduled(ScheduleTime);
 	}
@@ -36,11 +37,12 @@ public class TCPMessageTask extends AbstractMessageTask{
 		this.The_RTO_Scheduled = The_RTO_Scheduled;
 		System.out.println("The_RTO_Scheduled:" + from.getNodeID() + " TO: " + to.getNodeID());
 	}
+
 	public Scheduled_End_RTT_ReTrans_Detect RTO_Scheduled(TCPMessageTask TheTCPMes, long MesScheduleTime){
 		MPTCP PeerTCP = (MPTCP)TheTCPMes.connection;
 		int BaseRTT = PeerTCP.TheCCA.subflows.get(this.AllocatedSPLabel).baseRTT;
 		Scheduled_End_RTT_ReTrans_Detect The_RTO_Scheduled = new Scheduled_End_RTT_ReTrans_Detect(
-				TheTCPMes.from, BaseRTT * 100,MesScheduleTime + BaseRTT * 100L, TheTCPMes);
+				TheTCPMes.from, BaseRTT * RTO_RTTFactor,MesScheduleTime + (long) BaseRTT * RTO_RTTFactor, TheTCPMes);
 		putTaskAbsoluteTime(The_RTO_Scheduled, The_RTO_Scheduled.scheduledTime);
 		return The_RTO_Scheduled;
 	}

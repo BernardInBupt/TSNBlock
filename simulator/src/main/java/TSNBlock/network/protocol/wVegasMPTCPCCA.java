@@ -109,10 +109,10 @@ public class wVegasMPTCPCCA{
 		// window adjustment
 		if (diff > state.alpha_r * MSS) {
 			state.cwnd -= MSS;
-			System.out.printf("[Window-based MD] %s: Diff=%.2f > Beta_r=%.2f. ", state.subflowId, diff, state.alpha_r);
+			// System.out.printf("[Window-based MD] %s: Diff=%.2f > Beta_r=%.2f. ", state.subflowId, diff, state.alpha_r);
 		} else {
 			state.cwnd += MSS;
-			System.out.printf("[Window-based AI] %s: Diff=%.2f <= Alpha_r=%.2f. ", state.subflowId, diff, state.alpha_r);
+			// System.out.printf("[Window-based AI] %s: Diff=%.2f <= Alpha_r=%.2f. ", state.subflowId, diff, state.alpha_r);
 		}
 		// try to drain link queue if needed
 		int current_queue_delay = state.currentRTT - state.baseRTT;
@@ -125,7 +125,7 @@ public class wVegasMPTCPCCA{
 			state.queue_delay = 0;
 		}
 		state.cwnd = Math.max(2 * MSS, state.cwnd);
-		System.out.printf("CWND -> %.2f B, Weight=%.3f%n", state.cwnd, state.weight);
+		// System.out.printf("CWND -> %.2f B, Weight=%.3f%n", state.cwnd, state.weight);
 	}
 	// MD (拥塞)
 	public void LossPacketEvent(SPLabel subflowId){
@@ -146,28 +146,28 @@ public class wVegasMPTCPCCA{
 			}
 		}
 	}
-	// --- 算法实现 1: Rate-based wVegas (基于速率公式 19) --- TODO 争议
-	private void handleRateBased(SubflowState state) {
-		// Path Price (q_r): RTT - BaseRTT
-		double pathPrice = state.currentRTT - state.baseRTT;
-
-		// 避免除以零或负数 price
-		if (pathPrice <= 0.0) {
-			pathPrice = 0.001;
-		}
-
-		// 核心公式 (19) 思想: New_Rate = (k_s,r * Alpha_s) / q_r
-		double newRate = (state.weight * state.totalAlpha_r) / pathPrice;
-
-		// 更新 CWND: CWND = Rate * BaseRTT
-		double newCwnd = newRate * state.baseRTT;
-
-		state.cwnd = newCwnd;
-		state.cwnd = Math.max(state.cwnd, DATA_PACKET_SIZE);
-
-		System.out.printf("[Rate-based] %s: Price=%.3fms, NewRate=%.2f B/ms, CWND=%.2f B, Weight=%.3f%n",
-				state.subflowId, pathPrice, newRate, state.cwnd, state.weight);
-	}
+	// // --- 算法实现 1: Rate-based wVegas (基于速率公式 19) --- TODO 争议
+	// private void handleRateBased(SubflowState state) {
+	// 	// Path Price (q_r): RTT - BaseRTT
+	// 	double pathPrice = state.currentRTT - state.baseRTT;
+	//
+	// 	// 避免除以零或负数 price
+	// 	if (pathPrice <= 0.0) {
+	// 		pathPrice = 0.001;
+	// 	}
+	//
+	// 	// 核心公式 (19) 思想: New_Rate = (k_s,r * Alpha_s) / q_r
+	// 	double newRate = (state.weight * state.totalAlpha_r) / pathPrice;
+	//
+	// 	// 更新 CWND: CWND = Rate * BaseRTT
+	// 	double newCwnd = newRate * state.baseRTT;
+	//
+	// 	state.cwnd = newCwnd;
+	// 	state.cwnd = Math.max(state.cwnd, DATA_PACKET_SIZE);
+	//
+	// 	System.out.printf("[Rate-based] %s: Price=%.3fms, NewRate=%.2f B/ms, CWND=%.2f B, Weight=%.3f%n",
+	// 			state.subflowId, pathPrice, newRate, state.cwnd, state.weight);
+	// }
 
 	public static void main(String[] args) {
 

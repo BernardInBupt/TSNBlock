@@ -218,7 +218,6 @@ public abstract class End extends Node {
             }
         }
         if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println(this.nodeID + "NODEID,Phase:"+ ((PBFTVoteBlockTask) messageTask).getPhase()+ " From:" +messageTask.getFrom().getNodeID()+" To:"+ messageTask.getTo().getNodeID() + "Received CurrentTime Is" + getCurrentTime() + " No:" + messageTask.FragmentNo);
-        System.out.println("MessageClass:" + messageTask.getClass());
         //*TCP回传*//
         if(messageTask instanceof TCPMessageTask){
             ACKMessageTask ackMessageTask = new ACKMessageTask(messageTask.to, messageTask.from, (TCPMessageTask)messageTask);
@@ -230,6 +229,8 @@ public abstract class End extends Node {
         }
         if(messageTask instanceof ACKMessageTask){
             TCPMessageTask TheMessageToACK = ((ACKMessageTask)messageTask).TheMessageToACK;
+            System.out.println("CurrentTime:"+getCurrentTime()+" TCPStart:"+TheMessageToACK.StartTime+" ACKStart:"+messageTask.StartTime
+                    + " From:" + TheMessageToACK.from.getNodeID() + " To:" + TheMessageToACK.to.getNodeID());
             MPTCP TheTCPToACK = (MPTCP) TheMessageToACK.connection;
             // System.out.println("Recv ACKMessageTask: " + messageTask.hashCode() + "ToACK：" + TheMessageToACK.hashCode());
             // 窗口调整
@@ -239,7 +240,18 @@ public abstract class End extends Node {
             }
             SPLabel AllocatedSPLabel = TheMessageToACK.AllocatedSPLabel;
             int MeasureRRT = (int) (getCurrentTime() - TheMessageToACK.StartTime);
-            TheTCPToACK.TheCCA.onAckEvent(TheMessageToACK.AllocatedSPLabel, MeasureRRT);
+            if(TheMessageToACK.getFrom().getNodeID() == 1 && TheMessageToACK.getTo().getNodeID() == 9){
+                // if(getCurrentTime() > 100000){
+                //     System.out.println("PAUSE");
+                // }
+                if(TheMessageToACK.AllocatedSPLabel.SenderInterface == 2){
+                    TheTCPToACK.TheCCA.onAckEvent(TheMessageToACK.AllocatedSPLabel, MeasureRRT);
+                }else {
+                    TheTCPToACK.TheCCA.onAckEvent(TheMessageToACK.AllocatedSPLabel, MeasureRRT);
+                }
+            }else{
+                TheTCPToACK.TheCCA.onAckEvent(TheMessageToACK.AllocatedSPLabel, MeasureRRT);
+            }
             // BytesInFlight
             // System.out.println("Recv From: " + TheTCPToACK.Sender + " To: " + TheTCPToACK.Receiver + " SPLabel: " + AllocatedSPLabel  +" No:" + TheMessageToACK.FragmentNo + " Phase:" + ((PBFTVoteBlockTask)TheMessageToACK).getPhase());
             TheTCPToACK.ACK_BytesInFlightAdapt(AllocatedSPLabel, TheMessageToACK.Payload, TheMessageToACK);
@@ -248,10 +260,11 @@ public abstract class End extends Node {
                 End LeaderEnd = (End)this;
                 TCP End2TCP = ((EndRoutingTable)LeaderEnd.getRoutingTable()).TCPs.get(9);
                 MPTCP End2MPTCP = ((MPTCP)End2TCP);
-                Map<Integer, SPLabel> RPort2SPLabel = End2MPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port);
-                SPLabel BE_SPLabel = RPort2SPLabel.get(Basic_LSP_ReceiverPort);
-                SPLabel TS_SPLabel = RPort2SPLabel.get(TS_LSP_ReceiverPort);
-                SPLabel HBW_SPLabel = RPort2SPLabel.get(HBW_LSP_ReceiverPort);
+                Map<Integer, SPLabel> RPort2SPLabel1 = End2MPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port);
+                Map<Integer, SPLabel> RPort2SPLabel2 = End2MPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port + 1);
+                SPLabel BE_SPLabel = RPort2SPLabel1.get(HBW_LSP_ReceiverPort);
+                SPLabel TS_SPLabel = RPort2SPLabel1.get(TS_LSP_ReceiverPort);
+                SPLabel HBW_SPLabel = RPort2SPLabel2.get(HBW_LSP_ReceiverPort);
                 System.out.println("AllocatedSPLabel:" + AllocatedSPLabel.RecieverPort);
                 double TS_CWND = End2MPTCP.TheCCA.subflows.get(BE_SPLabel).cwnd;
                 double HBW_CWND = End2MPTCP.TheCCA.subflows.get(HBW_SPLabel).cwnd;

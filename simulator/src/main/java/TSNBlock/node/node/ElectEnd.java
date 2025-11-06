@@ -10,6 +10,7 @@ import TSNBlock.node.consensus.AbstractConsensusAlgo;
 import TSNBlock.node.routing.AbstractRoutingTable;
 import TSNBlock.node.task.*;
 
+import javax.annotation.Priority;
 import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -267,15 +268,44 @@ public class ElectEnd extends End {
                 // }
                 if(PeerMPTCPMode){
                     MPTCP ThePeerMPTCP = ((MPTCP)ThePeerTCP);
-                    AllocatedSPLabel = ThePeerMPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port).get(HBW_LSP_ReceiverPort);
+                    int Priority;
+                    if (EndAvailableTransmissionTime == null || EndAvailableTransmissionTime.isEmpty()) {
+                        throw new RuntimeException("EndAvailableTransmissionTime is null or empty");
+                    }{
+                        // 1. 找出 Map 中的最小值
+                        // minTime 会是一个 Optional<Long>
+                        Long minTime = EndAvailableTransmissionTime.values().stream()
+                                .min(Long::compare)
+                                .get(); // 因为 Map 不为空，所以可以直接 get()
+                        // 2. 筛选出所有等于最小值的 Key
+                        List<Integer> minKeys = EndAvailableTransmissionTime.entrySet().stream()
+                                .filter(TimeEntry -> TimeEntry.getValue().equals(minTime))
+                                .map(Map.Entry::getKey)
+                                .toList();
+
+                        // 3. 从这个 Key 列表中随机选择一个
+                        if (minKeys.size() == 1) {
+                            Priority = minKeys.get(0);
+                        } else {
+                            // 当有多个最小值 Key 时，随机选择一个
+                            int randomIndex = (int) (Math.random() * minKeys.size());
+                            Priority = minKeys.get(randomIndex);
+                        }
+                        if(this.getNodeID() == 1 && ToNodeID == 9){
+                            System.out.println("Priority:" + Priority);
+                        }
+                    }
+
+                    int SendPort = Priority + MPTCP_Start_Port -1;
+                    AllocatedSPLabel = ThePeerMPTCP.SPort_RPort2SPLabel.get(SendPort).get(HBW_LSP_ReceiverPort);
                     if(ThePeerMPTCP.SPUnits.get(AllocatedSPLabel) != null){
                         ThePeerSP = ThePeerMPTCP.SPUnits.get(AllocatedSPLabel).clone();
                     }else{
-                        AllocatedSPLabel = ThePeerMPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port).get(Basic_LSP_ReceiverPort);
+                        AllocatedSPLabel = ThePeerMPTCP.SPort_RPort2SPLabel.get(SendPort).get(Basic_LSP_ReceiverPort);
                     }
 
                 }else {
-                    // TODO
+                    // TODO 现在必须使用MPTCP
                     ThePeerSP = null;
                 }
                 int Payload;

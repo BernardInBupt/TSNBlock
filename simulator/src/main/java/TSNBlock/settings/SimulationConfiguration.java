@@ -40,7 +40,7 @@ public class SimulationConfiguration {
     public static final int NETDEVPROCESSTHREAD = 50;
     public static final double ToleranceProcessFactor = 0.5;//调度是处理余量
     public static final int INF = 999999 * TIMECONSTANT;// 无穷的常数
-    public static int CYCLE = 300;// CQF Cycle
+    public static int CYCLE = 1000;// CQF Cycle
     public static int QueueProcessGuardTime_S = 4 * NETDEVPROCESSDURATION;// 调度中处理时延的保护时间 平均值加上三倍标准差
     public static final int RTT = CYCLE * 10;// 拥塞重传时间 应当是3条X2=6CYCLE，但是由于排队延长设为10个
     public static final double CD_FACTOR = 1;// CD系数 CD loss 会乘以这个值

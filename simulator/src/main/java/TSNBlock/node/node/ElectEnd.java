@@ -228,11 +228,11 @@ public class ElectEnd extends End {
         int SendShift = 0;
         long EarliestStartTime = getCurrentTime() + ProcessVoteTradeOff;
         Set<Long> AssignedEndTimeSlot = new HashSet<>();
-        Map<Integer, Integer> TimeMap = new TreeMap<>();// 调度时间的键值对 时间对ID
+        Map<Integer, Integer> TimeMap = new TreeMap<>();// 调度时间的键值对 时间对ID 修改调度顺序
         if(MESSAGESCHEDULEDMODE){// 调度模式
             for (End electNode:endList) {
                 if(messageScheduled.get(phase).get(this.nodeID).containsKey(electNode.getNodeID())){
-                    System.out.println("phase:" + phase + "this.nodeID:" + this.nodeID + "electNode:"+electNode.getNodeID());
+                    // System.out.println("phase:" + phase + "this.nodeID:" + this.nodeID + "electNode:"+electNode.getNodeID());
                     int time = messageScheduled.get(phase).get(this.nodeID).get(electNode.getNodeID()).get(this.nodeID);
                     TimeMap.put(electNode.getNodeID(), time);
                 }else{
@@ -279,7 +279,7 @@ public class ElectEnd extends End {
                                 .get(); // 因为 Map 不为空，所以可以直接 get()
                         // 2. 筛选出所有等于最小值的 Key
                         List<Integer> minKeys = EndAvailableTransmissionTime.entrySet().stream()
-                                .filter(TimeEntry -> TimeEntry.getValue().equals(minTime))
+                                .filter(TimeEntry -> TimeEntry.getValue() < minTime + 10)
                                 .map(Map.Entry::getKey)
                                 .toList();
 

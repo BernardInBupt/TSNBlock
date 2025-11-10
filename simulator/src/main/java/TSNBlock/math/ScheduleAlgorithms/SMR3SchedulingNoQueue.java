@@ -3,7 +3,6 @@ package TSNBlock.math.ScheduleAlgorithms;
 import TSNBlock.math.HeuristicAlgorithms.messageFlow;
 import TSNBlock.network.protocol.MPTCP;
 import TSNBlock.network.protocol.TCP;
-import TSNBlock.node.node.ElectEnd;
 import TSNBlock.node.node.End;
 import TSNBlock.node.node.NetDev;
 import TSNBlock.node.routing.EndRoutingTable;
@@ -356,7 +355,7 @@ public class SMR3SchedulingNoQueue {
 		boolean CycleFlag;
 		do {
 			// *关键代码* //
-			CycleFlag = DeterminePBFTPhase(MAXTIME);
+			CycleFlag = DeterminePBFTProcess(MAXTIME);
 
 			if (!CycleFlag) {
 				CYCLE += 100;
@@ -426,7 +425,8 @@ public class SMR3SchedulingNoQueue {
 		}
 
 	}
-	public static boolean DeterminePBFTPhase(int MAXTIME){
+	// 确认PBFT过程
+	public static boolean DeterminePBFTProcess(int MAXTIME){
 		Map<Request,Set<Integer>> TransmittingRequests = new HashMap<>();
 		Map<Integer, Integer> occupationCycles = new HashMap<>();// 涉及网络设备处理器空闲占用周期 NetDevID-Cycles
 

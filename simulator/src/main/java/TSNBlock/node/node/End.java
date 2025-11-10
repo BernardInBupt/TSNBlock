@@ -225,12 +225,21 @@ public abstract class End extends Node {
             ackMessageTask.EndSendMessage(getCurrentTime(), 0);
             // System.out.println("The_RTO_Scheduled Remove: " + messageTask.from.getNodeID()
             //         + " TO:"+messageTask.getTo().getNodeID()+ " NO:"+messageTask.FragmentNo);
+            if(messageTask.from.getNodeID()==1&& messageTask.to.getNodeID()==9){
+                System.out.println("ACK CurrentTime:"+getCurrentTime()+" TCPMTU_NO:"+messageTask.FragmentNo);
+                // System.out.println("CurrentTime:"+getCurrentTime()+" TCPStart:"+TheMessageToACK.StartTime+" ACKStart:"+messageTask.StartTime
+                //         + " From:" + TheMessageToACK.from.getNodeID() + " To:" + TheMessageToACK.to.getNodeID());
+            }
             removeTask(((TCPMessageTask) messageTask).The_RTO_Scheduled);
         }
         if(messageTask instanceof ACKMessageTask){
             TCPMessageTask TheMessageToACK = ((ACKMessageTask)messageTask).TheMessageToACK;
-            System.out.println("CurrentTime:"+getCurrentTime()+" TCPStart:"+TheMessageToACK.StartTime+" ACKStart:"+messageTask.StartTime
-                    + " From:" + TheMessageToACK.from.getNodeID() + " To:" + TheMessageToACK.to.getNodeID());
+            if(TheMessageToACK.from.getNodeID()==1&& TheMessageToACK.to.getNodeID()==9){
+                System.out.println("RECV ACK CurrentTime:"+getCurrentTime()+" TCPMTU_NO:"+TheMessageToACK.FragmentNo);
+                // System.out.println("CurrentTime:"+getCurrentTime()+" TCPStart:"+TheMessageToACK.StartTime+" ACKStart:"+messageTask.StartTime
+                //         + " From:" + TheMessageToACK.from.getNodeID() + " To:" + TheMessageToACK.to.getNodeID());
+            }
+
             MPTCP TheTCPToACK = (MPTCP) TheMessageToACK.connection;
             // System.out.println("Recv ACKMessageTask: " + messageTask.hashCode() + "ToACK：" + TheMessageToACK.hashCode());
             // 窗口调整
@@ -240,18 +249,20 @@ public abstract class End extends Node {
             }
             SPLabel AllocatedSPLabel = TheMessageToACK.AllocatedSPLabel;
             int MeasureRRT = (int) (getCurrentTime() - TheMessageToACK.StartTime);
-            if(TheMessageToACK.getFrom().getNodeID() == 1 && TheMessageToACK.getTo().getNodeID() == 9){
-                // if(getCurrentTime() > 100000){
-                //     System.out.println("PAUSE");
-                // }
-                if(TheMessageToACK.AllocatedSPLabel.SenderInterface == 2){
-                    TheTCPToACK.TheCCA.onAckEvent(TheMessageToACK.AllocatedSPLabel, MeasureRRT);
-                }else {
-                    TheTCPToACK.TheCCA.onAckEvent(TheMessageToACK.AllocatedSPLabel, MeasureRRT);
-                }
-            }else{
-                TheTCPToACK.TheCCA.onAckEvent(TheMessageToACK.AllocatedSPLabel, MeasureRRT);
-            }
+            // if(TheMessageToACK.getFrom().getNodeID() == 1 && TheMessageToACK.getTo().getNodeID() == 9){
+            //     // if(getCurrentTime() > 100000){
+            //     //     System.out.println("PAUSE");
+            //     // }
+            //     if(TheMessageToACK.AllocatedSPLabel.SenderInterface == 2){
+            //         TheTCPToACK.TheCCA.onAckEvent(TheMessageToACK.AllocatedSPLabel, MeasureRRT);
+            //     }else {
+            //         TheTCPToACK.TheCCA.onAckEvent(TheMessageToACK.AllocatedSPLabel, MeasureRRT);
+            //     }
+            // }else{
+            //     TheTCPToACK.TheCCA.onAckEvent(TheMessageToACK.AllocatedSPLabel, MeasureRRT);
+            // }
+            TheTCPToACK.TheCCA.onAckEvent(TheMessageToACK.AllocatedSPLabel, MeasureRRT);
+
             // BytesInFlight
             // System.out.println("Recv From: " + TheTCPToACK.Sender + " To: " + TheTCPToACK.Receiver + " SPLabel: " + AllocatedSPLabel  +" No:" + TheMessageToACK.FragmentNo + " Phase:" + ((PBFTVoteBlockTask)TheMessageToACK).getPhase());
             TheTCPToACK.ACK_BytesInFlightAdapt(AllocatedSPLabel, TheMessageToACK.Payload, TheMessageToACK);
@@ -265,9 +276,9 @@ public abstract class End extends Node {
                 SPLabel BE_SPLabel = RPort2SPLabel1.get(HBW_LSP_ReceiverPort);
                 SPLabel TS_SPLabel = RPort2SPLabel1.get(TS_LSP_ReceiverPort);
                 SPLabel HBW_SPLabel = RPort2SPLabel2.get(HBW_LSP_ReceiverPort);
-                System.out.println("AllocatedSPLabel:" + AllocatedSPLabel.RecieverPort);
                 double TS_CWND = End2MPTCP.TheCCA.subflows.get(BE_SPLabel).cwnd;
                 double HBW_CWND = End2MPTCP.TheCCA.subflows.get(HBW_SPLabel).cwnd;
+                // System.out.println("HBW CWND:" + HBW_CWND + " TS_CWND:" + TS_CWND );
                 updateChart(TS_CWND, HBW_CWND);
             }
             // SO_SNDBUF 拥塞

@@ -116,7 +116,7 @@ public abstract class AbstractMessageTask extends Task implements Cloneable {
    * @param from the sending entity
    * @param to   the receiving entity
    */
-  public AbstractMessageTask(End from, End to, int payload) {
+  public AbstractMessageTask(End from, End to, int payload,SP PeerSP) {
     super(from);
     addSimulatedSendMesTimes();
     this.from = from;
@@ -124,6 +124,11 @@ public abstract class AbstractMessageTask extends Task implements Cloneable {
     this.to = to;
     this.StartTime = getCurrentTime();
     this.Payload = payload;
+    if(PeerSP==null){
+      this.MessageSP = null;
+    }else{
+      this.MessageSP = PeerSP.clone();
+    }
     goToNextRouteNode();// 发送
   }
   /**
@@ -190,7 +195,7 @@ public abstract class AbstractMessageTask extends Task implements Cloneable {
     // if(selfNode == to){
     if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("Run message:" + this + "current time:" + getCurrentTime() + "selfNode:" + selfNode.getNodeID() + "next ID:" + (next[selfNode.getNodeID() - 1][to.getNodeID() - 1]+1));
     DEBUGGER_TEXT_FILE.flush();
-    if(ENABLE_RUNTASK_DEBUGGERLOG)System.out.println("Run message:" + this + "current time:" + getCurrentTime() + "selfNode:" + selfNode.getNodeID() + "next ID:" + (next[selfNode.getNodeID() - 1][to.getNodeID() - 1]+1));
+    // if(ENABLE_RUNTASK_DEBUGGERLOG)System.out.println("Run message:" + this + "current time:" + getCurrentTime() + "selfNode:" + selfNode.getNodeID() + "next ID:" + (next[selfNode.getNodeID() - 1][to.getNodeID() - 1]+1));
     boolean NetLayerFlag = false;// 网络层数据包处理
     if(this.selfNode.identify() == "End"){
       if(this instanceof ACKMessageTask){// TCP 的ACK
@@ -217,8 +222,8 @@ public abstract class AbstractMessageTask extends Task implements Cloneable {
    */
   public void goToNextRouteNode() {
     this.sendNode = this.selfNode;
-    if(MessageSP == null){
-      this.selfNode = NODE_MAP.get(getNextRouteNodeID(this.selfNode.getNodeID(), this.to.getNodeID()));
+    if(this.MessageSP == null){
+      this.selfNode = NODE_MAP.get(getNextRouteNodeID(this.sendNode.getNodeID(), this.to.getNodeID()));
     }else{
       // System.out.println("GotoSend message:" + this + "current time:" + getCurrentTime() + "sendNode:" + this.sendNode.getNodeID() + "selfNode:" + this.selfNode.getNodeID());
       // System.out.println("MessageSP.SwitchingPath:" + MessageSP.SwitchingPath + "Code:"+MessageSP);

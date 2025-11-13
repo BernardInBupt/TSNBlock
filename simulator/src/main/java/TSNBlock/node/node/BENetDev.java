@@ -81,28 +81,34 @@ public class BENetDev extends NetDev {
      * @param message the message
      */
     public void receiveMessage(AbstractMessageTask message) {
+
         // 忽略接收时进入输入队列的拥塞情况
         // TODO slice MTU
         // int SliceNum = (int)Math.ceil((double) length / MTU);
         // 1接收延迟
         // DEBUGGER_TEXT_FILE.println("NODEID:" + this.getNodeID()+"selfNode:" + message.getSelfNode().getNodeID() + "next ID:" + (next[message.getSelfNode().getNodeID() - 1][message.to.getNodeID() - 1]+1));
         int length = message.getLength();
-        int ReceptionDelay = (int) Math.round((double) length / BandWidth * TIMECONSTANT + 1);// 不存在撞车collision
-        if(message.FragmentFlag == true){
-            length = message.FragmentSize;
-
-            if(message.sendNode.identify() == "End"){// 终端汇聚数据
-                ReceptionDelay = EndMTUTransmissionDelay;
-            }else{// 网络设备汇聚数据
-                ReceptionDelay = NetDevMTUTransmissionDelay;
-            }
-        }
+        // int ReceptionDelay = (int) Math.round((double) length / BandWidth * TIMECONSTANT + 1);// 不存在撞车collision
+        int ReceptionDelay = 1;// 不存在撞车collision
+        // if(message.FragmentFlag == true){
+        //     length = message.FragmentSize;
+        //
+        //     if(message.sendNode.identify() == "End"){// 终端汇聚数据
+        //         ReceptionDelay = EndMTUTransmissionDelay;
+        //     }else{// 网络设备汇聚数据
+        //         ReceptionDelay = NetDevMTUTransmissionDelay;
+        //     }
+        // }
         if(ENABLE_HOP_MEASURE&&MESSAGESCHEDULEDMODE)if(message instanceof PBFTVoteBlockTask){
             int ScheduledTime = messageScheduled.get(((PBFTVoteBlockTask) message).getPhase()).get(message.getFrom().getNodeID()).get(message.getTo().getNodeID()).
                     get(this.nodeID);
             if(ScheduledTime < (getCurrentTime() - ((PBFTVoteBlockTask) message).RaiseTime)){
-                HOPMEASURE_TEXT_FILE.println("Warn Time-OverTime " + "Node:" + this.nodeID + "Received PBFTVoteBlockTask at" + ScheduledTime + "\tCurrentTime:" + getCurrentTime() + "\tMessage:"+message);
-                AddOverTimeTimes() ;
+                if(((PBFTVoteBlockTask) message).getPhase()!=1){
+                    HOPMEASURE_TEXT_FILE.println(" Warn Time-OverTime Phase:"+ ((PBFTVoteBlockTask) message).getPhase() + "Node:" + this.nodeID + "Received PBFTVoteBlockTask at" + ScheduledTime + "\tCurrentTime:" + getCurrentTime() + "\tMessage:"+message);
+                    AddOverTimeTimes() ;
+                    DEBUGGER_TEXT_FILE.flush();
+                    HOPMEASURE_TEXT_FILE.flush();
+                }
             }
             HOPMEASURE_TEXT_FILE.println(this.nodeID + "NODEID,Phase:"+ ((PBFTVoteBlockTask) message).getPhase()+ " From:" +message.getFrom().getNodeID()+" To:"+ message.getTo().getNodeID() + " Received CurrentTime Is" + getCurrentTime() + " Schedule:" + ScheduledTime);
 

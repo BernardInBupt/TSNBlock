@@ -59,8 +59,8 @@ public abstract class PBFTVoteTask extends TCPMessageTask {
    * @param block       the parent
    * @param processDuration       the process Duration
    */
-  public PBFTVoteTask(ElectEnd from, ElectEnd to, int Payload, DataBlock block, Integer processDuration, Integer phase, long RaiseTime, SPLabel AllocatedSPLabel) {
-    super(from,to,Payload, ((EndRoutingTable)from.getRoutingTable()).TCPs.get(to.getNodeID()), AllocatedSPLabel);
+  public PBFTVoteTask(ElectEnd from, ElectEnd to, int Payload, DataBlock block, Integer processDuration, Integer phase, long RaiseTime, SPLabel AllocatedSPLabel,SP PeerSP) {
+    super(from,to,Payload, ((EndRoutingTable)from.getRoutingTable()).TCPs.get(to.getNodeID()), AllocatedSPLabel, PeerSP);
     this.dataBlock = block;
     this.phase = phase;
     this.processDuration = processDuration;

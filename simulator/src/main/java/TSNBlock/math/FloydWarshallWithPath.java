@@ -7,6 +7,7 @@ import static TSNBlock.settings.SimulationConfiguration.INF;
 public class FloydWarshallWithPath {
 
     public static void floydWarshallWithPath(int[][] dist, int V, int[][] next, PrintWriter File) {
+        // 1. 初始输出... (保持不变)
         File.println("Distances between every pair of vertices:");
         for (int i = 0; i < V; i++) {
             for (int j = 0; j < V; j++) {
@@ -17,19 +18,45 @@ public class FloydWarshallWithPath {
             }
             File.println();
         }
-        // 核心算法
+
+        // 2. 核心算法 (保持不变)
         for (int k = 0; k < V; k++) {
             for (int i = 0; i < V; i++) {
                 for (int j = 0; j < V; j++) {
-                    if (dist[i][k] + dist[k][j] < dist[i][j]) {
+                    if (dist[i][k] != INF && dist[k][j] != INF && dist[i][k] + dist[k][j] < dist[i][j]) {
                         dist[i][j] = dist[i][k] + dist[k][j];
                         next[i][j] = next[i][k];
                     }
                 }
             }
         }
-        // 输出结果
+
+        // 3. 负权环检测 (新增)
+        if (checkNegativeCycle(dist, V, File)) {
+            // 如果检测到负权环，可以根据需要选择是否继续打印 Solution
+            throw new IllegalArgumentException("存在负环"); // 通常直接终止，因为结果无效
+        }
+
+        // 4. 输出结果 (仅在无负权环时执行)
         printSolution(dist, V, next, File);
+    }
+    // 在 FloydWarshallWithPath 类中添加此方法
+    public static boolean checkNegativeCycle(int[][] dist, int V, PrintWriter File) {
+        boolean hasNegativeCycle = false;
+        for (int i = 0; i < V; i++) {
+            // 检查主对角线是否小于 0
+            if (dist[i][i] < 0) {
+                File.println("\n*** WARNING: Negative cycle detected! ***");
+                File.println("The graph contains a negative cycle passing through vertex " + i + ".");
+                File.println("The computed shortest path results are invalid.");
+                hasNegativeCycle = true;
+                break;
+            }
+        }
+        if (hasNegativeCycle) {
+            File.flush();
+        }
+        return hasNegativeCycle;
     }
 
     public static void printSolution(int[][] dist, int V, int[][] next, PrintWriter File) {

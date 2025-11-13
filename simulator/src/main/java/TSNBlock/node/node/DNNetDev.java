@@ -629,9 +629,9 @@ public class DNNetDev extends BENetDev {
         int nextNodeID = getNextRouteNodeID(this.nodeID, message.to.nodeID);
         int TransmissionDelay = (int) ((double)message.getLength()/BANDWIDTH);
         if(message.FragmentFlag == true){
-            if(NODE_MAP.get(nextNodeID).identify() == "End"){// 终端汇聚数据
+            if(NODE_MAP.get(nextNodeID).identify() == "End"){// 发送给终端数据
                 TransmissionDelay = EndMTUTransmissionDelay;
-            }else{// 网络设备汇聚数据
+            }else{// 发送给网络设备数据
                 TransmissionDelay = NetDevMTUTransmissionDelay;
             }
         }
@@ -660,6 +660,11 @@ public class DNNetDev extends BENetDev {
         }
         message.goToNextRouteNode();// 转发
         putScheduledMesTask(message, ScheduleTime, TransmissionDelay);
+        // if(message instanceof PBFTVoteBlockTask){
+        //     if(((PBFTVoteBlockTask)message).getBlock().getHeight()==0){
+        //         System.out.println("Sending Message:" + message.toString() + " Node:"+nodeID+" Time:"+getCurrentTime());
+        //     }
+        // }
         if(DeBug_SET){
             if(message.from.getNodeID()==1 && ((PBFTVoteBlockTask)message).getPhase() == 1){
                 DebugSetMap.get(4).get(message.to.getNodeID()).add(message.FragmentNo);

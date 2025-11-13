@@ -210,6 +210,7 @@ public class NetworkConfiguration {
     /**
      * 链路延迟的分布 10均值 5sigma的正态 的 0:0.1:20 但是数值还要乘以DELAYCOEFFICIENT 1 - 100
      */
+    // 100个
     public static final double[] LINKDELAY_DISTRIBUTION = {
             0.02,      0.04,      0.06,      0.0694,    0.0749,    0.0808,    0.0869,    0.0934,    0.1003,    0.1075,    0.1151,    0.1230,    0.1314,    0.1401,    0.1492,    0.1587,
             0.1685,    0.1788,    0.1894,    0.2005,    0.2119,    0.2236,    0.2358,    0.2483,    0.2611,    0.2743,    0.2877,    0.3015,    0.3156,    0.3300,    0.3446,    0.3594,
@@ -220,7 +221,7 @@ public class NetworkConfiguration {
             0.9875,    0.9887,    0.9898,    1.0
     };
 
-
+    // 100个
     public static final double[] NETDEV_LINKDELAY_DISTRIBUTION = {
             0.02,      0.04,      0.06,      0.0694,    0.0749,    0.0808,    0.0869,    0.0934,    0.1003,    0.1075,    0.1151,    0.1230,    0.1314,    0.1401,    0.1492,    0.1587,
             0.1685,    0.1788,    0.1894,    0.2005,    0.2119,    0.2236,    0.2358,    0.2483,    0.2611,    0.2743,    0.2877,    0.3015,    0.3156,    0.3300,    0.3446,    0.3594,
@@ -259,8 +260,8 @@ public class NetworkConfiguration {
     //         0.0038,    0.0068,    0.0117,    0.0194,    0.0310,    0.0478,    0.0712,    0.1026,    0.1431,    0.1931,    0.2525,    0.3204,    0.3949,    0.4734,    0.5530,    0.6306,    0.7031,
     //         0.7683,    0.8247,    0.8715,    0.9088,    0.9374,    0.9585,    0.9734,    0.9836,    0.9902,    0.9944,    0.9969,    0.9983,    0.9991,    0.9996,    0.9998,    0.9999,    1.0000
     // };
-    public static final double DELAYCOEFFICIENT = 0.002;// 所有链路延迟的系数 0.002对应0-200
-    public static final double DELAYBASELEVEL = 50; // 链路延迟最小值
+    public static final double DELAYCOEFFICIENT = 0.001;// 所有链路延迟的系数 0.001对应0-100
+    public static final double TERMINAL_DELAYBASELEVEL = 10; // 终端链路延迟最小值
     public static final double NETDELAYCOEFFICIENT = 0.33;//曾用于改变交换机连接的期望
 
     // public static final double[] LINKDELAY_DISTRIBUTION = {

@@ -143,11 +143,9 @@ public class Timer {
       }
       currentTime = currentScheduledTask.getScheduledTime();// 先走时间再执行任务
       // System.out.println("RunTask:" + currentTask + "\tscheduledTime:" + currentTime);
-      if(ENABLE_RUNTASK_DEBUGGERLOG) System.out.println("RunTask:" + currentTask.hashCode() + "\tscheduledTime:" + currentTime);
-      if(ENABLE_RUNTASK_DEBUGGERLOG) System.out.println("RunTask:" + currentTask + "\tscheduledTime:" + currentTime + " TASKMAP：" + taskMap.size());
       if(ENABLE_RUNTASK_DEBUGGERLOG)
-        // if(!(currentTask instanceof PBFTVoteBlockTask))
-          DEBUGGER_TEXT_FILE.println("RunTask:" + currentTask + "\tscheduledTime:" + currentTime);
+        if((currentTask instanceof PBFTVoteBlockTask))
+          DEBUGGER_TEXT_FILE.println("RunTask:" + currentTask + "\tscheduledTime:" + currentTime + "Phase:"+((PBFTVoteBlockTask) currentTask).getPhase()+ "selfNode:" + currentTask.getSelfNode().getNodeID());
       // Remove the task from the mapping of all tasks
       taskMap.remove(currentTask, currentScheduledTask);
       // Execute
@@ -223,8 +221,10 @@ public class Timer {
       // time = currentTime;
     }
     ScheduledTask scheduledTask = new ScheduledTask(task, time);
-    if(ENABLE_PUTTASK_DEBUGGERLOG)System.out.println("PutTask:" + task.hashCode()  + " TASKMAP：" + taskMap.size());
-    if(ENABLE_PUTTASK_DEBUGGERLOG)System.out.println("PutTask:" + task + "\tTime:" + time + "\tCurrentTime:" + getCurrentTime() + "\tscheduledTime:" + scheduledTask.scheduledTime);
+    // if(ENABLE_PUTTASK_DEBUGGERLOG)DEBUGGER_TEXT_FILE.println("PutTask:" + task.hashCode()  + " TASKMAP：" + taskMap.size());
+    if(task instanceof PBFTVoteBlockTask){
+      if(ENABLE_PUTTASK_DEBUGGERLOG)DEBUGGER_TEXT_FILE.println("PutTask:" + task +" Phase:"+ ((PBFTVoteBlockTask) task).getPhase()+ "selfNode:" + task.getSelfNode().getNodeID() + "\tTime:" + time + "\tCurrentTime:" + getCurrentTime() + "\tscheduledTime:" + scheduledTask.scheduledTime);
+    }
     taskMap.put(task, scheduledTask);
     taskQueue.add(scheduledTask);
   }

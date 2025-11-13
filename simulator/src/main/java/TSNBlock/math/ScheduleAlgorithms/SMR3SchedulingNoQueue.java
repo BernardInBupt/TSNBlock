@@ -43,9 +43,9 @@ public class SMR3SchedulingNoQueue {
 	// EndEaliestTransTime终端最早可数据包的发送时间ID-Priority-Time，初始化为INF
 	private static final Map<Integer, Map<Integer, Integer>> EndEaliestTransTime = new HashMap<>();
 	private static int EaliestEndTransTime = 0;
-	// NetDevDequeueCycle网络设备进入发送队列的周期ID-PortToNode-ProcessCycle-Len
+	// NetDevDequeueCycle网络设备 进入发送队列的周期ID-InterfaceOut-ProcessCycle-Len
 	private static final Map<Integer, Map<Integer, Map<Integer, Integer>>> NetDevDequeueCycle = new HashMap<Integer, Map<Integer, Map<Integer, Integer>>>();
-	// NetDevProcessStatus网络设备处理器空闲情况ID-Cycles-NETDEVPROCESSTHREAD
+	// NetDevProcessStatus网络设备 处理器空闲情况ID-Cycles-NETDEVPROCESSTHREAD
 	private static final Map<Integer, Map<Integer, Integer>> NetDevProcessStatus = new HashMap<Integer, Map<Integer, Integer>>();
 	private static final Map<Integer,Integer> VoteCountP = new HashMap<>();//
 	private static final Map<Integer,Integer> VoteCountC = new HashMap<>();//
@@ -83,7 +83,6 @@ public class SMR3SchedulingNoQueue {
 		private int scheduledTime = -1;
 		public int FragmentNo = 1;// MTU Number
 		public int time_shift = 0;
-		public Map<Integer, Integer> NetDevScheduleCycle = new HashMap<Integer, Integer>();// 预计离开设备的时间NetDev Cycle
 		private SchedulingRequest schedulingRequest = null;
 		public Request(End from, End to, int phase,int dataSize, int startTime, Integer completeTime, int delay) {
 			this.from = from;
@@ -115,7 +114,7 @@ public class SMR3SchedulingNoQueue {
 		public String toString() {
 			return "Request{" +
 					"from=" + from.getNodeID() +
-					", to='" + to.getNodeID() + '\''  +
+					", to=" + to.getNodeID()  +
 					", startTime='" + startTime + '\'' +
 					'}';
 		}
@@ -148,6 +147,7 @@ public class SMR3SchedulingNoQueue {
 	}
 	public static class SchedulingRequest implements Comparable<SchedulingRequest> { //Request
 		public Request request;
+		public Map<Integer, Integer> NetDevScheduleCycle = new HashMap<Integer, Integer>();// 预计离开设备的时间NetDev Cycle
 		public int FinishedTime = INF;
 		public int TimePoint;
 		public int thisNodeID;
@@ -192,29 +192,37 @@ public class SMR3SchedulingNoQueue {
 		public void DetermineOutputQueueDelay() {
 			int NextNodePortID = ((NetDevCoreTable) NODE_MAP.get(this.preNodeID).getRoutingTable()).nodeMacPortMap.get(thisNodeID).get(1).InterfaceOut;
 			int Len = 0;
-			int EndCycle = this.occupationCycles.get(this.preNodeID);
-			int StartCycle = getProcessCycle(getNextCycleTime(EndCycle*PROCESSCYCLE));
+			int EndCycle = this.occupationCycles.get(this.preNodeID);// 抵达时刻
+			int StartCycle = getProcessCycle(getNextCycleTime(EndCycle*PROCESSCYCLE) - CYCLE);// 抵达时刻
+
 			// 计算输出排列队长
 			while(StartCycle <= EndCycle){
-				Len += NetDevDequeueCycle.get(this.preNodeID).get(NextNodePortID).get(StartCycle);
-				StartCycle += PROCESSCYCLE;
+				if(NetDevDequeueCycle.get(this.preNodeID).get(NextNodePortID).containsKey(StartCycle)){
+					Len += NetDevDequeueCycle.get(this.preNodeID).get(NextNodePortID).get(StartCycle);
+				}
+				StartCycle += 1;
 			}
 			int theCycleArrival;
-			int OutputQueueTime = Len*NetDevMTUTransmissionDelay + QueueProcessGuardTime_S;
 			// System.out.println("OutputQueueTime Test: " + OutputQueueTime);
 			// if(this.request.FragmentNo==this.request.TotalFragment){
 			// 	System.out.println("OutputQueueTime Test: " + OutputQueueTime);
 			// }
+			int OutputQueueTime;
 			if(NODE_MAP.get(this.thisNodeID).identify() == "NetDev"){
+				OutputQueueTime = Len*NetDevMTUTransmissionDelay + QueueProcessGuardTime_S;
 				theCycleArrival = getProcessCycle(this.theArrivalTimeNoOutput + OutputQueueTime);
 				this.TimePoint = this.theArrivalTimeNoOutput + OutputQueueTime;
-				this.request.NetDevScheduleCycle.put(this.preNodeID, EndCycle + OutputQueueTime/PROCESSCYCLE);// 预测的离开时间
-			}else{
+				this.NetDevScheduleCycle.put(this.preNodeID, EndCycle + OutputQueueTime/PROCESSCYCLE);// 预测的离开时间
+			}else if(NODE_MAP.get(this.thisNodeID).identify() == "End"){
+				OutputQueueTime = Len*EndMTUTransmissionDelay + QueueProcessGuardTime_S;
 				theCycleArrival = getProcessCycle(this.theArrivalTimeNoOutput + OutputQueueTime);
 				this.TimePoint = this.theArrivalTimeNoOutput + OutputQueueTime;
-				this.request.NetDevScheduleCycle.put(this.preNodeID, EndCycle + OutputQueueTime/PROCESSCYCLE);// 预测的离开时间
+				this.NetDevScheduleCycle.put(this.preNodeID, EndCycle + OutputQueueTime/PROCESSCYCLE);// 预测的离开时间
 			}
-
+			else {
+				throw new IllegalArgumentException("Error NODE Type");
+			}
+			if(ENABLE_HOP_MEASURE)System.out.println("Phase:"+ this.request.phase +"From:" + this.request.from.getNodeID() + "EndID: "+ thisNodeID+ " QueueTime:" + OutputQueueTime);
 			this.theCycleArrivalMap.put(this.thisNodeID, theCycleArrival);
 		}
 		/**
@@ -290,7 +298,7 @@ public class SMR3SchedulingNoQueue {
 			}
 		}
 		// 测试 PrioritySolution
-		currentSolution_ForSchedule = currentSolution_ForSchedule.nextSolution();
+		// currentSolution_ForSchedule = currentSolution_ForSchedule.nextSolution();
 		for(End end:SIMULATED_ENDS){
 			// ((ElectEnd)end).CandidateFlag
 			Map<Integer,Integer> EaliestTransTime = new HashMap<>();
@@ -373,52 +381,57 @@ public class SMR3SchedulingNoQueue {
 				messageScheduled.get(Sr.phase).get(Sr.from.getNodeID()).get(Sr.to.getNodeID()).put(Sr.from.getNodeID(), Sr.scheduledTime);
 				if (ENABLE_SCHEDULED_RESULT)
 					System.out.println("Phase: " + Sr.phase + " From: " + Sr.from.getNodeID() + " To: " + Sr.to.getNodeID() + " scheduleTime: " + Sr.scheduledTime + " Priority: " + Sr.priority);
-				for (Map.Entry<Integer, Integer> NetDevEntry : Sr.NetDevScheduleCycle.entrySet()) {
-					messageScheduled.get(Sr.phase).get(Sr.from.getNodeID()).get(Sr.to.getNodeID()).put(NetDevEntry.getKey(), NetDevEntry.getValue() * PROCESSCYCLE);
+				for (Map.Entry<Integer, Integer> NetDevEntry : Sr.schedulingRequest.NetDevScheduleCycle.entrySet()) {
+					if(NetDevEntry.getKey() == Sr.from.getNodeID()){
+						messageScheduled.get(Sr.phase).get(Sr.from.getNodeID()).get(Sr.to.getNodeID()).put(Sr.from.getNodeID(), Sr.scheduledTime);
+					}
+					else{
+						messageScheduled.get(Sr.phase).get(Sr.from.getNodeID()).get(Sr.to.getNodeID()).put(NetDevEntry.getKey(), NetDevEntry.getValue() * PROCESSCYCLE);
+					}
 				}
 				if (ENABLE_SCHEDULED_RESULT)
-					System.out.println("NetDevScheduleCycle: " + Sr.NetDevScheduleCycle);
+					System.out.println("NetDevScheduleCycle: " + Sr.schedulingRequest.NetDevScheduleCycle);
 			}
 		}
         // CheckQUEUEMESSAGESCHEDULED();
-        // System.out.println("\n--- 按 phase, from, to 依次从小到大打印 ---");
-        //
-        // // 1. 遍历 messageScheduled (第一层：按 phase 排序)
-        // messageScheduled.entrySet().stream()
-        //         .sorted(Map.Entry.comparingByKey()) // 按 phase (Integer) 键排序
-        //         .forEach(phaseEntry -> {
-        //             Integer phase = phaseEntry.getKey();
-        //             Map<Integer, Map<Integer, Map<Integer, Integer>>> fromMap = phaseEntry.getValue();
-        //
-        //             // 2. 遍历 fromMap (第二层：按 from.getNodeID() 排序)
-        //             fromMap.entrySet().stream()
-        //                     .sorted(Map.Entry.comparingByKey()) // 按 fromNodeID (Integer) 键排序
-        //                     .forEach(fromEntry -> {
-        //                         Integer fromNodeID = fromEntry.getKey();
-        //                         Map<Integer, Map<Integer, Integer>> toMap = fromEntry.getValue();
-        //
-        //                         // 3. 遍历 toMap (第三层：按 to.getNodeID() 排序)
-        //                         toMap.entrySet().stream()
-        //                                 .sorted(Map.Entry.comparingByKey()) // 按 toNodeID (Integer) 键排序
-        //                                 .forEach(toEntry -> {
-        //                                     Integer toNodeID = toEntry.getKey();
-        //                                     Map<Integer, Integer> innerMap = toEntry.getValue(); // 最内层 Map
-        //
-        //                                     // 打印当前层级的头信息
-        //                                     System.out.println("Phase: " + phase +
-        //                                             " From: " + fromNodeID +
-        //                                             " To: " + toNodeID);
-        //
-        //                                     // 4. 遍历最内层 Map (通常也按键排序，确保输出一致性)
-        //                                     innerMap.entrySet().stream()
-        //                                             .sorted(Map.Entry.comparingByKey()) // 按最内层 Map 的键 (NodeID/DevID) 排序
-        //                                             .forEach(innerEntry -> {
-        //                                                 System.out.println("    Device/Node ID: " + innerEntry.getKey() +
-        //                                                         ", Scheduled Time: " + innerEntry.getValue());
-        //                                             });
-        //                                 });
-        //                     });
-        //         });
+        System.out.println("\n--- 按 phase, from, to 依次从小到大打印 ---");
+
+        // 1. 遍历 messageScheduled (第一层：按 phase 排序)
+        messageScheduled.entrySet().stream()
+                .sorted(Map.Entry.comparingByKey()) // 按 phase (Integer) 键排序
+                .forEach(phaseEntry -> {
+                    Integer phase = phaseEntry.getKey();
+                    Map<Integer, Map<Integer, Map<Integer, Integer>>> fromMap = phaseEntry.getValue();
+
+                    // 2. 遍历 fromMap (第二层：按 from.getNodeID() 排序)
+                    fromMap.entrySet().stream()
+                            .sorted(Map.Entry.comparingByKey()) // 按 fromNodeID (Integer) 键排序
+                            .forEach(fromEntry -> {
+                                Integer fromNodeID = fromEntry.getKey();
+                                Map<Integer, Map<Integer, Integer>> toMap = fromEntry.getValue();
+
+                                // 3. 遍历 toMap (第三层：按 to.getNodeID() 排序)
+                                toMap.entrySet().stream()
+                                        .sorted(Map.Entry.comparingByKey()) // 按 toNodeID (Integer) 键排序
+                                        .forEach(toEntry -> {
+                                            Integer toNodeID = toEntry.getKey();
+                                            Map<Integer, Integer> innerMap = toEntry.getValue(); // 最内层 Map
+
+                                            // 打印当前层级的头信息
+                                            System.out.println("Phase: " + phase +
+                                                    " From: " + fromNodeID +
+                                                    " To: " + toNodeID);
+
+                                            // 4. 遍历最内层 Map (通常也按键排序，确保输出一致性)
+                                            innerMap.entrySet().stream()
+                                                    .sorted(Map.Entry.comparingByKey()) // 按最内层 Map 的键 (NodeID/DevID) 排序
+                                                    .forEach(innerEntry -> {
+                                                        System.out.println("    Device/Node ID: " + innerEntry.getKey() +
+                                                                ", Scheduled Time: " + innerEntry.getValue());
+                                                    });
+                                        });
+                            });
+                });
 		if (ENABLE_SCHEDULED_RESULT){
 			System.out.println("RequestNum:" + RequestNum);
 			System.out.println("MAXQUEUESHIFT:" + MAXQUEUESHIFT);
@@ -487,6 +500,10 @@ public class SMR3SchedulingNoQueue {
 				while (true){//对一个time_shift遍历所有节点检查是否有空闲资源，没有资源则增加time_shift
 					// 第二种情况 确认排队时间
 					if(sr.theArrivalTimeNoOutput!=-1){
+						// if(sr.request.phase==3)
+						// {
+						// 	System.out.println("Arrival Time: " + sr.TimePoint);
+						// }
 						sr.DetermineOutputQueueDelay();
 						sr.theArrivalTimeNoOutput=-1;
 						sr = getRequestByPriority(sr, false);
@@ -511,7 +528,7 @@ public class SMR3SchedulingNoQueue {
 						int occupationCycle = -1;// 预计占有的处理周期时隙
 						if(checkQueueAvailable(thisNodeID, theCycleArrival)){//(不需要检查排队资源)下一节点有空闲但需要排队的带宽资源，安排
 							int InputQueueDelay = 0;// 预测算法的排队时间预测值
-							int processCycleShift = 0;
+							int processCycleShift = 1;
 							// if(!FirstFlag&&QUEUEPREDICTMODE){// 首次运行没有预测，不适用与求出排队时间
 							//     InputQueueDelay = QUEUEMESSAGESCHEDULED.get(sr.request.phase).get(sr.request.from.getNodeID()).get(sr.request.to.getNodeID()).get(thisNodeID).toNumber();
 							//     processCycleShift = InputQueueDelay/PROCESSCYCLE;
@@ -584,7 +601,7 @@ public class SMR3SchedulingNoQueue {
 								// 完成该安排的时刻
 								sr.TimePoint = occupationCycle * PROCESSCYCLE;
 								// 完成该安排确定下个无排队的抵达时间
-								preDDL = getNextCycleTime(sr.TimePoint) + TransmissionDelay + getDistance(prevNextDevID, thisNodeID) + TransmissionDelay;
+								preDDL = getNextCycleTime(sr.TimePoint) + TransmissionDelay + getDistance(prevNextDevID, thisNodeID);
 								sr.theArrivalTimeNoOutput = preDDL;// 该值会在DetermineOutputQueueDelay()中确认：当
 								if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("From:" + sr.request.from.getNodeID() + "To:" + sr.request.to.getNodeID() + "prevNextDevID: "+ prevNextDevID+ "occupationCycle:"+occupationCycle  + " No:" + sr.request.FragmentNo);
 								// if(ENABLE_HOP_MEASURE)System.out.println("From:" + sr.request.from.getNodeID() + "To:" + sr.request.to.getNodeID() + "prevNextDevID: "+ prevNextDevID+ "occupationCycle:"+occupationCycle  + " No:" + sr.request.FragmentNo);
@@ -619,6 +636,7 @@ public class SMR3SchedulingNoQueue {
 							}
 							// 触发完成接收事件
 							if(TransmittingRequests.get(sr.request.FragmentSource).size() == sr.request.TotalFragment){
+								System.out.println("Request:"+sr.request + "CompletedTime:" + sr.TimePoint);
 								TransmittingRequests.remove(sr.request.FragmentSource);
 								if(sr.request.phase == 1){
 									List<End> endList = new ArrayList<>(sr.request.to.getPeers());
@@ -680,8 +698,8 @@ public class SMR3SchedulingNoQueue {
 						}
 						if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("Phase:"+ sr.request.phase +"From:" + sr.request.from.getNodeID() + "EndID: "+ thisNodeID+ "occupationCycle:" + sr.request.completeTime/PROCESSCYCLE + " No:" + sr.request.FragmentNo);
 						if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("firstHopDDL:"+ sr.firstHopDDL +"CYCLE:" + (sr.occupationCycles.keySet().size()-1)*CYCLE + "distanceGraph: "+ getDistance(sr.preNodeID, thisNodeID));
-						sr.request.NetDevScheduleCycle.put(thisNodeID,sr.request.completeTime/PROCESSCYCLE);
-						if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("NetDevScheduleCycle: " + sr.request.NetDevScheduleCycle);
+						sr.NetDevScheduleCycle.put(thisNodeID,sr.request.completeTime/PROCESSCYCLE);
+						if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("NetDevScheduleCycle: " + sr.NetDevScheduleCycle);
 						SchedulingRequests.remove(sr);
 						ScheduledRequestQueue.add(sr.request);
 						sr = getRequestByPriority(sr,  true);
@@ -878,7 +896,7 @@ public class SMR3SchedulingNoQueue {
 	//
 	public static Queue<Request> DataFragment(Request r){
 		Queue<Request> requests = new LinkedList<>();
-		r.TotalFragment = (int) Math.ceil((double) r.dataSize / MTU);
+		r.TotalFragment = (int) Math.ceil((double) r.dataSize / MSS);
 		r.dataSize = MTU;
 		requests.add(r);
 		int SendShift = EndMTUTransmissionDelay;
@@ -947,7 +965,7 @@ public class SMR3SchedulingNoQueue {
 				for (Request r : DataFragment(NewREQUEST)) {
 					SchedulingRequest sr = new SchedulingRequest(r, NodeTransQueueDelay, ThePeerSP, Priority);
 					int theCycleArrival = getProcessCycle(sr.TimePoint);
-					sr.request.NetDevScheduleCycle.put(sr.preNodeID, theCycleArrival);// 预测的离开时间
+					sr.NetDevScheduleCycle.put(sr.preNodeID, theCycleArrival);// 预测的离开时间
 					r.SetSchedulingRequest(sr);
 					ToScheduleRequests.add(sr);
 					NodeTransQueueDelay += EndMTUTransmissionDelay;

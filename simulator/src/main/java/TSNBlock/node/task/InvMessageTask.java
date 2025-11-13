@@ -56,7 +56,7 @@ public class InvMessageTask extends AbstractMessageTask {
    * @param block the block to be advertised
    */
   public InvMessageTask(MiningEnd from, MiningEnd to, Block block, long processInterval) {
-    super(from, to, 1460);
+    super(from, to, 1460, null);
     this.block = block;
     this.processInterval = processInterval;
   }

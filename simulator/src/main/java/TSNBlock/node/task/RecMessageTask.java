@@ -45,7 +45,7 @@ public class RecMessageTask extends AbstractMessageTask {
    * @param block the block to be received
    */
   public RecMessageTask(MiningEnd from, MiningEnd to, Block block) {
-    super(from, to, 1460);
+    super(from, to, 1460, null);
     this.from = from;
     this.to = to;
     this.block = block;

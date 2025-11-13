@@ -34,7 +34,7 @@ public class RSTMessageTask extends AbstractMessageTask {
      * @param block the block to be received
      */
     public RSTMessageTask(MiningEnd from, MiningEnd to, Block block) {
-        super(from, to, 1460);
+        super(from, to, 1460, null);
         this.from = from;
         this.to = to;
         this.block = block;

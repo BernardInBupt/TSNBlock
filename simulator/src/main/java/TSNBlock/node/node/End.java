@@ -155,9 +155,7 @@ public abstract class End extends Node {
         messageTask.FragmentFlag = true;
         messageTask.TotalFragment = (int) Math.ceil((double) messageTask.Payload / MSS);
         int TransmissionDelay = EndMTUTransmissionDelay;
-        int SendShift = EndMTUTransmissionDelay;
-        SendShift += EndMTUTransmissionDelay;
-        long ScheduleTime = FragementTime + SendShift;
+        long ScheduleTime = FragementTime;
         // 如果安排时间不能传输，则修改调度时间
         int Priority = TheSPLabel.SenderInterface;
         if(EndAvailableTransmissionTime.get(Priority) > ScheduleTime){
@@ -174,6 +172,7 @@ public abstract class End extends Node {
             messageTask.Payload = originPayload;
             originPayload = 0;
         }
+        if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("EndSend Phase:"+ ((PBFTVoteBlockTask) messageTask).getPhase()+ " From:" +messageTask.getFrom().getNodeID()+" To:"+ messageTask.getTo().getNodeID() + "Send CurrentTime Is" + ScheduleTime + " No:" + messageTask.FragmentNo);
         messageTask.EndSendMessage(ScheduleTime, TransmissionDelay);// 第一个分片
         if(!SendedMessages.contains(messageTask)){
             SendedMessages.add(messageTask);
@@ -182,9 +181,6 @@ public abstract class End extends Node {
         }
         ((MPTCP)TheTCP).SEND_BytesInFlightAdapt(TheSPLabel, messageTask.Payload, (TCPMessageTask) messageTask);// 记录发送量
         AbstractMessageTask OriginMessageTask = messageTask.clone();
-        // TODO 存疑语句删去
-        // messageTask.goToNextRouteNode();
-        if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println(this.nodeID + "NODEID,Phase:"+ ((PBFTVoteBlockTask) messageTask).getPhase()+ " From:" +messageTask.getFrom().getNodeID()+" To:"+ messageTask.getTo().getNodeID() + "Send CurrentTime Is" + (ScheduleTime + TransmissionDelay) + " No:" + messageTask.FragmentNo);
         for(int i = 2; i <= messageTask.TotalFragment; i++) {
             AbstractMessageTask messageTaskFragment = OriginMessageTask.clone();
             messageTaskFragment.FragmentSource = messageTask;
@@ -198,12 +194,13 @@ public abstract class End extends Node {
                 originPayload = 0;
             }
             messageTaskFragment.EndSendMessage(EndAvailableTransmissionTime.get(Priority), TransmissionDelay);// 第N个分片
+            if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("EndSend Phase:"+ ((PBFTVoteBlockTask) messageTaskFragment).getPhase()+ " From:" +messageTaskFragment.getFrom().getNodeID()+" To:"+ messageTaskFragment.getTo().getNodeID() + "Send CurrentTime Is" + messageTaskFragment.StartTime + " No:" + messageTaskFragment.FragmentNo);
             if(!SendedMessages.contains(messageTaskFragment)){
                 SendedMessages.add(messageTaskFragment);
             }else{
                 throw new IllegalArgumentException("Sended Messages already added");
             }
-            ((MPTCP)TheTCP).SEND_BytesInFlightAdapt(TheSPLabel, messageTask.Payload, (TCPMessageTask) messageTask);;// 记录发送量
+            ((MPTCP)TheTCP).SEND_BytesInFlightAdapt(TheSPLabel, messageTaskFragment.Payload, (TCPMessageTask) messageTaskFragment);;// 记录发送量
             // messageTaskFragment.goToNextRouteNode();
         }
     }
@@ -217,7 +214,9 @@ public abstract class End extends Node {
                 DebugSetMap.get(5).get(messageTask.to.getNodeID()).add(messageTask.FragmentNo);
             }
         }
-        if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println(this.nodeID + "NODEID,Phase:"+ ((PBFTVoteBlockTask) messageTask).getPhase()+ " From:" +messageTask.getFrom().getNodeID()+" To:"+ messageTask.getTo().getNodeID() + "Received CurrentTime Is" + getCurrentTime() + " No:" + messageTask.FragmentNo);
+        if(ENABLE_HOP_MEASURE)
+            if(messageTask instanceof PBFTVoteBlockTask)
+                HOPMEASURE_TEXT_FILE.println("End Received Phase:"+ ((PBFTVoteBlockTask) messageTask).getPhase()+ " From:" +messageTask.getFrom().getNodeID()+" To:"+ messageTask.getTo().getNodeID() + "Received CurrentTime Is" + getCurrentTime() + " No:" + messageTask.FragmentNo);
         //*TCP回传*//
         if(messageTask instanceof TCPMessageTask){
             ACKMessageTask ackMessageTask = new ACKMessageTask(messageTask.to, messageTask.from, (TCPMessageTask)messageTask);
@@ -225,20 +224,20 @@ public abstract class End extends Node {
             ackMessageTask.EndSendMessage(getCurrentTime(), 0);
             // System.out.println("The_RTO_Scheduled Remove: " + messageTask.from.getNodeID()
             //         + " TO:"+messageTask.getTo().getNodeID()+ " NO:"+messageTask.FragmentNo);
-            if(messageTask.from.getNodeID()==1&& messageTask.to.getNodeID()==9){
-                System.out.println("ACK CurrentTime:"+getCurrentTime()+" TCPMTU_NO:"+messageTask.FragmentNo);
-                // System.out.println("CurrentTime:"+getCurrentTime()+" TCPStart:"+TheMessageToACK.StartTime+" ACKStart:"+messageTask.StartTime
-                //         + " From:" + TheMessageToACK.from.getNodeID() + " To:" + TheMessageToACK.to.getNodeID());
-            }
+            // if(messageTask.from.getNodeID()==1&& messageTask.to.getNodeID()==9){
+            //     System.out.println("ACK CurrentTime:"+getCurrentTime()+" TCPMTU_NO:"+messageTask.FragmentNo);
+            //     // System.out.println("CurrentTime:"+getCurrentTime()+" TCPStart:"+TheMessageToACK.StartTime+" ACKStart:"+messageTask.StartTime
+            //     //         + " From:" + TheMessageToACK.from.getNodeID() + " To:" + TheMessageToACK.to.getNodeID());
+            // }
             removeTask(((TCPMessageTask) messageTask).The_RTO_Scheduled);
         }
         if(messageTask instanceof ACKMessageTask){
             TCPMessageTask TheMessageToACK = ((ACKMessageTask)messageTask).TheMessageToACK;
-            if(TheMessageToACK.from.getNodeID()==1&& TheMessageToACK.to.getNodeID()==9){
-                System.out.println("RECV ACK CurrentTime:"+getCurrentTime()+" TCPMTU_NO:"+TheMessageToACK.FragmentNo);
-                // System.out.println("CurrentTime:"+getCurrentTime()+" TCPStart:"+TheMessageToACK.StartTime+" ACKStart:"+messageTask.StartTime
-                //         + " From:" + TheMessageToACK.from.getNodeID() + " To:" + TheMessageToACK.to.getNodeID());
-            }
+            // if(TheMessageToACK.from.getNodeID()==1&& TheMessageToACK.to.getNodeID()==9){
+            //     System.out.println("RECV ACK CurrentTime:"+getCurrentTime()+" TCPMTU_NO:"+TheMessageToACK.FragmentNo);
+            //     // System.out.println("CurrentTime:"+getCurrentTime()+" TCPStart:"+TheMessageToACK.StartTime+" ACKStart:"+messageTask.StartTime
+            //     //         + " From:" + TheMessageToACK.from.getNodeID() + " To:" + TheMessageToACK.to.getNodeID());
+            // }
 
             MPTCP TheTCPToACK = (MPTCP) TheMessageToACK.connection;
             // System.out.println("Recv ACKMessageTask: " + messageTask.hashCode() + "ToACK：" + TheMessageToACK.hashCode());
@@ -278,8 +277,10 @@ public abstract class End extends Node {
                 SPLabel HBW_SPLabel = RPort2SPLabel2.get(HBW_LSP_ReceiverPort);
                 double TS_CWND = End2MPTCP.TheCCA.subflows.get(BE_SPLabel).cwnd;
                 double HBW_CWND = End2MPTCP.TheCCA.subflows.get(HBW_SPLabel).cwnd;
+                double TS_RWND = End2MPTCP.MPTCP_BytesInFlight.get(BE_SPLabel);
+                double HBW_RWND = End2MPTCP.MPTCP_BytesInFlight.get(HBW_SPLabel);
                 // System.out.println("HBW CWND:" + HBW_CWND + " TS_CWND:" + TS_CWND );
-                updateChart(TS_CWND, HBW_CWND);
+                updateChart(TS_CWND, HBW_CWND, TS_RWND, HBW_RWND);
             }
             // SO_SNDBUF 拥塞
             // TODO 拥塞控制
@@ -290,6 +291,9 @@ public abstract class End extends Node {
             //     System.out.println("1 to 2 Size:"+ MTUMessage.get(messageTask.FragmentSource).size());
             // }
             if(MTUMessage.get(messageTask.FragmentSource).size()==messageTask.TotalFragment){
+                if(messageTask.from.getNodeID()==1 && messageTask.to.getNodeID()==2 && messageTask instanceof PBFTVoteBlockTask){
+                    System.out.println("messageTask:"+ messageTask+ " Time:" + getCurrentTime());
+                }
                 MTUMessage.remove(messageTask.FragmentSource);
                 this.receiveMessage(messageTask.FragmentSource);
             }

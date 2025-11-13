@@ -21,22 +21,28 @@ public class RealTimeCwndChart extends JFrame {
 
     private static XYSeries series1; // 第一条线的数据
     private static XYSeries series2; // 第二条线的数据
+    private static XYSeries series3; // 第一条线的数据
+    private static XYSeries series4; // 第二条线的数据
 
     private static int iteration = 0; // 迭代计数
     // private static final int MAXITERATION = END_BLOCK_HEIGHT; // 迭代上限
-    private static final int MAXITERATION = 50000; // 迭代上限
+    private static final int MAXITERATION = 100000; // 迭代上限
 
 
     public RealTimeCwndChart() {
         super("Real-Time Line Chart Example");
 
         // 创建数据集
-        series1 = new XYSeries("LSP_TS");
-        series2 = new XYSeries("LSP_HBW");
+        series1 = new XYSeries("CWND_TS");
+        series2 = new XYSeries("CWND_HBW");
+        series3 = new XYSeries("RWND_TS");
+        series4 = new XYSeries("RWND_HBW");
 
         XYSeriesCollection dataset = new XYSeriesCollection();
         dataset.addSeries(series1);
         dataset.addSeries(series2);
+        dataset.addSeries(series3);
+        dataset.addSeries(series4);
 
 
         // 创建折线图
@@ -60,6 +66,8 @@ public class RealTimeCwndChart extends JFrame {
         XYLineAndShapeRenderer renderer = new XYLineAndShapeRenderer();
         renderer.setSeriesShapesVisible(0, false); // 第一条线不显示数据点形状
         renderer.setSeriesShapesVisible(1, false); // 第二条线不显示数据点形状
+        renderer.setSeriesShapesVisible(2, false); // 第一条线不显示数据点形状
+        renderer.setSeriesShapesVisible(3, false); // 第二条线不显示数据点形状
         plot.setRenderer(renderer);
 
         // 添加图表到窗口
@@ -69,10 +77,12 @@ public class RealTimeCwndChart extends JFrame {
     }
 
     // 更新图表中的数据点
-    public static void updateChart(double cwnd_TS, double cwnd_HBW) {
+    public static void updateChart(double cwnd_TS, double cwnd_HBW, double rwnd_TS, double rwnd_HBW) {
         // 添加新的数据点
         series1.add(iteration, cwnd_TS);
         series2.add(iteration, cwnd_HBW);
+        series3.add(iteration, rwnd_TS);
+        series4.add(iteration, rwnd_HBW);
 
 
         // 每次迭代增加

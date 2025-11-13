@@ -19,8 +19,6 @@ import TSNBlock.math.RealTimeCwndChart;
 import com.yourcompany.rl.RLEnvironmentServer;
 // import TSNBlock.math.AlgorithmTimePrediction.QueueingLengthPrediction;
 import TSNBlock.math.ExponentialProbablility;
-import TSNBlock.math.RealTimeLossLineChart;
-import TSNBlock.math.RealTimeMultiLossLineChart;
 import TSNBlock.math.ScheduleAlgorithms.SMR3SchedulingNoQueue;
 // import TSNBlock.math.ScheduleAlgorithms.SMR3SchedulingStable;
 import TSNBlock.node.node.*;
@@ -487,12 +485,12 @@ public class Main {
                 newNetDev.buildLink(end, 0, EndMTUTransmissionDelay);
             }else{
                 if(newNetDev.getNumConnection()==1){// 园区外网
-                    newNetDev.buildLink(end, (int) (DELAYBASELEVEL + generateLinkDelay(LINKDELAY_DISTRIBUTION) * TIMECONSTANT * DELAYCOEFFICIENT), EndMTUTransmissionDelay);
+                    newNetDev.buildLink(end, (int) (TERMINAL_DELAYBASELEVEL + generateLinkDelay(LINKDELAY_DISTRIBUTION) * TIMECONSTANT * DELAYCOEFFICIENT), EndMTUTransmissionDelay);
                 }else {// 园区内网
                     newNetDev.buildLink(end, 1, EndMTUTransmissionDelay);
                 }
             }
-            newNetDev.buildLink( end, (int) (DELAYBASELEVEL + generateLinkDelay(LINKDELAY_DISTRIBUTION) * TIMECONSTANT * DELAYCOEFFICIENT), EndMTUTransmissionDelay);
+            newNetDev.buildLink( end, (int) (TERMINAL_DELAYBASELEVEL + generateLinkDelay(LINKDELAY_DISTRIBUTION) * TIMECONSTANT * DELAYCOEFFICIENT), EndMTUTransmissionDelay);
             print_rout_add(end, regionID);
             if(regionSizeList.get(0)<=0){// 下一个区域Region
                 regionSizeList.remove(0);
@@ -895,7 +893,7 @@ public class Main {
                 neighbors.remove(netDevA);
                 for (NetDev netDevB : neighbors) {
                     if(!netDevA.getNeighbors().contains(netDevB)){
-                        netDevA.buildLink(netDevB, (int) (DELAYBASELEVEL + generateLinkDelay(NETDEV_LINKDELAY_DISTRIBUTION) * TIMECONSTANT * DELAYCOEFFICIENT), NetDevMTUTransmissionDelay);
+                        netDevA.buildLink(netDevB, (int) (TERMINAL_DELAYBASELEVEL + generateLinkDelay(NETDEV_LINKDELAY_DISTRIBUTION) * TIMECONSTANT * DELAYCOEFFICIENT), NetDevMTUTransmissionDelay);
                     }else{
                         System.out.println("neighboring, Size:" + SIMULATED_NET_DEVS.size());
                     }

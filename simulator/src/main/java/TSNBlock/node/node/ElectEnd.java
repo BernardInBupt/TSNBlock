@@ -85,15 +85,17 @@ public class ElectEnd extends End {
             NodeConsensus.put((Block)genesis, new HashMap<>());
             BlockConsensus.put((Block)genesis, 0L);
         }
-        End LeaderEnd = (End)this;
-        TCP End2TCP = ((EndRoutingTable)LeaderEnd.getRoutingTable()).TCPs.get(9);
-        MPTCP End2MPTCP = ((MPTCP)End2TCP);
-        Map<Integer, SPLabel> RPort2SPLabel = End2MPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port);
-        SPLabel TS_SPLabel = RPort2SPLabel.get(TS_LSP_ReceiverPort);
-        SPLabel HBW_SPLabel = RPort2SPLabel.get(HBW_LSP_ReceiverPort);
-        double TS_CWND = End2MPTCP.TheCCA.subflows.get(TS_SPLabel).cwnd;
-        double HBW_CWND = End2MPTCP.TheCCA.subflows.get(HBW_SPLabel).cwnd;
-        updateChart(TS_CWND, HBW_CWND, 0 , 0);
+
+        // End LeaderEnd = (End)this;
+        // TCP End2TCP = ((EndRoutingTable)LeaderEnd.getRoutingTable()).TCPs.get(9);
+        // MPTCP End2MPTCP = ((MPTCP)End2TCP);
+        // Map<Integer, SPLabel> RPort2SPLabel = End2MPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port);
+        // SPLabel TS_SPLabel = RPort2SPLabel.get(TS_LSP_ReceiverPort);
+        // SPLabel HBW_SPLabel = RPort2SPLabel.get(HBW_LSP_ReceiverPort);
+        // double TS_CWND = End2MPTCP.TheCCA.subflows.get(TS_SPLabel).cwnd;
+        // double HBW_CWND = End2MPTCP.TheCCA.subflows.get(HBW_SPLabel).cwnd;
+        // updateChart(TS_CWND, HBW_CWND, 0 , 0);
+
         makeFastPath(genesis, 1,null);
         if(Block_Consensus_Mode == "FIXED_INTERVAL"){
             long LeaderRaiseTime = getCurrentTime()+PBFTBlockInterval;

@@ -99,7 +99,7 @@ public class SimulationConfiguration {
     public static boolean ENABLE_RUNTASK_DEBUGGERLOG = true;// 执行任务
     public static boolean ENABLE_PUTTASK_DEBUGGERLOG = true;// 提起任务
     public static boolean ENABLE_CQF_DEBUGGERLOG = false;// CQF测试信息
-    public static boolean ENABLE_CQF_QUEUE_DEBUGGERLOG = false;// CQF输入输出转移时的队列信息
+    public static boolean ENABLE_CQF_QUEUE_DEBUGGERLOG = true;// CQF输入输出转移时的队列信息
     public static boolean ENABLE_CQF_WARNING = false;// 提起任务
     public static boolean ENABLE_HOP_MEASURE = true;// 比较调度和实际时间
     public static boolean ENABLE_End_Scheduling = false;// 节点实际发送时间
@@ -242,7 +242,7 @@ public class SimulationConfiguration {
      * The number of nodes participating in the blockchain network.
      */
     //TODO revert
-    public static int NUM_OF_NODES = 10;//00;//600;//800;//6000;
+    public static int NUM_OF_NODES = 5;//00;//600;//800;//6000;
     public static int L = 1;//主节点序号
     public static int NUM_OF_CANDIDATE = 8;//候选节点数
     public static int NUM_OF_MPLS_DEV = 4;//3LER+1CORE

@@ -172,7 +172,7 @@ public abstract class End extends Node {
             messageTask.Payload = originPayload;
             originPayload = 0;
         }
-        if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("EndSend Phase:"+ ((PBFTVoteBlockTask) messageTask).getPhase()+ " From:" +messageTask.getFrom().getNodeID()+" To:"+ messageTask.getTo().getNodeID() + "Send CurrentTime Is" + ScheduleTime + " No:" + messageTask.FragmentNo);
+        if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("EndSend Phase:"+ ((PBFTVoteBlockTask) messageTask).getPhase()+ " Message:" +messageTask  + "Send CurrentTime Is" + ScheduleTime + " No:" + messageTask.FragmentNo);
         messageTask.EndSendMessage(ScheduleTime, TransmissionDelay);// 第一个分片
         if(!SendedMessages.contains(messageTask)){
             SendedMessages.add(messageTask);
@@ -194,7 +194,7 @@ public abstract class End extends Node {
                 originPayload = 0;
             }
             messageTaskFragment.EndSendMessage(EndAvailableTransmissionTime.get(Priority), TransmissionDelay);// 第N个分片
-            if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("EndSend Phase:"+ ((PBFTVoteBlockTask) messageTaskFragment).getPhase()+ " From:" +messageTaskFragment.getFrom().getNodeID()+" To:"+ messageTaskFragment.getTo().getNodeID() + "Send CurrentTime Is" + messageTaskFragment.StartTime + " No:" + messageTaskFragment.FragmentNo);
+            if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("EndSend Phase:"+ ((PBFTVoteBlockTask) messageTaskFragment).getPhase()+ " Message:" +messageTaskFragment + "Send CurrentTime Is" + messageTaskFragment.StartTime + " No:" + messageTaskFragment.FragmentNo);
             if(!SendedMessages.contains(messageTaskFragment)){
                 SendedMessages.add(messageTaskFragment);
             }else{
@@ -216,7 +216,7 @@ public abstract class End extends Node {
         }
         if(ENABLE_HOP_MEASURE)
             if(messageTask instanceof PBFTVoteBlockTask)
-                HOPMEASURE_TEXT_FILE.println("End Received Phase:"+ ((PBFTVoteBlockTask) messageTask).getPhase()+ " From:" +messageTask.getFrom().getNodeID()+" To:"+ messageTask.getTo().getNodeID() + "Received CurrentTime Is" + getCurrentTime() + " No:" + messageTask.FragmentNo);
+                HOPMEASURE_TEXT_FILE.println("End Received Phase:"+ ((PBFTVoteBlockTask) messageTask).getPhase()+ " Message:" +messageTask + "Received CurrentTime Is" + getCurrentTime() + " No:" + messageTask.FragmentNo);
         //*TCP回传*//
         if(messageTask instanceof TCPMessageTask){
             ACKMessageTask ackMessageTask = new ACKMessageTask(messageTask.to, messageTask.from, (TCPMessageTask)messageTask);
@@ -266,22 +266,22 @@ public abstract class End extends Node {
             // System.out.println("Recv From: " + TheTCPToACK.Sender + " To: " + TheTCPToACK.Receiver + " SPLabel: " + AllocatedSPLabel  +" No:" + TheMessageToACK.FragmentNo + " Phase:" + ((PBFTVoteBlockTask)TheMessageToACK).getPhase());
             TheTCPToACK.ACK_BytesInFlightAdapt(AllocatedSPLabel, TheMessageToACK.Payload, TheMessageToACK);
             // ACK_BUFWindowControl(TheTCPToACK, TheMessageToACK.AllocatedSPLabel);
-            if(this.getNodeID() == L && TheMessageToACK.getTo().getNodeID() == 9){
-                End LeaderEnd = (End)this;
-                TCP End2TCP = ((EndRoutingTable)LeaderEnd.getRoutingTable()).TCPs.get(9);
-                MPTCP End2MPTCP = ((MPTCP)End2TCP);
-                Map<Integer, SPLabel> RPort2SPLabel1 = End2MPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port);
-                Map<Integer, SPLabel> RPort2SPLabel2 = End2MPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port + 1);
-                SPLabel BE_SPLabel = RPort2SPLabel1.get(HBW_LSP_ReceiverPort);
-                SPLabel TS_SPLabel = RPort2SPLabel1.get(TS_LSP_ReceiverPort);
-                SPLabel HBW_SPLabel = RPort2SPLabel2.get(HBW_LSP_ReceiverPort);
-                double TS_CWND = End2MPTCP.TheCCA.subflows.get(BE_SPLabel).cwnd;
-                double HBW_CWND = End2MPTCP.TheCCA.subflows.get(HBW_SPLabel).cwnd;
-                double TS_RWND = End2MPTCP.MPTCP_BytesInFlight.get(BE_SPLabel);
-                double HBW_RWND = End2MPTCP.MPTCP_BytesInFlight.get(HBW_SPLabel);
-                // System.out.println("HBW CWND:" + HBW_CWND + " TS_CWND:" + TS_CWND );
-                updateChart(TS_CWND, HBW_CWND, TS_RWND, HBW_RWND);
-            }
+            // if(this.getNodeID() == L && TheMessageToACK.getTo().getNodeID() == 9){
+            //     End LeaderEnd = (End)this;
+            //     TCP End2TCP = ((EndRoutingTable)LeaderEnd.getRoutingTable()).TCPs.get(9);
+            //     MPTCP End2MPTCP = ((MPTCP)End2TCP);
+            //     Map<Integer, SPLabel> RPort2SPLabel1 = End2MPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port);
+            //     Map<Integer, SPLabel> RPort2SPLabel2 = End2MPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port + 1);
+            //     SPLabel BE_SPLabel = RPort2SPLabel1.get(HBW_LSP_ReceiverPort);
+            //     SPLabel TS_SPLabel = RPort2SPLabel1.get(TS_LSP_ReceiverPort);
+            //     SPLabel HBW_SPLabel = RPort2SPLabel2.get(HBW_LSP_ReceiverPort);
+            //     double TS_CWND = End2MPTCP.TheCCA.subflows.get(BE_SPLabel).cwnd;
+            //     double HBW_CWND = End2MPTCP.TheCCA.subflows.get(HBW_SPLabel).cwnd;
+            //     double TS_RWND = End2MPTCP.MPTCP_BytesInFlight.get(BE_SPLabel);
+            //     double HBW_RWND = End2MPTCP.MPTCP_BytesInFlight.get(HBW_SPLabel);
+            //     // System.out.println("HBW CWND:" + HBW_CWND + " TS_CWND:" + TS_CWND );
+            //     updateChart(TS_CWND, HBW_CWND, TS_RWND, HBW_RWND);
+            // }
             // SO_SNDBUF 拥塞
             // TODO 拥塞控制
         }

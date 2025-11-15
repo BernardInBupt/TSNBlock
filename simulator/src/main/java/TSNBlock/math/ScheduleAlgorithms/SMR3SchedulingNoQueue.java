@@ -222,7 +222,7 @@ public class SMR3SchedulingNoQueue {
 			else {
 				throw new IllegalArgumentException("Error NODE Type");
 			}
-			if(ENABLE_HOP_MEASURE)System.out.println("Phase:"+ this.request.phase +"From:" + this.request.from.getNodeID() + "EndID: "+ thisNodeID+ " QueueTime:" + OutputQueueTime);
+			if(ENABLE_HOP_MEASURE)System.out.println("Request:"+ request + "No:" + request.FragmentNo + "RelayID: "+ thisNodeID+ " QueueTime:" + OutputQueueTime);
 			this.theCycleArrivalMap.put(this.thisNodeID, theCycleArrival);
 		}
 		/**

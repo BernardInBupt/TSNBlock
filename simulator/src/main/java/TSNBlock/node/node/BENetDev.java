@@ -110,7 +110,7 @@ public class BENetDev extends NetDev {
                     HOPMEASURE_TEXT_FILE.flush();
                 }
             }
-            HOPMEASURE_TEXT_FILE.println(this.nodeID + "NODEID,Phase:"+ ((PBFTVoteBlockTask) message).getPhase()+ " From:" +message.getFrom().getNodeID()+" To:"+ message.getTo().getNodeID() + " Received CurrentTime Is" + getCurrentTime() + " Schedule:" + ScheduledTime);
+            HOPMEASURE_TEXT_FILE.println(this.nodeID + "NODEID,Message:"+ message + " NO：" + message.FragmentNo + " Received CurrentTime Is" + getCurrentTime() + " Schedule:" + ScheduledTime);
 
         }
         putTask(new Scheduled_NetDev_en_Input_QueueTask(this, ReceptionDelay, getCurrentTime()+ReceptionDelay, message));
@@ -180,9 +180,6 @@ public class BENetDev extends NetDev {
                 reTransmission(message);
             } else {
                 processMessage(message);
-                if (ENABLE_HOP_MEASURE)
-                    DEBUGGER_TEXT_FILE.println("message EnInputQueue:" + message + "CurrentTime:" + getCurrentTime());
-
             }
         }
     }
@@ -277,6 +274,7 @@ public class BENetDev extends NetDev {
     public void doScheduledNetDevProcessTask(AbstractScheduledTask task){
         en_Output_QueueMessage(((Scheduled_NetDev_ProcessTask) task).messageTask);
         AvailableProcessThread ++;
+        // input队列基本不排队，这里只是保护
         if(!inputPortLogicQueue.isEmpty()){
             AbstractMessageTask scheduleMessage = scheduleMessage();// 下一个处理的数据包
             if(scheduleMessage != null){

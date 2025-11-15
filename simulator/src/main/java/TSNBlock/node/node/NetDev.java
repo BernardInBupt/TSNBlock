@@ -88,9 +88,9 @@ public abstract class NetDev extends Node {
             if(message.FragmentNo == message.TotalFragment){
                 int scheduletime = messageScheduled.get(((PBFTVoteBlockTask) message).getPhase()).get(message.getFrom().getNodeID()).get(message.getTo().getNodeID()).
                         get(this.nodeID);
-                HOPMEASURE_TEXT_FILE.println(this.nodeID + "NODEID,Phase:"+ ((PBFTVoteBlockTask) message).getPhase()+ " From:" +message.getFrom().getNodeID()+" To:"+ message.getTo().getNodeID() + "Send  CurrentTime Is" + getCurrentTime() + " Schedule:" + scheduletime);
+                HOPMEASURE_TEXT_FILE.println(this.nodeID + "NODEID,Message:"+ message + "NO:" + message.FragmentNo + "Send  CurrentTime Is" + getCurrentTime() + " Schedule:" + scheduletime);
             }else{
-                HOPMEASURE_TEXT_FILE.println(this.nodeID + "NODEID,Phase:"+ ((PBFTVoteBlockTask) message).getPhase()+ " From:" +message.getFrom().getNodeID()+" To:"+ message.getTo().getNodeID() + "Send  CurrentTime Is" + getCurrentTime() + " No:" + message.FragmentNo);
+                HOPMEASURE_TEXT_FILE.println(this.nodeID + "NODEID,Message:"+ message + "NO:" + message.FragmentNo + "Send  CurrentTime Is" + getCurrentTime());
             }
         }
         message.goToNextRouteNode();// 转发

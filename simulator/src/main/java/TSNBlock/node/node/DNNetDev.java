@@ -171,10 +171,10 @@ public class DNNetDev extends BENetDev {
                     putTask(new Scheduled_NetDev_de_CQF_QueueTask(this, (int) (CYCLE - getCurrentTime()%CYCLE), (CYCLE - getCurrentTime()%CYCLE) + getCurrentTime(), !oddCycleStatus ,message, false));// 奇数收偶数传
                     if(ENABLE_DEBBUGER_LOG)DEBUGGER_TEXT_FILE.println("Header Arrived dequeueMessage：" + message);
                     set_CQF_Odd_OutputStatus(0, true);
-                    if(ENABLE_CQF_QUEUE_DEBUGGERLOG)System.out.println("En Fire scheduledTime:" + getCurrentTime());
+                    if(ENABLE_CQF_QUEUE_DEBUGGERLOG)DEBUGGER_TEXT_FILE.println("En Fire scheduledTime:" + getCurrentTime());
                 }else{
                     outputPortLogicQueue.add(message);
-                    if(ENABLE_CQF_QUEUE_DEBUGGERLOG)System.out.println("En scheduledTime:" + getCurrentTime());
+                    if(ENABLE_CQF_QUEUE_DEBUGGERLOG)DEBUGGER_TEXT_FILE.println("En scheduledTime:" + getCurrentTime());
                 }
                 if(outputPortLogicQueueTwin.size()>MAXCQFQueueLength){
                     if(outputPortLogicQueue.size()>PORTQUEUELENGTHLIMIT){
@@ -182,7 +182,7 @@ public class DNNetDev extends BENetDev {
                     }
                     MAXCQFQueueLength = outputPortLogicQueue.size();
                 }
-                if(ENABLE_CQF_QUEUE_DEBUGGERLOG)System.out.println("EnOddQueue:" + outputPortLogicQueue.size());
+                if(ENABLE_CQF_QUEUE_DEBUGGERLOG)DEBUGGER_TEXT_FILE.println("EnOddQueue:" + outputPortLogicQueue.size());
             }
             else {
                 //congestion
@@ -198,10 +198,10 @@ public class DNNetDev extends BENetDev {
                     putTask(new Scheduled_NetDev_de_CQF_QueueTask(this, (int) (CYCLE - getCurrentTime()%CYCLE), (CYCLE - getCurrentTime()%CYCLE) + getCurrentTime(), !oddCycleStatus ,message ,false));
                     if(ENABLE_DEBBUGER_LOG)DEBUGGER_TEXT_FILE.println("Header Arrived dequeueMessage：" + message);
                     set_CQF_Even_OutputStatus(0, true);
-                    if(ENABLE_CQF_QUEUE_DEBUGGERLOG)System.out.println("En Fire scheduledTime Even:" + getCurrentTime());
+                    if(ENABLE_CQF_QUEUE_DEBUGGERLOG)DEBUGGER_TEXT_FILE.println("En Fire scheduledTime Even:" + getCurrentTime());
                  }else{
                     outputPortLogicQueueTwin.add(message);
-                    if(ENABLE_CQF_QUEUE_DEBUGGERLOG)System.out.println("En scheduledTime Even:" + getCurrentTime());
+                    if(ENABLE_CQF_QUEUE_DEBUGGERLOG)DEBUGGER_TEXT_FILE.println("En scheduledTime Even:" + getCurrentTime());
                 }
                 if(outputPortLogicQueueTwin.size()>MAXCQFQueueLength){
                     if(outputPortLogicQueueTwin.size()>PORTQUEUELENGTHLIMIT){
@@ -209,7 +209,7 @@ public class DNNetDev extends BENetDev {
                     }
                     MAXCQFQueueLength = outputPortLogicQueueTwin.size();
                 }
-                if(ENABLE_CQF_QUEUE_DEBUGGERLOG)System.out.println("EnEvenQueue:" + outputPortLogicQueueTwin.size());
+                if(ENABLE_CQF_QUEUE_DEBUGGERLOG)DEBUGGER_TEXT_FILE.println("EnEvenQueue:" + outputPortLogicQueueTwin.size());
             }
         }
     }
@@ -476,6 +476,7 @@ public class DNNetDev extends BENetDev {
 
         // 输入队列出队，CQF队列入队。之间隔着处理时延
         if(task instanceof Scheduled_NetDev_ProcessTask){
+            //
             doScheduledNetDevProcessTask(task);
             // enOutputQueueMessage(((Scheduled_NetDev_ProcessTask) task).messageTask);
             // AbstractMessageTask scheduleMessage = scheduleMessage(null);
@@ -653,9 +654,9 @@ public class DNNetDev extends BENetDev {
             if(message.FragmentNo == message.TotalFragment){
                 int scheduletime = messageScheduled.get(((PBFTVoteBlockTask) message).getPhase()).get(message.getFrom().getNodeID()).get(message.getTo().getNodeID()).
                         get(this.nodeID);
-                HOPMEASURE_TEXT_FILE.println(this.nodeID + "NODEID,Phase:"+ ((PBFTVoteBlockTask) message).getPhase()+ " From:" +message.getFrom().getNodeID()+" To:"+ message.getTo().getNodeID() + " Send CurrentTime Is" + getCurrentTime() + " Schedule:" + scheduletime);
+                HOPMEASURE_TEXT_FILE.println(this.nodeID + "NODEID,Message:"+ message + "NO:" + message.FragmentNo + " Send CurrentTime Is" + getCurrentTime() + " Schedule:" + scheduletime);
             }else{
-                HOPMEASURE_TEXT_FILE.println(this.nodeID + "NODEID,Phase:"+ ((PBFTVoteBlockTask) message).getPhase()+ " From:" +message.getFrom().getNodeID()+" To:"+ message.getTo().getNodeID() + "Send CurrentTime Is" + getCurrentTime() + " No:" + message.FragmentNo);
+                HOPMEASURE_TEXT_FILE.println(this.nodeID + "NODEID,Message:"+ message + "NO:" + message.FragmentNo + "Send CurrentTime Is" + getCurrentTime() + " No:" + message.FragmentNo);
             }
         }
         message.goToNextRouteNode();// 转发

@@ -252,8 +252,9 @@ public class ElectEnd extends End {
                 long ScheduledTime = RaiseTime + messageScheduled.get(phase).get(this.nodeID).get(ToNodeID).get(this.nodeID);
                 if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("From:" + nodeID + " To:"+ToNodeID + " ScheduledTime:"+messageScheduled.get(phase).get(this.nodeID).get(ToNodeID).get(this.nodeID)+" ScheduledTime:"+ScheduledTime);
                 if(ScheduledTime < EarliestStartTime){
-                    if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("Warn Time-OverTime ToNode:" + ToNodeID + "\tscheduledTime:" + ScheduledTime + "\tCurrentTime:" + getCurrentTime() + "\tMessage:" + message);
+                    if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("Warn Time-OverTime SendToNode:" + ToNodeID + "\tscheduledTime:" + ScheduledTime + "\tCurrentTime:" + getCurrentTime() + "\tMessage:" + message);
                     AddOverTimeTimes() ;
+                    HOPMEASURE_TEXT_FILE.flush();
                     ScheduledTime = EarliestStartTime;
                 }
                 while(AssignedEndTimeSlot.contains(ScheduledTime + SendShift)){
@@ -467,8 +468,10 @@ public class ElectEnd extends End {
                 int ScheduledTime = messageScheduled.get(((PBFTVoteBlockTask) message).getPhase()).get(message.getFrom().getNodeID()).get(message.getTo().getNodeID()).
                         get(this.nodeID);
                 if(ScheduledTime < (getCurrentTime() - ((PBFTVoteBlockTask) message).RaiseTime)){
-                    HOPMEASURE_TEXT_FILE.println("Warn Time-OverTime " + "Node:" + this.nodeID + "Received PBFTVoteBlockTask at" + ScheduledTime + "\tCurrentTime:" + getCurrentTime() + "\tMessage:"+message);
+                    HOPMEASURE_TEXT_FILE.println(" Warn Time-OverTime Phase:"+ ((PBFTVoteBlockTask) message).getPhase() + "Node:" + this.nodeID + "Received PBFTVoteBlockTask at" + ScheduledTime + "\tCurrentTime:" + getCurrentTime() + "\tMessage:"+message);
                     AddOverTimeTimes() ;
+                    DEBUGGER_TEXT_FILE.flush();
+                    HOPMEASURE_TEXT_FILE.flush();
                 }else{
                     HOPMEASURE_TEXT_FILE.println("Node:" + this.nodeID + "Received PBFTVoteBlockTask at" + ScheduledTime + "CurrentTime Is" + getCurrentTime()%PBFTBLOCKINTERVAL);
                 }

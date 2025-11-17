@@ -193,6 +193,7 @@ public abstract class AbstractMessageTask extends Task implements Cloneable {
    */
   public void run() {
     // if(selfNode == to){
+    // if(this.from.getNodeID()==1&&this.to.getNodeID()==2&&this.FragmentNo==70)
     if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("Run message:" + this + "current time:" + getCurrentTime() + "selfNode:" + selfNode.getNodeID() + "next ID:" + (next[selfNode.getNodeID() - 1][to.getNodeID() - 1]+1));
     DEBUGGER_TEXT_FILE.flush();
     // if(ENABLE_RUNTASK_DEBUGGERLOG)System.out.println("Run message:" + this + "current time:" + getCurrentTime() + "selfNode:" + selfNode.getNodeID() + "next ID:" + (next[selfNode.getNodeID() - 1][to.getNodeID() - 1]+1));
@@ -229,12 +230,14 @@ public abstract class AbstractMessageTask extends Task implements Cloneable {
       // System.out.println("MessageSP.SwitchingPath:" + MessageSP.SwitchingPath + "Code:"+MessageSP);
       this.selfNode = NODE_MAP.get(MessageSP.SwitchingPath.remove());
     }
-
-    if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("GotoSend message:" + this + "current time:" + getCurrentTime() + "sendNode:" + this.sendNode.getNodeID() + "selfNode:" + this.selfNode.getNodeID());
+    if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("GotoSend message:" + this.getClass() + ":" + this + "current time:" + getCurrentTime() + "sendNode:" + this.sendNode.getNodeID() + "selfNode:" + this.selfNode.getNodeID());
   }
-  public void EndSendMessage(long ScheduleTime, int TransmissionDelay){
-    this.StartTime = ScheduleTime;
-    putScheduledMesTask(this, ScheduleTime, TransmissionDelay);// 第一个分片
+  public void EndSendMessage(long AllocatedTime, int TransmissionDelay){
+    // if(AllocatedTime > getCurrentTime() + 500){
+    //   System.out.println("Pause");
+    // }
+    this.StartTime = AllocatedTime;
+    putScheduledMesTask(this, AllocatedTime, TransmissionDelay);// 第一个分片
   }
   @Override
   public AbstractMessageTask clone() {

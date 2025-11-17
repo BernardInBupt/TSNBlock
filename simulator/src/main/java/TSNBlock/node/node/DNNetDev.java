@@ -5,6 +5,7 @@ import TSNBlock.node.task.*;
 
 import java.util.*;
 
+import static TSNBlock.node.node.ElectEnd.AddOverTimeTimes;
 import static TSNBlock.node.node.End.messageScheduled;
 import static TSNBlock.node.routing.AbstractRoutingTable.next;
 
@@ -103,6 +104,9 @@ public class DNNetDev extends BENetDev {
             }
         }
         boolean oddCycleStatus = ((getCurrentTime()/CYCLE)%2 == 0);// 当前周期为奇周期吗？
+        if(ENABLE_HOP_MEASURE&&MESSAGESCHEDULEDMODE)if(message instanceof PBFTVoteBlockTask){
+            HOPMEASURE_TEXT_FILE.println(this.nodeID + "NODEID, Process Message:"+ message + " NO：" + message.FragmentNo + " EnCQF CurrentTime Is" + getCurrentTime() + " oddCycleStatus:"+oddCycleStatus);
+        }
         if(QUEUENETDEVMODE == "PRIVATE"){
             // int QueueIndex = ((NetDevCoreTable)this.routingTable).nodeMacPortMap.get(message.sendNode.getNodeID());
             // if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("message EnOutputQueue:"+ message + "CurrentTime:" + getCurrentTime());
@@ -214,16 +218,10 @@ public class DNNetDev extends BENetDev {
         }
     }
 
-    // do_S_de_CQF
+    // do_S_de_CQF 其实是空函数
     public void doScheduledNetDevdeCQFQueueTask(Scheduled_NetDev_de_CQF_QueueTask task){
         // int QueueIntoPortDelay = 0; // 假设CQF队列就是Output队列
         // putTask((new Scheduled_NetDev_de_Output_QueueTask(this, TransmissionDelay, scheduledTime, message)))
-        AbstractMessageTask message = task.messageTask;
-        if(DeBug_SET){
-            if(message.from.getNodeID()==1 && ((PBFTVoteBlockTask)message).getPhase() == 1){
-                DebugSetMap.get(2).get(message.to.getNodeID()).add(message.FragmentNo);
-            }
-        }
         doScheduledNetDevdeOutputQueueTask(task);
         // TODO  Private Mode
         // boolean oddCycleStatus = ((getCurrentTime()/CYCLE)%2 == 0);
@@ -355,9 +353,10 @@ public class DNNetDev extends BENetDev {
 
     }
     // do_S_de_Output
+    @Override
     public void doScheduledNetDevdeOutputQueueTask(AbstractScheduledTask task){
         AbstractMessageTask message = ((Scheduled_NetDev_de_CQF_QueueTask) task).messageTask;
-
+        if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("message DeOutputQueue:"+ message + "CurrentTime:" + getCurrentTime());
         if(DeBug_SET){
             if(message.from.getNodeID()==1 && ((PBFTVoteBlockTask)message).getPhase() == 1){
                 DebugSetMap.get(3).get(message.to.getNodeID()).add(message.FragmentNo);
@@ -365,7 +364,9 @@ public class DNNetDev extends BENetDev {
         }
         boolean oddCycleTransFlag = ((Scheduled_NetDev_de_CQF_QueueTask) task).OddCycleTransFlag;
         boolean oddCycleStatus = ((getCurrentTime()/CYCLE)%2 == 0);
-
+        if(ENABLE_HOP_MEASURE&&MESSAGESCHEDULEDMODE)if(message instanceof PBFTVoteBlockTask){
+            HOPMEASURE_TEXT_FILE.println(this.nodeID + "NODEID, Process Message:"+ message + " NO：" + message.FragmentNo + " DeOUTPUT CurrentTime Is" + getCurrentTime() + " oddCycleStatus:"+oddCycleStatus + " To:" + message.to.getNodeID());
+        }
         if(ENABLE_DEBBUGER_LOG)if(message.from.getNodeID()==2&&message.to.getNodeID()==1) {
             DEBUGGER_TEXT_FILE.println("selfNode:" + message.getSelfNode().getNodeID() + "next ID:" + (next[message.getSelfNode().getNodeID() - 1][message.to.getNodeID() - 1]+1));
         }
@@ -403,6 +404,7 @@ public class DNNetDev extends BENetDev {
             else{// 偶数周期的数据包触发拥塞
                 if(CQF_Odd_OutputStatus.get(0)==true){
                     if(Congestion_CQF_Odd_OutputStatus.get(0)==false){// 偶数周期的数据包拥塞，触发拥塞机制
+                        // 传输周期如果收到拥塞数据包，就启动拥塞触发机制
                         // TODO putTaskAbsoluteTime
                         putTask(new Scheduled_NetDev_de_CQF_QueueTask(this, (int) (CYCLE - getCurrentTime()%CYCLE), (CYCLE - getCurrentTime()%CYCLE) + getCurrentTime(), oddCycleTransFlag, message, true));
                         set_Congestion_CQF_Odd_OutputStatus(0,true);
@@ -441,6 +443,7 @@ public class DNNetDev extends BENetDev {
             else{// 奇数周期的数据包触发拥塞
                 if(CQF_Even_OutputStatus.get(0)==true){// 偶队列奇数出
                     if(Congestion_CQF_Even_OutputStatus.get(0)==false){// 奇数周期的数据包拥塞，触发拥塞机制:触发拥塞，不进行出队// 1,0
+                        // 传输周期如果收到拥塞数据包，就启动拥塞触发机制
                         putTask(new Scheduled_NetDev_de_CQF_QueueTask(this, (int) (CYCLE - getCurrentTime()%CYCLE), (CYCLE - getCurrentTime()%CYCLE) + getCurrentTime(), oddCycleTransFlag, message, true));
                         set_Congestion_CQF_Even_OutputStatus(0,true);
                         // System.out.println("Congestion Odd:" + task.scheduledTime);
@@ -466,26 +469,12 @@ public class DNNetDev extends BENetDev {
         // 输入队列入队
         if(task instanceof Scheduled_NetDev_en_Input_QueueTask){
             doScheduledNetDevenInputQueueTask((Scheduled_NetDev_en_Input_QueueTask)task);
-            // AbstractMessageTask message = ((Scheduled_NetDev_en_Input_QueueTask) task).messageTask;
-            // if(message.from.getNodeID()==2&&message.to.getNodeID()==1) {
-            //     DEBUGGER_TEXT_FILE.println("selfNode:" + message.getSelfNode().getNodeID() + "next ID:" + (next[message.getSelfNode().getNodeID() - 1][message.to.getNodeID() - 1]+1));
-            // }
-            // enInputQueueMessage(((Scheduled_NetDev_en_Input_QueueTask) task).messageTask);
             return;
         }
 
         // 输入队列出队，CQF队列入队。之间隔着处理时延
         if(task instanceof Scheduled_NetDev_ProcessTask){
-            //
             doScheduledNetDevProcessTask(task);
-            // enOutputQueueMessage(((Scheduled_NetDev_ProcessTask) task).messageTask);
-            // AbstractMessageTask scheduleMessage = scheduleMessage(null);
-            // if(scheduleMessage==null){
-            //     setProcessStatus(false);
-            // }
-            // else{
-            //     processMessage(scheduleMessage);
-            // }
             return;
         }
 
@@ -495,12 +484,12 @@ public class DNNetDev extends BENetDev {
             return;
         }
 
-        //* deOutputQueue();
+        //* doScheduledNetDevdeCQFQueueTask(){deOutputQueue()};
         // 输出队列出队
-        if(task instanceof Scheduled_NetDev_de_Output_QueueTask){
-            doScheduledNetDevdeOutputQueueTask(task);
-            return;
-        }
+        // if(task instanceof Scheduled_NetDev_de_Output_QueueTask){
+        //     doScheduledNetDevdeOutputQueueTask(task);
+        //     return;
+        // }
     }
     /**
      * 调度抢占 Preempting
@@ -551,7 +540,7 @@ public class DNNetDev extends BENetDev {
                 if(ScheduleOddFlag != oddCycleStatus){
                     ScheduleTime = (CYCLE - ScheduleTime%CYCLE) + ScheduleTime;// 下一个周期
                 }
-                if(ENABLE_CQF_QUEUE_DEBUGGERLOG)System.out.println("oddCycleStatus: " + oddCycleStatus + "PortID: " + PortID + " ScheduleTime: " + ScheduleTime);
+                if(ENABLE_CQF_QUEUE_DEBUGGERLOG)HOPMEASURE_TEXT_FILE.println("oddCycleStatus: " + oddCycleStatus + "PortID: " + PortID + " ScheduleTime: " + ScheduleTime);
                 putTaskAbsoluteTime((new Scheduled_NetDev_de_CQF_QueueTask(this, -1, ScheduleTime, oddCycleStatus ,scheduleMessage, false)),
                         ScheduleTime);
                 DeQueueTasks.add(scheduleTask);
@@ -588,8 +577,10 @@ public class DNNetDev extends BENetDev {
                         ScheduleTime);
                 DeQueueMessages.add(scheduleMessage);
             }
+            // 端口连接数
+            Set<ID_IDInterface> InterfacesUsed = new HashSet<>(((NetDevCoreTable)this.routingTable).ID_IDInterface2SimplexLink.keySet());
             // 所有端口都在发送，不需要再检查
-            if(SerialStatus.size()==((NetDevCoreTable)this.routingTable).nodeMacPortMap.keySet().size()){
+            if(SerialStatus.size()==InterfacesUsed.size()){
                 break;
             }
         }
@@ -627,6 +618,20 @@ public class DNNetDev extends BENetDev {
         return LogicQueue.size() == 0;
     }
     public void sendMessage(AbstractMessageTask message, boolean oddCycleStatus) {
+        if(ENABLE_HOP_MEASURE&&MESSAGESCHEDULEDMODE)if(message instanceof PBFTVoteBlockTask){
+            int ScheduledTime = messageScheduled.get(((PBFTVoteBlockTask) message).getPhase()).get(message.getFrom().getNodeID()).get(message.getTo().getNodeID()).
+                    get(this.nodeID);
+            if(ScheduledTime < (getCurrentTime() - ((PBFTVoteBlockTask) message).RaiseTime)){
+                if(((PBFTVoteBlockTask) message).getPhase()==2){
+                    HOPMEASURE_TEXT_FILE.println(" Warn Time-OverTime Phase:"+ ((PBFTVoteBlockTask) message).getPhase() + "Node:" + this.nodeID + "Send PBFTVoteBlockTask at" + ScheduledTime + "\tCurrentTime:" + getCurrentTime() + "\tMessage:"+message);
+                    AddOverTimeTimes() ;
+                    DEBUGGER_TEXT_FILE.flush();
+                    HOPMEASURE_TEXT_FILE.flush();
+                }
+            }
+            HOPMEASURE_TEXT_FILE.println(this.nodeID + "NODEID,Message:"+ message + " NO：" + message.FragmentNo + " Received CurrentTime Is" + getCurrentTime() + " Schedule:" + ScheduledTime);
+
+        }
         int nextNodeID = getNextRouteNodeID(this.nodeID, message.to.nodeID);
         int TransmissionDelay = (int) ((double)message.getLength()/BANDWIDTH);
         if(message.FragmentFlag == true){

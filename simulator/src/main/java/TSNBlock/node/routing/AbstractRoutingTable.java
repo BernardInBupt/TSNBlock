@@ -42,7 +42,7 @@ public abstract class AbstractRoutingTable {
       this.InterfaceOut = InterfaceOut;
     }
   }
-  // (ID, IDInterface)接入的节点id与节点Interface的标识组
+  // (ID, IDInterface)接入的节点id与接入节点Interface的标识组
   public static class ID_IDInterface{ //
     public int ID;
     public int Interface;

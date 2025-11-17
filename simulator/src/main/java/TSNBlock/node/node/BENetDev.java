@@ -99,20 +99,7 @@ public class BENetDev extends NetDev {
         //         ReceptionDelay = NetDevMTUTransmissionDelay;
         //     }
         // }
-        if(ENABLE_HOP_MEASURE&&MESSAGESCHEDULEDMODE)if(message instanceof PBFTVoteBlockTask){
-            int ScheduledTime = messageScheduled.get(((PBFTVoteBlockTask) message).getPhase()).get(message.getFrom().getNodeID()).get(message.getTo().getNodeID()).
-                    get(this.nodeID);
-            if(ScheduledTime < (getCurrentTime() - ((PBFTVoteBlockTask) message).RaiseTime)){
-                if(((PBFTVoteBlockTask) message).getPhase()!=1){
-                    HOPMEASURE_TEXT_FILE.println(" Warn Time-OverTime Phase:"+ ((PBFTVoteBlockTask) message).getPhase() + "Node:" + this.nodeID + "Received PBFTVoteBlockTask at" + ScheduledTime + "\tCurrentTime:" + getCurrentTime() + "\tMessage:"+message);
-                    AddOverTimeTimes() ;
-                    DEBUGGER_TEXT_FILE.flush();
-                    HOPMEASURE_TEXT_FILE.flush();
-                }
-            }
-            HOPMEASURE_TEXT_FILE.println(this.nodeID + "NODEID,Message:"+ message + " NO：" + message.FragmentNo + " Received CurrentTime Is" + getCurrentTime() + " Schedule:" + ScheduledTime);
 
-        }
         putTask(new Scheduled_NetDev_en_Input_QueueTask(this, ReceptionDelay, getCurrentTime()+ReceptionDelay, message));
     }
     public void doScheduledNetDevenInputQueueTask(Scheduled_NetDev_en_Input_QueueTask task){
@@ -222,6 +209,9 @@ public class BENetDev extends NetDev {
      * @param message the message
      */
     public void processMessage(AbstractMessageTask message) {
+        if(ENABLE_HOP_MEASURE&&MESSAGESCHEDULEDMODE)if(message instanceof PBFTVoteBlockTask){
+            HOPMEASURE_TEXT_FILE.println(this.nodeID + "NODEID, Process Message:"+ message + " NO：" + message.FragmentNo + " Process CurrentTime Is" + getCurrentTime());
+        }
         if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("message DeInputQueue:"+ message + "CurrentTime:" + getCurrentTime());
         // // 代码1 该代码有高概率冒险
         // int ProcessNum = 0;

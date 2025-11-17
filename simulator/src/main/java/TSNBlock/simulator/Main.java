@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// 10节点稳定版本1.3
+// 10节点稳定版本1.40 TODO调度需要考虑收到第一阶段的包
 package TSNBlock.simulator;
 import TSNBlock.math.RealTimeCwndChart;
 import com.yourcompany.rl.RLEnvironmentServer;

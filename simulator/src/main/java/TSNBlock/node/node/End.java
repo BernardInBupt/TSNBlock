@@ -17,6 +17,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import static TSNBlock.math.RealTimeCwndChart.updateChart;
+import static TSNBlock.node.node.ElectEnd.AddOverTimeTimes;
 import static TSNBlock.settings.SimulationConfiguration.*;
 import static TSNBlock.simulator.Main.*;
 import static TSNBlock.simulator.Timer.*;
@@ -149,20 +150,26 @@ public abstract class End extends Node {
      * 按MTU发送数据
      * TODO Delay
      */
-    public void sendDataFragment(TCP TheTCP, SPLabel TheSPLabel, AbstractMessageTask messageTask, long FragementTime) {
+    public void sendDataFragment(TCP TheTCP, SPLabel TheSPLabel, AbstractMessageTask messageTask, long ScheduleTime) {
         //Fragment Data
         int originPayload = messageTask.Payload;
         messageTask.FragmentFlag = true;
         messageTask.TotalFragment = (int) Math.ceil((double) messageTask.Payload / MSS);
         int TransmissionDelay = EndMTUTransmissionDelay;
-        long ScheduleTime = FragementTime;
+        long AllocatedTime = ScheduleTime;
         // 如果安排时间不能传输，则修改调度时间
         int Priority = TheSPLabel.SenderInterface;
-        if(EndAvailableTransmissionTime.get(Priority) > ScheduleTime){
-            ScheduleTime = EndAvailableTransmissionTime.get(Priority);
+        if(EndAvailableTransmissionTime.get(Priority) > AllocatedTime){
+            if(((PBFTVoteBlockTask) messageTask).getPhase()!=1){
+                HOPMEASURE_TEXT_FILE.println("Warn Time-OverTime Phase:"+ ((PBFTVoteBlockTask) messageTask).getPhase() + "Node:" + this.nodeID + "EndSend  PBFTVoteBlockTask at" + AllocatedTime + "\tCurrentTime:" + getCurrentTime() + "\tMessage:"+messageTask);
+                AddOverTimeTimes() ;
+                DEBUGGER_TEXT_FILE.flush();
+                HOPMEASURE_TEXT_FILE.flush();
+            }
+            AllocatedTime = EndAvailableTransmissionTime.get(Priority);
             EndAvailableTransmissionTime.put(Priority, EndAvailableTransmissionTime.get(Priority) + EndMTUTransmissionDelay);
         }else{
-            EndAvailableTransmissionTime.put(Priority, ScheduleTime);
+            EndAvailableTransmissionTime.put(Priority, AllocatedTime);
         }
         // TODO Payload改为final
         if(messageTask.Payload > MSS){
@@ -172,8 +179,21 @@ public abstract class End extends Node {
             messageTask.Payload = originPayload;
             originPayload = 0;
         }
-        if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("EndSend Phase:"+ ((PBFTVoteBlockTask) messageTask).getPhase()+ " Message:" +messageTask  + "Send CurrentTime Is" + ScheduleTime + " No:" + messageTask.FragmentNo);
-        messageTask.EndSendMessage(ScheduleTime, TransmissionDelay);// 第一个分片
+        messageTask.EndSendMessage(AllocatedTime, TransmissionDelay);// 第一个分片
+        if(ENABLE_HOP_MEASURE){
+            int ScheduledTime = messageScheduled.get(((PBFTVoteBlockTask) messageTask).getPhase()).get(messageTask.getFrom().getNodeID()).get(messageTask.getTo().getNodeID()).
+                    get(this.nodeID);
+            if(ScheduledTime < (getCurrentTime() - ((PBFTVoteBlockTask) messageTask).RaiseTime)){
+                if(((PBFTVoteBlockTask) messageTask).getPhase()!=1){
+                    HOPMEASURE_TEXT_FILE.println("Warn Time-OverTime Phase:"+ ((PBFTVoteBlockTask) messageTask).getPhase() + "Node:" + this.nodeID + "EndSend  PBFTVoteBlockTask at" + ScheduledTime + "\tCurrentTime:" + getCurrentTime() + "\tMessage:"+messageTask);
+                    AddOverTimeTimes() ;
+                    DEBUGGER_TEXT_FILE.flush();
+                    HOPMEASURE_TEXT_FILE.flush();
+                }
+            }else{
+                HOPMEASURE_TEXT_FILE.println("EndSend Phase:"+ ((PBFTVoteBlockTask) messageTask).getPhase()+ " Message:" +messageTask + "EndSend  PBFTVoteBlockTask at" + ScheduledTime + "Send StartTime Is" + messageTask.StartTime + " No:" + messageTask.FragmentNo);
+            }
+        }
         if(!SendedMessages.contains(messageTask)){
             SendedMessages.add(messageTask);
         }else{
@@ -193,8 +213,9 @@ public abstract class End extends Node {
                 messageTaskFragment.Payload = originPayload;
                 originPayload = 0;
             }
-            messageTaskFragment.EndSendMessage(EndAvailableTransmissionTime.get(Priority), TransmissionDelay);// 第N个分片
-            if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("EndSend Phase:"+ ((PBFTVoteBlockTask) messageTaskFragment).getPhase()+ " Message:" +messageTaskFragment + "Send CurrentTime Is" + messageTaskFragment.StartTime + " No:" + messageTaskFragment.FragmentNo);
+            AllocatedTime = EndAvailableTransmissionTime.get(Priority);
+            messageTaskFragment.EndSendMessage(AllocatedTime, TransmissionDelay);// 第N个分片
+            if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("EndSend Phase:"+ ((PBFTVoteBlockTask) messageTaskFragment).getPhase()+ " Message:" +messageTaskFragment + "Send StartTime Is" + messageTaskFragment.StartTime + " No:" + messageTaskFragment.FragmentNo);
             if(!SendedMessages.contains(messageTaskFragment)){
                 SendedMessages.add(messageTaskFragment);
             }else{

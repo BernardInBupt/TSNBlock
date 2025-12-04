@@ -9,7 +9,8 @@ import static TSNBlock.settings.SimulationConfiguration.MSS;
 import static TSNBlock.settings.SimulationConfiguration.RTT_SAMPLE_NUM;
 
 // 参考文章 2012年 Delay-based Congestion Control for Multipath TCP
-// L最小 Path 是 接着，是子流r， Flow是端到端下的总路径，s
+// L最小 链路 ，接着是子流r Path ，最大是端到端下的总路径s Flow
+// 三者不是递进，多个r构成s，而r虽然由多个l构成，但不是并行，而是串联
 public class wVegasMPTCPCCA{
 	public enum wVegasMode {
 		RATE_BASED,        // 基于速率的 wVegas (理论公式 19)曾经认为有，后来认为是误解，故弃用该模式

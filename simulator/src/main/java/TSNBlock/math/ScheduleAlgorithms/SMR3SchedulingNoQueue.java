@@ -57,6 +57,8 @@ public class SMR3SchedulingNoQueue {
 	private static final Map<Integer, PriorityQueue<Request>> PhaseQueue = new HashMap<>();// 将从端点发送的发送请求 NodeID - Queue
 	private static final PriorityQueue<SchedulingRequest> ToScheduleRequests = new PriorityQueue<>();// 还没调度的请求
 	private static final PriorityQueue<SchedulingRequest> SchedulingRequests = new PriorityQueue<>();// 正在安排调度的请求
+	private static final Set<Integer> CommitWaitQueue = new HashSet<>();// Commit阶段因为PP消息未收到导致的等待而产生的待发送队列 NodeID
+
 
 
 	private static final Queue<Request> ScheduledRequestQueue = new LinkedList<>();
@@ -666,30 +668,24 @@ public class SMR3SchedulingNoQueue {
 							if(TransmittingRequests.get(sr.request.FragmentSource).size() == sr.request.TotalFragment){
 								System.out.println("Request:"+sr.request + "CompletedTime:" + sr.TimePoint);
 								TransmittingRequests.remove(sr.request.FragmentSource);
-								if(sr.request.phase == 1){
+								if(sr.request.phase == 1){// 收到 PP
 									List<End> endList = new ArrayList<>(sr.request.to.getPeers());
 									Collections.sort(endList);
-									for(End neighbor:endList){
+									for(End neighbor:endList) {
 										int priority = INF;
-										if(QUEUEPREDICTMODE || PRIORITY_MODE){
+										if (QUEUEPREDICTMODE || PRIORITY_MODE) {
 											priority = currentSolution_ForSchedule.MessageList.indexOf(new messageFlow(sr.request.to.getNodeID(), neighbor.getNodeID(), 2));
 										}
-										Request NewREQUEST = new Request((sr.request.to), neighbor, 2, DATA_SIZE_P, sr.request.completeTime , -1, getDistance(sr.request.to, neighbor),priority);
+										Request NewREQUEST = new Request((sr.request.to), neighbor, 2, DATA_SIZE_P, sr.request.completeTime, -1, getDistance(sr.request.to, neighbor), priority);
 										PhaseQueue.get(sr.request.to.getNodeID()).add(NewREQUEST);
 										ReSetEarliestTransTime(sr.request.to.getNodeID(), 0, true);
 									}
-								}else if(sr.request.phase == 2){
-									VoteCountP.put(sr.request.to.getNodeID(), VoteCountP.get(sr.request.to.getNodeID())+1 );
-									VoteP.get(sr.request.to.getNodeID()).add(sr.request.completeTime);
-									if(VoteCountP.get(sr.request.to.getNodeID()) == NUM_OF_NODES - 2){
+									if(!CommitWaitQueue.contains(sr.request.to.getNodeID())) {
+										System.out.println("1ADD:" + sr.request.to.getNodeID());
+										CommitWaitQueue.add(sr.request.to.getNodeID());
+									}
+									else {
 										Collections.sort(VoteP.get(sr.request.to.getNodeID()));
-										int StartTime = VoteP.get(sr.request.to.getNodeID()).get(((int)Math.floor(((NUM_OF_NODES-1)/3.0))*2-1)-1);//VoteP的值是list所以要减一才能获得对应索引的值 收到2f-1个即可
-										int L = 1;
-										if(sr.request.to.getNodeID() == L){
-											StartTime = VoteP.get(sr.request.to.getNodeID()).get(((int)Math.floor(((NUM_OF_NODES-1)/3.0))*2)-1);//主节点收到2f个
-										}
-										List<End> endList = new ArrayList<>(sr.request.to.getPeers());
-										Collections.sort(endList);
 										for(End neighbor:endList){
 											int priority = INF;
 											if(QUEUEPREDICTMODE || PRIORITY_MODE){
@@ -700,8 +696,37 @@ public class SMR3SchedulingNoQueue {
 											PhaseQueue.get(sr.request.to.getNodeID()).add(NewREQUEST);
 											ReSetEarliestTransTime(sr.request.to.getNodeID(), 0, true);
 										}
+										System.out.println("sr.request.to.getNodeID():" + sr.request.to.getNodeID());
 									}
-								}else if(sr.request.phase == 3){
+
+								}else if(sr.request.phase == 2){// 收到 Prepare
+									VoteCountP.put(sr.request.to.getNodeID(), VoteCountP.get(sr.request.to.getNodeID())+1);
+									VoteP.get(sr.request.to.getNodeID()).add(sr.request.completeTime);
+									if(VoteCountP.get(sr.request.to.getNodeID()) == NUM_OF_NODES - 2){
+										if(CommitWaitQueue.contains(sr.request.to.getNodeID())||sr.request.to.getNodeID() == L){
+											Collections.sort(VoteP.get(sr.request.to.getNodeID()));
+											int StartTime = VoteP.get(sr.request.to.getNodeID()).get(((int)Math.floor(((NUM_OF_NODES-1)/3.0))*2-1)-1);//VoteP的值是list所以要减一才能获得对应索引的值 收到2f-1个即可
+											int L = 1;
+											if(sr.request.to.getNodeID() == L){
+												StartTime = VoteP.get(sr.request.to.getNodeID()).get(((int)Math.floor(((NUM_OF_NODES-1)/3.0))*2)-1);//主节点收到2f个
+											}
+											List<End> endList = new ArrayList<>(sr.request.to.getPeers());
+											Collections.sort(endList);
+											for(End neighbor:endList){
+												int priority = INF;
+												if(QUEUEPREDICTMODE || PRIORITY_MODE){
+													priority = currentSolution_ForSchedule.MessageList.indexOf(new messageFlow(sr.request.to.getNodeID(), neighbor.getNodeID(), 3));
+												}
+												Request NewREQUEST = new Request((sr.request.to), neighbor, 3, DATA_SIZE_C, StartTime , -1, getDistance(sr.request.to, neighbor),
+														priority);
+												PhaseQueue.get(sr.request.to.getNodeID()).add(NewREQUEST);
+												ReSetEarliestTransTime(sr.request.to.getNodeID(), 0, true);
+											}
+										}else{
+											CommitWaitQueue.add(sr.request.to.getNodeID());
+										}
+									}
+								}else if(sr.request.phase == 3){// 收到 Commit
 									VoteCountC.put(sr.request.to.getNodeID(), VoteCountC.get(sr.request.to.getNodeID())+1 );
 									VoteC.get(sr.request.to.getNodeID()).add(sr.request.completeTime);
 

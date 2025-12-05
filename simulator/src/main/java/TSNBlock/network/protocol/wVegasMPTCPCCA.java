@@ -25,8 +25,8 @@ public class wVegasMPTCPCCA{
 
 		// wVegas 参数
 		public double weight;          // 子流权重 k_s,r
-		public double totalAlpha_r;      // MPTCP 连接的总
-		public double totalAlpha_w;       // MPTCP 连接的总  (仅用于 Window-based)
+		public double totalAlpha_r;      // MPTCP 连接的总Alpha
+		public double totalAlpha_w;       // MPTCP 连接的总   弃用
 		public double alpha_r = 2;         // 子流的加权 Alpha_r
 		public double equilibrium_rate = 0;// 平衡速率
 		public int queue_delay = 0;// 预估排队时间
@@ -92,11 +92,16 @@ public class wVegasMPTCPCCA{
 		subflows.put(id, new SubflowState(id, initialCwnd, baseRTT,
 				WVEGAS_TOTAL_ALPHA, WVEGAS_TOTAL_BETA, initialWeight));
 	}
-
+	// public void initCWND(){
+	// 	double CWND_INIT = WVEGAS_TOTAL_ALPHA *
+	// 	for (SPLabel id : subflows.keySet()) {
+	// 		subflows.get(id).cwnd =
+	// 	}
+	// }
 	/**
 	 * MPTCP wVegas 拥塞控制的主入口，在每个 ACK 到达时触发
 	 */
-	public void onAckEvent(SPLabel subflowId, int measuredRTT) {
+	public void onAckEvent(SPLabel subflowId, int measuredRTT, boolean DebuggerLogFlag) {
 		SubflowState state = subflows.get(subflowId);
 		if (state == null) throw new IllegalArgumentException("subflowId " + subflowId + " not found");
 		// average RTT estimated in the last round
@@ -126,7 +131,7 @@ public class wVegasMPTCPCCA{
 			state.queue_delay = 0;
 		}
 		state.cwnd = Math.max(2 * MSS, state.cwnd);
-		// System.out.printf("CWND -> %.2f B, Weight=%.3f%n", state.cwnd, state.weight);
+		if(DebuggerLogFlag) System.out.printf("CWND -> %.2f B, Weight=%.3f, SPLabel=%s%n", state.cwnd, state.weight,subflowId.toString());
 	}
 	// MD (拥塞)
 	public void LossPacketEvent(SPLabel subflowId){
@@ -197,10 +202,10 @@ public class wVegasMPTCPCCA{
 
 		System.out.println("\n=== 模式二：WINDOW_BASED ===");
 		// B: 此时 CWND 较小，假设 RTT 恢复到 200ms (空闲) -> Diff ≈ 0 < Alpha_r
-		cca.onAckEvent(SP_BE, 200);
+		cca.onAckEvent(SP_BE, 200, false);
 
 		// A: 此时 CWND 较大，假设 RTT 增加到 80ms (拥塞) -> Diff > Beta_r
-		cca.onAckEvent(SP_TS, 80);
+		cca.onAckEvent(SP_TS, 80, false);
 	}
 }
 

@@ -85,17 +85,6 @@ public class ElectEnd extends End {
             NodeConsensus.put((Block)genesis, new HashMap<>());
             BlockConsensus.put((Block)genesis, 0L);
         }
-
-        // End LeaderEnd = (End)this;
-        // TCP End2TCP = ((EndRoutingTable)LeaderEnd.getRoutingTable()).TCPs.get(9);
-        // MPTCP End2MPTCP = ((MPTCP)End2TCP);
-        // Map<Integer, SPLabel> RPort2SPLabel = End2MPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port);
-        // SPLabel TS_SPLabel = RPort2SPLabel.get(TS_LSP_ReceiverPort);
-        // SPLabel HBW_SPLabel = RPort2SPLabel.get(HBW_LSP_ReceiverPort);
-        // double TS_CWND = End2MPTCP.TheCCA.subflows.get(TS_SPLabel).cwnd;
-        // double HBW_CWND = End2MPTCP.TheCCA.subflows.get(HBW_SPLabel).cwnd;
-        // updateChart(TS_CWND, HBW_CWND, 0 , 0);
-
         makeFastPath(genesis, 1,null);
         if(Block_Consensus_Mode == "FIXED_INTERVAL"){
             long LeaderRaiseTime = getCurrentTime()+PBFTBlockInterval;
@@ -171,15 +160,6 @@ public class ElectEnd extends End {
             NodeConsensus.put((Block)createdBlock, new HashMap<>());
             BlockConsensus.put((Block)createdBlock, 0L);
         }
-        // End LeaderEnd = (End)this;
-        // TCP End2TCP = ((EndRoutingTable)LeaderEnd.getRoutingTable()).TCPs.get(9);
-        // MPTCP End2MPTCP = ((MPTCP)End2TCP);
-        // Map<Integer, SPLabel> RPort2SPLabel = End2MPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port);
-        // SPLabel TS_SPLabel = RPort2SPLabel.get(TS_LSP_ReceiverPort);
-        // SPLabel HBW_SPLabel = RPort2SPLabel.get(HBW_LSP_ReceiverPort);
-        // double TS_CWND = End2MPTCP.TheCCA.subflows.get(TS_SPLabel).cwnd;
-        // double HBW_CWND = End2MPTCP.TheCCA.subflows.get(HBW_SPLabel).cwnd;
-        // updateChart(TS_CWND, HBW_CWND);
         makeFastPath(createdBlock, 1,null);
     }
 
@@ -254,7 +234,7 @@ public class ElectEnd extends End {
                 if(ScheduledTime < EarliestStartTime){
                     if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("Warn Time-OverTime SendToNode:" + ToNodeID + "\tscheduledTime:" + ScheduledTime + "\tCurrentTime:" + getCurrentTime() + "\tMessage:" + message);
                     AddOverTimeTimes() ;
-                    HOPMEASURE_TEXT_FILE.flush();
+                    if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.flush();
                     ScheduledTime = EarliestStartTime;
                 }
                 while(AssignedEndTimeSlot.contains(ScheduledTime + SendShift)){
@@ -339,16 +319,14 @@ public class ElectEnd extends End {
      * @param phase the phase number, 1 as pre-prepare, 2 as prepare, 3 as commit
      */
     private void countTheVote(PBFTVoteTask Vote, Integer phase){
-        // System.out.println("Node:"+this.nodeID+" Phase:"+phase);
-        // System.out.println("theVoteCount:"+this.theVoteCount+" Vote:"+Vote);
-        // System.out.println(" Vote.GetBlock():"+Vote.getBlock());
-        theVoteCount.get(Vote.getBlock()).put(phase, theVoteCount.get(Vote.getBlock()).get(phase)+1);//记票加一
-        if(ENABLE_DEBBUGER_LOG)if(nodeID == 1)DEBUGGER_TEXT_FILE.println("NodeID:"+nodeID+"phase:"+phase+"VoteCount:"+theVoteCount.get(Vote.getBlock()).get(phase));
+        // System.out.println(" Vote.GetBlock():"+Vote.getBlock() + "Node:"+this.nodeID+" Phase:"+phase +"theVoteCount:"+this.theVoteCount+" Vote:"+Vote);
+        this.theVoteCount.get(Vote.getBlock()).put(phase, this.theVoteCount.get(Vote.getBlock()).get(phase)+1);//记票加一
+        if(ENABLE_DEBBUGER_LOG)if(nodeID == 1)DEBUGGER_TEXT_FILE.println("NodeID:"+nodeID+"phase:"+phase+"VoteCount:"+this.theVoteCount.get(Vote.getBlock()).get(phase));
         if(phase==2){//2
-            if(this.nodeID != 1 && theVoteCount.get(Vote.getBlock()).get(phase)==((int)Math.floor(((NUM_OF_NODES-1)/3.0))*2-1)){// 主节点需要2f个
+            if(this.nodeID != 1 && this.theVoteCount.get(Vote.getBlock()).get(phase)==((int)Math.floor(((NUM_OF_NODES-1)/3.0))*2-1)){// 主节点需要2f个
                 if(ENABLE_SCHEDULED_PHASE_Debugger)DEBUGGER_TEXT_FILE.println("Simulation TO:"+this.nodeID+"phase2 end Time :" + (getCurrentTime()-Vote.RaiseTime));
                 makeFastPath(Vote.getBlock(),phase+1, (PBFTVoteBlockTask)Vote);
-            }else if(this.nodeID == 1 && theVoteCount.get(Vote.getBlock()).get(phase)==((int)Math.floor(((NUM_OF_NODES-1)/3.0))*2)){
+            }else if(this.nodeID == 1 && this.theVoteCount.get(Vote.getBlock()).get(phase)==((int)Math.floor(((NUM_OF_NODES-1)/3.0))*2)){
                 if(ENABLE_SCHEDULED_PHASE_Debugger)DEBUGGER_TEXT_FILE.println("Simulation TO:"+this.nodeID+"phase2 end Time :" + (getCurrentTime()-Vote.RaiseTime));
                 makeFastPath(Vote.getBlock(),phase+1, (PBFTVoteBlockTask)Vote);
             }
@@ -356,7 +334,7 @@ public class ElectEnd extends End {
         }
         if(phase==3){//2
             // System.out.println("Consensus NodeID:" + nodeID + " Time:" + getCurrentTime());
-            if(theVoteCount.get(Vote.getBlock()).get(phase)==((int)Math.floor(((NUM_OF_NODES-1)/3.0))*2)){//theVoteCount足够票数后BlockConsensus计票，BlockConsensus足够后BlockConsensus计时
+            if(this.theVoteCount.get(Vote.getBlock()).get(phase)==((int)Math.floor(((NUM_OF_NODES-1)/3.0))*2)){//theVoteCount足够票数后BlockConsensus计票，BlockConsensus足够后BlockConsensus计时
                 receiveBlock((Block)Vote.getBlock());
                 // BLOCK_CONSENSUS_TEXT_FILE.println("共识完成 节点"+this.nodeID+"完成时间："+getCurrentTime()%PBFTBLOCKINTERVAL);
                 if(ENABLE_DEBBUGER_LOG)DEBUGGER_TEXT_FILE.println("共识完成 节点"+this.nodeID+"完成时间："+getCurrentTime());
@@ -488,23 +466,27 @@ public class ElectEnd extends End {
                     Map<Integer, Integer> tempPhase = new HashMap<>();
                     tempPhase.put(2,0);
                     tempPhase.put(3,0);// TODO 第三阶段还未开始时如果收到第三阶段的票，该怎么办？
-                    theVoteCount.put(dataBlock, tempPhase);
+                    this.theVoteCount.put(dataBlock, tempPhase);
+                    // System.out.println("Vote.GetBlock():"+dataBlock);
                     if (this.consensusAlgo.isReceivedBlockValid((Block) dataBlock, this.block)) {// 合法块
                         if(ENABLE_SCHEDULED_PHASE_Debugger)DEBUGGER_TEXT_FILE.println("Simulation TO:"+this.nodeID+"phase1 end Time :" + (getCurrentTime()-((PBFTVoteBlockTask) message).RaiseTime));
                         makeFastPath(((PBFTVoteBlockTask) message).getBlock(),2, (PBFTVoteBlockTask)message);
+                        // 释放提前收到的投票
+                        if(!theVoteBlockTasksWAITingPrimary.isEmpty()){
+                            for(PBFTVoteTask messageWAITing:theVoteBlockTasksWAITingPrimary){
+                                if(messageWAITing.getBlock() == dataBlock){
+                                    countTheVote(messageWAITing, messageWAITing.getPhase());
+                                    // DEBUGGER_TEXT_FILE.println("WARN释放提前收到的投票:" + messageWAITing);
+                                }
+                            }
+                            theVoteBlockTasksWAITingPrimary.clear();
+                        }
+                        return;
                     }else{// 应该没有合法块
                         theVoteCount.remove(dataBlock);
                         DEBUGGER_TEXT_FILE.println("ERROR出现非法块" + dataBlock);
+                        return;
                     }
-                    // 释放提前收到的投票
-                    if(!theVoteBlockTasksWAITingPrimary.isEmpty()){
-                        for(PBFTVoteTask messageWAITing:theVoteBlockTasksWAITingPrimary){
-                            countTheVote(messageWAITing, messageWAITing.getPhase());
-                            // DEBUGGER_TEXT_FILE.println("WARN释放提前收到的投票:" + messageWAITing);
-                        }
-                        theVoteBlockTasksWAITingPrimary.clear();
-                    }
-                    return;
                 }
                 if ((receivedBlock.contains(dataBlock))) {// 合法块
                     //为什么会有多个pre-prepare

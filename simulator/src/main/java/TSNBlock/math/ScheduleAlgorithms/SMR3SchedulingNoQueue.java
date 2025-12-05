@@ -202,7 +202,7 @@ public class SMR3SchedulingNoQueue {
 				StartCycle = getProcessCycle(StartCycle*PROCESSCYCLE - CYCLE);
 				CloseToCycle = true;
 			}
-			HOPMEASURE_TEXT_FILE.println("EndCycle:"+EndCycle+"StartCycle:"+StartCycle);
+			if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("EndCycle:"+EndCycle+"StartCycle:"+StartCycle);
 			// 计算输出排列队长
 			while(StartCycle <= EndCycle){
 				if(NetDevDequeueCycle.get(this.preNodeID).get(NextNodePortID).containsKey(StartCycle)){
@@ -229,7 +229,7 @@ public class SMR3SchedulingNoQueue {
 				}
 			}
 			if(MaxOverstock!=0){
-				HOPMEASURE_TEXT_FILE.println("MaxOverstock: "+MaxOverstock);
+				if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("MaxOverstock: "+MaxOverstock);
 			}
 
 			int theCycleArrival;

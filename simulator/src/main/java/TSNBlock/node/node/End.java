@@ -294,7 +294,6 @@ public abstract class End extends Node {
             //     TheTCPToACK.TheCCA.onAckEvent(TheMessageToACK.AllocatedSPLabel, MeasureRRT);
             // }
             if(this.getNodeID() == L && TheMessageToACK.getTo().getNodeID() == 9){
-                System.out.println("PAUSE");
                 TheTCPToACK.TheCCA.onAckEvent(TheMessageToACK.AllocatedSPLabel, MeasureRRT,true);
             }else{
                 TheTCPToACK.TheCCA.onAckEvent(TheMessageToACK.AllocatedSPLabel, MeasureRRT,false);
@@ -344,9 +343,9 @@ public abstract class End extends Node {
             //     System.out.println("1 to 2 Size:"+ MTUMessage.get(messageTask.FragmentSource).size());
             // }
             if(MTUMessage.get(messageTask.FragmentSource).size()==messageTask.TotalFragment){
-                if(messageTask.from.getNodeID()==1 && messageTask.to.getNodeID()==2 && messageTask instanceof PBFTVoteBlockTask){
-                    System.out.println("messageTask:"+ messageTask+ " Time:" + getCurrentTime());
-                }
+                // if(messageTask.from.getNodeID()==1 && messageTask.to.getNodeID()==2 && messageTask instanceof PBFTVoteBlockTask){
+                //     System.out.println("messageTask:"+ messageTask+ " Time:" + getCurrentTime());
+                // }
                 MTUMessage.remove(messageTask.FragmentSource);
                 this.receiveMessage(messageTask.FragmentSource);
             }

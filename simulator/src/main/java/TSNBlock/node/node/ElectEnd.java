@@ -45,7 +45,7 @@ import static TSNBlock.simulator.Main.DEBUGGER_TEXT_FILE;
 // raiseProposal 开始PBFT
 public class ElectEnd extends End {
     public static final Map<Block, Map<ElectEnd, Long>>NodeConsensus = new HashMap<>();// 区块-节点-共识时间
-    public static final Map<Block, Long>BlockConsensus = new HashMap<>();// 区块-共识时间  先存共识节点数，再存共识时间
+    public static final Map<Block, Integer>BlockConsensus = new HashMap<>();// 区块-共识时间  先存共识节点数，再存共识时间
     public static final Integer makeVoteProcessDuration = MAKEVOTEPROCESSDURATION;// 发送选票的传输时延
     public static final Integer ProcessVoteTradeOff = PROCESSVOTETRADEOFF;// 验证选票的时间
     public final Map<DataBlock, Map<Integer,Integer>>theVoteCount = new HashMap<>();// 块-阶段-选票数
@@ -83,7 +83,7 @@ public class ElectEnd extends End {
         Block genesis = this.consensusAlgo.genesisBlock();
         if(genesis instanceof Block){
             NodeConsensus.put((Block)genesis, new HashMap<>());
-            BlockConsensus.put((Block)genesis, 0L);
+            BlockConsensus.put((Block)genesis, 0);
         }
         makeFastPath(genesis, 1,null);
         if(Block_Consensus_Mode == "FIXED_INTERVAL"){
@@ -158,7 +158,7 @@ public class ElectEnd extends End {
         }
         if(createdBlock instanceof Block){
             NodeConsensus.put((Block)createdBlock, new HashMap<>());
-            BlockConsensus.put((Block)createdBlock, 0L);
+            BlockConsensus.put((Block)createdBlock, 0);
         }
         makeFastPath(createdBlock, 1,null);
     }
@@ -211,7 +211,7 @@ public class ElectEnd extends End {
         if(MESSAGESCHEDULEDMODE){// 调度模式
             for (End electNode:endList) {
                 if(messageScheduled.get(phase).get(this.nodeID).containsKey(electNode.getNodeID())){
-                    System.out.println("phase:" + phase + "this.nodeID:" + this.nodeID + "electNode:"+electNode.getNodeID());
+                    // System.out.println("phase:" + phase + "this.nodeID:" + this.nodeID + "electNode:"+electNode.getNodeID());
                     int time = messageScheduled.get(phase).get(this.nodeID).get(electNode.getNodeID()).get(this.nodeID);
                     TimeMap.put(electNode.getNodeID(), time);
                 }else{
@@ -367,9 +367,9 @@ public class ElectEnd extends End {
                                 SMR3SchedulingNoQueue.ScheduleMain((int) PBFTBLOCKINTERVAL, false);
                             }
                         }
-                        long ConsensusTime = (getCurrentTime() - Vote.RaiseTime);
+                        int ConsensusTime = Math.toIntExact((getCurrentTime() - Vote.RaiseTime));
                         System.out.println("ConsensusTime:" + ConsensusTime);
-                        BlockConsensus.put((Block) Vote.getBlock(), (long) ConsensusTime);
+                        BlockConsensus.put((Block) Vote.getBlock(), ConsensusTime);
                     }
                 }
             }

@@ -251,7 +251,7 @@ public class SimulationConfiguration {
      * The block height when a simulation ends.
      */
     //TODO revert
-    public static final int END_BLOCK_HEIGHT = 1000;//00;
+    public static final int END_BLOCK_HEIGHT = 100;//00;
     //10k 10000
 
     /**

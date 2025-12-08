@@ -69,12 +69,10 @@ public class RealTimeLossLineChart extends JFrame {
     }
 
     // 更新图表中的数据点
-    public static void updateChart(double loss1, double loss2, double loss3) {
+    public static void updateChart(double NewLoss, double BestLoss) {
         // 添加新的数据点
-        series1.add(iteration, loss1);
-        series2.add(iteration, loss2);
-        series3.add(iteration, loss3);
-
+        series1.add(iteration, NewLoss);
+        series2.add(iteration, BestLoss);
 
         // 每次迭代增加
         iteration++;

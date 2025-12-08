@@ -131,7 +131,7 @@ public class wVegasMPTCPCCA{
 			state.queue_delay = 0;
 		}
 		state.cwnd = Math.max(2 * MSS, state.cwnd);
-		if(DebuggerLogFlag) System.out.printf("CWND -> %.2f B, Weight=%.3f, SPLabel=%s%n", state.cwnd, state.weight,subflowId.toString());
+		// if(DebuggerLogFlag) System.out.printf("CWND -> %.2f B, Weight=%.3f, SPLabel=%s%n", state.cwnd, state.weight,subflowId.toString());
 	}
 	// MD (拥塞)
 	public void LossPacketEvent(SPLabel subflowId){

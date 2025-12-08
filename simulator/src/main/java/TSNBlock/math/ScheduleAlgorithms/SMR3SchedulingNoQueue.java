@@ -370,7 +370,7 @@ public class SMR3SchedulingNoQueue {
 		clearMap();
 		initialMap();
 		RequestNum = 0;
-		MAXQUEUESHIFT = 0 ;
+		MAXQUEUESHIFT = 0;
 		if(scheduleFlag){
 			DeterminePBFTRequest(MAXTIME);
 		}else{

@@ -358,16 +358,7 @@
 //         }
 //         return Math.sqrt(LossConsensus);
 //     }
-//     // ConsensusTime* Average
-//     public static double calculateConsensusTimeAverage() {
-//         long totalConsensusTime = BlockConsensus.values().stream().mapToLong(Long::longValue).sum();
-//         // 计算平均值
-//         return (double) totalConsensusTime / BlockConsensus.values().size();
-//     }
-//     // ConsensusTime* Max
-//     public static int calculateConsensusTimeMax() {
-//         return (int) BlockConsensus.values().stream().mapToLong(Long::longValue).max().orElse(0);
-//     }
+
 //
 //
 //     public static int GetCDFromConsensusTimeDistribution(){

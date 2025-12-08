@@ -315,7 +315,7 @@ public class Main {
                 //************************************//
                 boolean flagSCHEDULEPROCESS = true; // 首次进入循环
                 double Loss = 0;
-
+				MESSAGEQUEUETIME_reset();// 初始化仿真排队时间Map
                 // 运行模拟退火算法(弃用)
                 if(QUEUEPREDICTMODE){
                     // if(MESSAGESCHEDULEDMODE && NETDEV == "TSNBlock.node.node.DNNetDev"){
@@ -346,7 +346,6 @@ public class Main {
                     example.setVisible(true);
                     // TODO 当前写法必须要调度，否则传播过程的排队时间寄存器会因为未初始化报错
                     scheduleProcess(false);
-                    MESSAGEQUEUETIME_reset();// 初始化仿真排队时间Map
                     PropagationMain();
                 }
                 OptionalDouble averageTimeStream = ServerTimeSet.stream().mapToDouble(Integer::doubleValue).average();
@@ -545,6 +544,7 @@ public class Main {
      *
      */
     public static void HotResetSimulator(){
+		MESSAGEQUEUETIME_reset();
         for (Node node : NODE_MAP.values()) {
             if(Objects.equals(node.identify(), "End")){
                 ((End)node).reset();
@@ -570,20 +570,10 @@ public class Main {
      *
      */
     public static void ResetSimulator(){
+		HotResetSimulator();
         clearNode();
-        resetTask();
-        NodeConsensus.clear();
-        BlockConsensus.clear();
-        // NetWork createRoutingTable(int size) 不需要处理
-        // Schedule
         messageScheduled.clear();//constructPBFTNetworkWithAllNodes()会初始化
-        OverTimeTimes = 0;
-        DNNetDev.MAXCQFQueueLength = 0;
-        DNNetDev.MAXOutputQueueTime = 0;
-        BENetDev.MAXInputQueueDelay = 0;
         NetDevPairMap.clear();
-        resetSimulatedSendMesTimes();
-        resetSimulatedResendMesTimes();
     }
 
 
@@ -1131,96 +1121,96 @@ public class Main {
         int difference = a - b;
         return difference > 0 ? difference * difference : 0;
     }
-    /**
-     * 返回损失值
-     * @param QueueTimePre 预测排队时间
-     * @param QueueTimeSimulate 仿真排队时间
-     * @return
-     */
-    public static double QueueTimeLoss(Map<Integer,Map<Integer, Map<Integer, Map<Integer, QueueTime>>>> QueueTimePre,
-                                       Map<Integer,Map<Integer, Map<Integer, Map<Integer, QueueTime>>>> QueueTimeSimulate) {
-        double loss = 0;
-        for (Integer rootKey : QueueTimePre.keySet()) {
-            // 获取根节点的值，即 Map<Integer, Map<Integer, Map<Integer, QueueTime>>> Phase
-            Map<Integer, Map<Integer, Map<Integer, QueueTime>>> level1Map = QueueTimePre.get(rootKey);
-
-            // 遍历第一层 Map From
-            for (Integer level1Key : level1Map.keySet()) {
-                // 获取第二层 Map 的值，即 Map<Integer, Map<Integer, Integer>>
-                Map<Integer, Map<Integer, QueueTime>> level2Map = level1Map.get(level1Key);
-
-                // 遍历第二层 Map To
-                for (Integer level2Key : level2Map.keySet()) {
-                    // 获取第三层 Map 的值，即 Map<Integer, Integer>
-                    Map<Integer, QueueTime> level3Map = level2Map.get(level2Key);
-
-                    // 遍历第三层 Map Node
-                    for (Integer level3Key : level3Map.keySet()) {
-                        // 获取最内层的 Integer 值
-                        if(NODE_MAP.get(level3Key).identify() == "NetDev"){
-                            int Diff = QueueTimePre.get(rootKey).get(level1Key).get(level2Key).get(level3Key).toNumber() - QueueTimeSimulate.get(rootKey).get(level1Key).get(level2Key).get(level3Key).toNumber();
-                            System.out.println("Diff:"+Diff+"Q1:"+QueueTimePre.get(rootKey).get(level1Key).get(level2Key).get(level3Key).toNumber()+"Q2:"+QueueTimeSimulate.get(rootKey).get(level1Key).get(level2Key).get(level3Key).toNumber());
-                            loss += (double) positiveDifferenceSquare(QueueTimePre.get(rootKey).get(level1Key).get(level2Key).get(level3Key).toNumber(),
-                                    QueueTimeSimulate.get(rootKey).get(level1Key).get(level2Key).get(level3Key).toNumber());
-
-                        }
-                    }
-                }
-            }
-        }
-        return  Math.sqrt(loss);
-    }
-    // 收敛条件,False表示未收敛
-    public static boolean ConditionConvergence(int PreDictTime, TreeMap<Integer, Double>ConsensusTimeDistribution){
-        double sumOfWeights = 0.0;
-        double weightedSumSquaredDeviation = 0.0;
-
-        for (Map.Entry<Integer, Double> entry : ConsensusTimeDistribution.entrySet()) {
-            int time = entry.getKey();
-            double weight = entry.getValue();
-
-            // 计算时间差的平方
-            double deviation = time - PreDictTime;
-            weightedSumSquaredDeviation += weight * deviation * deviation;
-
-            // 累加权重
-            sumOfWeights += weight;
-        }
-
-        // 加权均方差
-        double weightedMeanSquaredDeviation = weightedSumSquaredDeviation / sumOfWeights;
-
-        // 判断是否小于500
-        return weightedMeanSquaredDeviation > 500;
-        // input oldMessageScheduled、newMessageScheduled
-        // double totalDifference = 0;
-        // int count = 0;
-        // // 平均变化不小于 ScheduleConvergence值
-        // for (Integer key1 : newMessageScheduled.keySet()) {
-        //     Map<Integer, Map<Integer, Map<Integer, Integer>>> newLevel2 = newMessageScheduled.get(key1);
-        //     for (Integer key2 : newLevel2.keySet()) {
-        //         Map<Integer, Map<Integer, Integer>> newLevel3 = newLevel2.get(key2);
-        //         for (Integer key3 : newLevel3.keySet()) {
-        //             Map<Integer, Integer> newLevel4 = newLevel3.get(key3);
-        //             for (Integer key4 : newLevel4.keySet()) {
-        //                 Integer newValue = newLevel4.get(key4);
-        //                 Integer oldValue = oldMessageScheduled.get(key1).get(key2).get(key3).get(key4);
-        //
-        //                 if (oldValue != null) {
-        //                     totalDifference += Math.abs(newValue - oldValue);
-        //                     count++;
-        //                 }
-        //             }
-        //         }
-        //     }
-        // }
-        //
-        // if (count == 0) return true; // 防止除以0的情况
-        // double averageDifference = totalDifference / count;
-        // System.out.println("Average difference: " + averageDifference);
-        //
-        // return averageDifference > ScheduleConvergence;// 如果变化较大则不收敛返回true
-    }
+    // /**
+    //  * 返回排队时间损失值
+    //  * @param QueueTimePre 预测排队时间
+    //  * @param QueueTimeSimulate 仿真排队时间
+    //  * @return
+    //  */
+    // public static double QueueTimeLoss(Map<Integer,Map<Integer, Map<Integer, Map<Integer, QueueTime>>>> QueueTimePre,
+    //                                    Map<Integer,Map<Integer, Map<Integer, Map<Integer, QueueTime>>>> QueueTimeSimulate) {
+    //     double loss = 0;
+    //     for (Integer rootKey : QueueTimePre.keySet()) {
+    //         // 获取根节点的值，即 Map<Integer, Map<Integer, Map<Integer, QueueTime>>> Phase
+    //         Map<Integer, Map<Integer, Map<Integer, QueueTime>>> level1Map = QueueTimePre.get(rootKey);
+    //
+    //         // 遍历第一层 Map From
+    //         for (Integer level1Key : level1Map.keySet()) {
+    //             // 获取第二层 Map 的值，即 Map<Integer, Map<Integer, Integer>>
+    //             Map<Integer, Map<Integer, QueueTime>> level2Map = level1Map.get(level1Key);
+    //
+    //             // 遍历第二层 Map To
+    //             for (Integer level2Key : level2Map.keySet()) {
+    //                 // 获取第三层 Map 的值，即 Map<Integer, Integer>
+    //                 Map<Integer, QueueTime> level3Map = level2Map.get(level2Key);
+    //
+    //                 // 遍历第三层 Map Node
+    //                 for (Integer level3Key : level3Map.keySet()) {
+    //                     // 获取最内层的 Integer 值
+    //                     if(NODE_MAP.get(level3Key).identify() == "NetDev"){
+    //                         int Diff = QueueTimePre.get(rootKey).get(level1Key).get(level2Key).get(level3Key).toNumber() - QueueTimeSimulate.get(rootKey).get(level1Key).get(level2Key).get(level3Key).toNumber();
+    //                         System.out.println("Diff:"+Diff+"Q1:"+QueueTimePre.get(rootKey).get(level1Key).get(level2Key).get(level3Key).toNumber()+"Q2:"+QueueTimeSimulate.get(rootKey).get(level1Key).get(level2Key).get(level3Key).toNumber());
+    //                         loss += (double) positiveDifferenceSquare(QueueTimePre.get(rootKey).get(level1Key).get(level2Key).get(level3Key).toNumber(),
+    //                                 QueueTimeSimulate.get(rootKey).get(level1Key).get(level2Key).get(level3Key).toNumber());
+    //
+    //                     }
+    //                 }
+    //             }
+    //         }
+    //     }
+    //     return  Math.sqrt(loss);
+    // }
+    // // 收敛条件,False表示未收敛
+    // public static boolean ConditionConvergence(int PreDictTime, TreeMap<Integer, Double>ConsensusTimeDistribution){
+    //     double sumOfWeights = 0.0;
+    //     double weightedSumSquaredDeviation = 0.0;
+    //
+    //     for (Map.Entry<Integer, Double> entry : ConsensusTimeDistribution.entrySet()) {
+    //         int time = entry.getKey();
+    //         double weight = entry.getValue();
+    //
+    //         // 计算时间差的平方
+    //         double deviation = time - PreDictTime;
+    //         weightedSumSquaredDeviation += weight * deviation * deviation;
+    //
+    //         // 累加权重
+    //         sumOfWeights += weight;
+    //     }
+    //
+    //     // 加权均方差
+    //     double weightedMeanSquaredDeviation = weightedSumSquaredDeviation / sumOfWeights;
+    //
+    //     // 判断是否小于500
+    //     return weightedMeanSquaredDeviation > 500;
+    //     // input oldMessageScheduled、newMessageScheduled
+    //     // double totalDifference = 0;
+    //     // int count = 0;
+    //     // // 平均变化不小于 ScheduleConvergence值
+    //     // for (Integer key1 : newMessageScheduled.keySet()) {
+    //     //     Map<Integer, Map<Integer, Map<Integer, Integer>>> newLevel2 = newMessageScheduled.get(key1);
+    //     //     for (Integer key2 : newLevel2.keySet()) {
+    //     //         Map<Integer, Map<Integer, Integer>> newLevel3 = newLevel2.get(key2);
+    //     //         for (Integer key3 : newLevel3.keySet()) {
+    //     //             Map<Integer, Integer> newLevel4 = newLevel3.get(key3);
+    //     //             for (Integer key4 : newLevel4.keySet()) {
+    //     //                 Integer newValue = newLevel4.get(key4);
+    //     //                 Integer oldValue = oldMessageScheduled.get(key1).get(key2).get(key3).get(key4);
+    //     //
+    //     //                 if (oldValue != null) {
+    //     //                     totalDifference += Math.abs(newValue - oldValue);
+    //     //                     count++;
+    //     //                 }
+    //     //             }
+    //     //         }
+    //     //     }
+    //     // }
+    //     //
+    //     // if (count == 0) return true; // 防止除以0的情况
+    //     // double averageDifference = totalDifference / count;
+    //     // System.out.println("Average difference: " + averageDifference);
+    //     //
+    //     // return averageDifference > ScheduleConvergence;// 如果变化较大则不收敛返回true
+    // }
 
     /**
      * Populate the list using the rate.
@@ -1300,7 +1290,7 @@ public class Main {
         }
         NODE_CONSENSUS_TEXT_FILE.flush();
         BLOCK_CONSENSUS_TEXT_FILE.println("SimulatedSendMes NodeNumber: " + NUM_OF_NODES);
-        for (Map.Entry<Block, Long> BlockEntry : BlockConsensus.entrySet()) {
+        for (Map.Entry<Block, Integer> BlockEntry : BlockConsensus.entrySet()) {
             BLOCK_CONSENSUS_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES + "Epoch: " + SimulationEpoch + " Height: " + BlockEntry.getKey().getHeight() + "Block Consensus Time: " + BlockEntry.getValue() );
         }
         BLOCK_CONSENSUS_TEXT_FILE.flush();

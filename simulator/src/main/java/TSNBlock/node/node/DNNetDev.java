@@ -46,6 +46,26 @@ public class DNNetDev extends BENetDev {
     public final PriorityQueue<Scheduled_NetDev_de_CQF_QueueTask> PreDeQueueEvenTransTasks = new PriorityQueue<>();//已经安排出队的消息，但由于阻塞没能输出成功，于是重新排序输出
     public final Set<Integer> SerialStatusOdd = new HashSet<>();// 序列化状态 安排序列化置入，完成后发生移除PortID。
     public final Set<Integer> SerialStatusEven = new HashSet<>();// 序列化状态 安排序列化置入，完成后发生移除PortID。
+	/**
+	 * 重置回起始状态,不改组网络
+	 */
+	public void reset(){
+		super.reset();
+		// 非Twin已经在super清洗了
+		for (int i = 0; i < PORTQUEUESIZE; i++) {
+			this.outputPortQueueTwin[i].clear();
+		}
+		for (int i = 0; i < PORTQUEUESIZE; i++) {
+			CQF_Odd_OutputStatus.put(i,false);
+			CQF_Even_OutputStatus.put(i,false);
+		}
+		// 非Twin已经在super清洗了
+		outputPortLogicQueueTwin.clear();
+		PreDeQueueOddTransTasks.clear();
+		PreDeQueueEvenTransTasks.clear();
+		SerialStatusOdd.clear();
+		SerialStatusEven.clear();
+	}
 
     public DNNetDev(int nodeID, int regionID, String routingTableName, int numConnection) {
         super(nodeID, regionID, routingTableName, numConnection);
@@ -62,20 +82,7 @@ public class DNNetDev extends BENetDev {
             Congestion_CQF_Even_OutputStatus.put(i,false);
         }
     }
-    /**
-     * 重置回起始状态,不改组网络
-     */
-    public void reset(){
-        super.reset();
-        for (int i = 0; i < PORTQUEUESIZE; i++) {
-            this.outputPortQueueTwin[i].clear();
-        }
-        for (int i = 0; i < PORTQUEUESIZE; i++) {
-            CQF_Odd_OutputStatus.put(i,false);
-            CQF_Even_OutputStatus.put(i,false);
-        }
-        outputPortLogicQueueTwin.clear();
-    }
+
     /**
      * en_Output -> Pre_en_Output -> en_CQF -> S_de_CQF
      * -> do_S_de_CQF(Regulation delay) -> do_S_de_Output

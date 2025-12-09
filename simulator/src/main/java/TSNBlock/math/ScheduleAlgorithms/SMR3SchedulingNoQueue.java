@@ -364,6 +364,7 @@ public class SMR3SchedulingNoQueue {
 		SchedulingRequests.clear();
 		EaliestEndTransTime = 0;
 		LeastScheduleTime = 0;
+		CommitWaitQueue.clear();
 		// ToSendRequests.clear();
 	}
 	public static int ScheduleMain(int MAXTIME, boolean scheduleFlag) {
@@ -754,6 +755,7 @@ public class SMR3SchedulingNoQueue {
 						if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("Phase:"+ sr.request.phase +"From:" + sr.request.from.getNodeID() + "EndID: "+ thisNodeID+ "occupationCycle:" + sr.request.completeTime/PROCESSCYCLE + " No:" + sr.request.FragmentNo);
 						if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("firstHopDDL:"+ sr.firstHopDDL +"CYCLE:" + (sr.occupationCycles.keySet().size()-1)*CYCLE + "distanceGraph: "+ getDistance(sr.preNodeID, thisNodeID));
 						sr.NetDevScheduleCycle.put(thisNodeID,sr.request.completeTime/PROCESSCYCLE);// 预测的抵达时间 节点接收
+						System.out.println("Phase:"+ sr.request.phase + "EndID: "+ thisNodeID +"From:" + sr.request.from.getNodeID()+ "occupationCycle:" + sr.request.completeTime/PROCESSCYCLE);
 						if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("NetDevScheduleCycle: " + sr.NetDevScheduleCycle);
 						SchedulingRequests.remove(sr);
 						ScheduledRequestQueue.add(sr.request);

@@ -564,6 +564,7 @@ public class Main {
         BENetDev.MAXInputQueueDelay = 0;
         resetSimulatedSendMesTimes();// 发送计数器
         resetSimulatedResendMesTimes();// 发送计数器
+		System.gc();
     }
     /**
      * 重置仿真器环境并重置网络

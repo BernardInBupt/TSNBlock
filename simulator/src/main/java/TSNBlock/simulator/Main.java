@@ -16,6 +16,7 @@
 // 10节点稳定版本1.40 TODO调度需要考虑收到第一阶段的包
 package TSNBlock.simulator;
 import TSNBlock.math.RealTimeCwndChart;
+import TSNBlock.math.RealTimeLossLineChart;
 import com.yourcompany.rl.RLEnvironmentServer;
 // import TSNBlock.math.AlgorithmTimePrediction.QueueingLengthPrediction;
 import TSNBlock.math.ExponentialProbablility;
@@ -316,22 +317,21 @@ public class Main {
                 boolean flagSCHEDULEPROCESS = true; // 首次进入循环
                 double Loss = 0;
 				MESSAGEQUEUETIME_reset();// 初始化仿真排队时间Map
-                // 运行模拟退火算法(弃用)
-                if(QUEUEPREDICTMODE){
-                    // if(MESSAGESCHEDULEDMODE && NETDEV == "TSNBlock.node.node.DNNetDev"){
-                    //     RealTimeLossLineChart example = new RealTimeLossLineChart();
-                    //     RealTimeMultiLossLineChart example2 = new RealTimeMultiLossLineChart();
-                    //     example.setSize(800, 600);
-                    //     example.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
-                    //     example.setVisible(true);
-                    //     example2.setSize(800, 600);
-                    //     example2.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
-                    //     example2.setVisible(true);
-                    //     example.Annealing();
-                    // }
-                    // else{
-                    //     System.out.println("Error Wrong QUEUEPREDICTMODE Setting NETDEV " + NETDEV);
-                    // }
+                // 运行模拟退火算法
+                if(QSIMULATEDANNEALINGMODE){
+                    if(MESSAGESCHEDULEDMODE && NETDEV == "TSNBlock.node.node.DNNetDev"){
+                        RealTimeLossLineChart AnnealExample = new RealTimeLossLineChart();
+                        AnnealExample.setSize(800, 600);
+                        AnnealExample.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+                        AnnealExample.setVisible(true);
+						RealTimeCwndChart CWNDExample = new RealTimeCwndChart();
+						CWNDExample.setSize(800, 600);
+						CWNDExample.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+						CWNDExample.setVisible(true);
+						AnnealExample.Annealing();
+                    }else{
+                        System.out.println("Error Wrong QUEUEPREDICTMODE Setting NETDEV " + NETDEV);
+                    }
                     // currentSolution_ForSchedule = bestSolution;// 输出迭代最优解
                     // scheduleProcess(true);
                     // MESSAGEQUEUETIME_reset();// 初始化仿真排队时间Map
@@ -340,10 +340,10 @@ public class Main {
                     // System.out.println("BestLoss: " + Loss);
                 }
                 else{
-                    RealTimeCwndChart example = new RealTimeCwndChart();
-                    example.setSize(800, 600);
-                    example.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
-                    example.setVisible(true);
+                    RealTimeCwndChart CWNDExample = new RealTimeCwndChart();
+                    CWNDExample.setSize(800, 600);
+                    CWNDExample.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+                    CWNDExample.setVisible(true);
                     // TODO 当前写法必须要调度，否则传播过程的排队时间寄存器会因为未初始化报错
                     scheduleProcess(false);
                     PropagationMain();
@@ -666,29 +666,9 @@ public class Main {
             SMR3SchedulingNoQueue.FirstFlag = false;// 启动时为真，之后不断赋值为false 首次保护
             long endSchedulingTime = System.currentTimeMillis();
             System.out.println("1Total SMR3Scheduling time taken: " + (endSchedulingTime - startSchduTime));
-            // 弃用
-            if(QUEUEPREDICTMODE){
-                // Map<Integer,Map<Integer, Map<Integer, Map<Integer, Integer>>>> LASTMessageScheduled;
-                // // boolean flag = true;// 第一次必须进入循环
-                // // while(flag || false && !ConditionConvergence(PreDictTime, ConsensusTimeDistribution)){// TODO 如果重新调度后差距太大，则再次进入预测时间循环，但是目前保护收敛暂时不做
-                // //     flag = false;
-                // //*根据初步STA调度进行排队时间预测
-                // LASTMessageScheduled = messageScheduled;//使用最近一次STA调度进行排队时间预测
-                // startSchduTime = System.currentTimeMillis();
-                // QUEUEMESSAGESCHEDULED_Reset();// 预测排队时间Map
-                // main(LASTMessageScheduled);
-                // endSchedulingTime = System.currentTimeMillis();
-                // System.out.println("2Total QueueingLengthPrediction time taken: " + (endSchedulingTime - startSchduTime));
-                // // //*根据排队时间预测重新完成STA调度
-                // // messageScheduled_reset(messageScheduled);// TODO 原本是init
-                // // startSchduTime = System.currentTimeMillis();
-                // // SMR3Scheduling.main((int) PBFTBLOCKINTERVAL, true);
-                // // endSchedulingTime = System.currentTimeMillis();
-                // // System.out.println("3Total SMR3Scheduling time taken: " + (endSchedulingTime - startSchduTime));
-                // // }
-            }
+
         }else{
-            if(NETDEV == "TSNBlock.node.node.DNNetDev"){
+            if(NETDEV == "TSNBlock.node.node.DNNetDev"){// 现在可能仅支持CQF网络
                 long startSchduTime = System.currentTimeMillis();
                 SMR3SchedulingNoQueue.ScheduleMain((int) PBFTBLOCKINTERVAL, false);
                 long endSchedulingTime = System.currentTimeMillis();

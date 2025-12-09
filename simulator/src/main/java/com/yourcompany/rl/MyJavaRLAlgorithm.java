@@ -59,14 +59,15 @@ public class MyJavaRLAlgorithm {
 		currentState[0] = NUM_OF_NODES;
 
 		// 获取当前默认顺序的MessageList
-		List<messageFlow> originalList = new ArrayList<>(OrderSolution.MessageList);
+		// List<messageFlow> originalList = new ArrayList<>(OrderSolution.MessageList);
+		List<messageFlow> originalList = new ArrayList<>();
 		if(ENABLE_AGENT_OUTPUT)System.out.println("Order MessageList:" + originalList);
 
 		// 创建一个带权重的消息流列表
 		List<MessageFlowWithWeight> weightedFlows = new ArrayList<>();
-		for (int i = 0; i < originalList.size() && i < action.size(); i++) {
-			weightedFlows.add(new MessageFlowWithWeight(originalList.get(i), action.get(i)));
-		}
+		// for (int i = 0; i < originalList.size() && i < action.size(); i++) {
+		// 	weightedFlows.add(new MessageFlowWithWeight(originalList.get(i), action.get(i)));
+		// }
 		
 		// 根据权重排序（从大到小）
 		Collections.sort(weightedFlows, (a, b) -> Double.compare(b.weight, a.weight));
@@ -78,7 +79,7 @@ public class MyJavaRLAlgorithm {
 		}
 		
 		// 更新MessageList
-		currentSolution_ForSchedule.MessageList = sortedFlows;
+		// currentSolution_ForSchedule.MessageList = sortedFlows;
 		if(ENABLE_AGENT_OUTPUT)System.out.println("Weight MessageList:" + sortedFlows);
 		int PreDictTime = ScheduleMain(PBFTBLOCKINTERVAL, true);
 		if(currentState[1] == 0){

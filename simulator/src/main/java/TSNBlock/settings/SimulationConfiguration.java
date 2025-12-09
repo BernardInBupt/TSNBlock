@@ -58,7 +58,8 @@ public class SimulationConfiguration {
      * MESSAGESCHEDULEDMODE     MESSAGESCHEDULEDMODE = true 代表启动应用层调度。
      */
     public static final boolean MESSAGESCHEDULEDMODE = true;// 启动后，广播前会执行STA调度算法 当前版本下如果需要改动该值为false请联系黄文伟
-    public static final boolean QUEUEPREDICTMODE = false;// 启动后，执行STA调度算法前会预测排队时间分布，并基于该时间分布进行调度
+    public static final boolean QUEUEPREDICTMODE = false;// 弃用 启动后，执行STA调度算法前会预测排队时间分布，并基于该时间分布进行调度
+	public static final boolean QSIMULATEDANNEALINGMODE = true;// 弃用 启动后，会执行模拟退火算法
     public static final boolean PRIORITY_MODE = true;// 启动后，调度会使用优先级排序
     public static final boolean KNOWNDNNETDEVMODE = false;// 启动后，DNNETDEV会根据下一个节点是否有队列发送数据包。 已经搁置
     public static final boolean TORRENTNETDEVMODE = false;// 启动后，DNNETDEV会根据发送量决定输出队列延迟时间。不过输出队列的延迟时间并不符合实际。相当于模拟门控电路的最小时隙。仅在处理时延大于传输时延时有用
@@ -283,7 +284,7 @@ public class SimulationConfiguration {
     public static final int  ScheduleConvergence = 100;
     public static final int SET_MAXITERATION = 1000;// 时间段10mu
 
-    public static double SHUFFLERATIO = 0.1;//模拟退火算法打乱的比例
+    public static double SHUFFLERATIO = 0.5;//模拟退火算法打乱的比例
 
 
     // 广播方式 暂时没用

@@ -83,7 +83,7 @@ public class SimulatedAnnealing {
 			RealTimeLossLineChart.updateChart(newEnergy, BestLoss);
 
 			HotResetSimulator();// 重启
-			currentSolution_ForSchedule = iterativeSolution.nextSolution();// 下一轮迭代重启
+			currentSolution_ForSchedule = iterativeSolution.nextSolution();// 下一轮迭代重启 当前解等于局部最优解的打乱
 			temperature *= coolingRate;// 降温
 		}
 

@@ -475,14 +475,18 @@ public class SMR3SchedulingNoQueue {
 
 		for(int j = 1; j < NUM_OF_NODES; j++) {
 			int priority = INF;
-			if(QUEUEPREDICTMODE || PRIORITY_MODE){
-				// TODO
-				// priority = currentSolution_ForSchedule.MessageList.indexOf(new messageFlow(L, j+1, 1));
-				priority = INF;
+			if(QSIMULATEDANNEALINGMODE || PRIORITY_MODE){
+				priority = currentSolution_ForSchedule.MessageList.get(L).indexOf(j+1);
+				if(priority != -1){
+					Request NewREQUEST = new Request(((End) NODE_MAP.get(L)),((End) NODE_MAP.get(j+1)),1,DATA_SIZE_PP, startTime, -1, getDistance(L, j+1),
+							priority);
+					PhaseQueue.get(L).add(NewREQUEST);
+				}
+			}else{
+				Request NewREQUEST = new Request(((End) NODE_MAP.get(L)),((End) NODE_MAP.get(j+1)),1,DATA_SIZE_PP, startTime, -1, getDistance(L, j+1),
+						priority);
+				PhaseQueue.get(L).add(NewREQUEST);
 			}
-			Request NewREQUEST = new Request(((End) NODE_MAP.get(L)),((End) NODE_MAP.get(j+1)),1,DATA_SIZE_PP, startTime, -1, distanceGraph[L][j],
-					priority);
-			PhaseQueue.get(L).add(NewREQUEST);
 		}
 		EndEaliestTransTime.get(L).put(1, 0);
 		EndEaliestTransTime.get(L).put(2, 0);
@@ -649,7 +653,8 @@ public class SMR3SchedulingNoQueue {
 						if(sr.request.FragmentNo==1) {
 							sr.request.SetScheduleTime(sr.OriginalSendTime + sr.request.time_shift);
 						}
-						DEBUGGER_TEXT_FILE.println(" from:"+sr.request.from.getNodeID()+" to:"+sr.request.to.getNodeID()+" phase:"+sr.request.phase+" Time:"+sr.request.scheduledTime);
+						// 只有FragmentNo才设置了调度时间，其他消息包没有调度时间
+						DEBUGGER_TEXT_FILE.println(" from:"+sr.request.from.getNodeID()+" to:"+sr.request.to.getNodeID()+" phase:"+sr.request.phase+" Time:"+sr.request.scheduledTime + "NO:" + sr.request.FragmentNo);
 						DEBUGGER_TEXT_FILE.flush();
 						// sr.request.completeTime = sr.firstHopDDL + (sr.occupationCycles.keySet().size()-1)*CYCLE + finalOutputDelay + getDistance(sr.preNodeID, thisNodeID) + EndMTUTransmissionDelay;
 						sr.request.completeTime = theCycleArrival*PROCESSCYCLE;
@@ -672,6 +677,17 @@ public class SMR3SchedulingNoQueue {
 								System.out.println("Request:"+sr.request + "CompletedTime:" + sr.TimePoint);
 								TransmittingRequests.remove(sr.request.FragmentSource);
 								if(sr.request.phase == 1){// 收到 PP
+									if(QSIMULATEDANNEALINGMODE || PRIORITY_MODE){
+										for(int NodeIndex : currentSolution_ForSchedule.MessageList.get(sr.request.to.getNodeID())){
+											int priority = currentSolution_ForSchedule.MessageList.get(sr.request.to.getNodeID()).indexOf(NodeIndex);
+											if(priority != -1){
+												Request NewREQUEST = new Request(((End) NODE_MAP.get(sr.request.to.getNodeID())),((End) NODE_MAP.get(NodeIndex)),1,DATA_SIZE_PP, sr.request.completeTime, -1, getDistance(L, NodeIndex),
+														priority);
+												PhaseQueue.get(sr.request.to.getNodeID()).add(NewREQUEST);
+												ReSetEarliestTransTime(sr.request.to.getNodeID(), 0, true);
+											}
+										}
+									}
 									List<End> endList = new ArrayList<>(sr.request.to.getPeers());
 									Collections.sort(endList);
 									for(End neighbor:endList) {
@@ -1037,8 +1053,8 @@ public class SMR3SchedulingNoQueue {
 		}
 	}
 	// 设置各个节点最早发送时间 用于快速检查PhaseQueue出队判断
-	// 1.EndTransmitRequest发送后
-	// 2.加入新请求后
+	// 1.EndTransmitRequest发送后 isAdd == false
+	// 2.加入新请求后 isAdd == true
 	public static void ReSetEarliestTransTime(int SendNodeID, int Priority, boolean isAdd){
 		Request NextRequest = PhaseQueue.get(SendNodeID).peek();
 		if(NextRequest != null){//加入请求后和绝大多数发送后的情况，PhaseQueue.get(SendNodeID)是有序队列

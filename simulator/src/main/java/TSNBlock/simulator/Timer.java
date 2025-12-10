@@ -227,6 +227,7 @@ public class Timer {
     }
     taskMap.put(task, scheduledTask);
     taskQueue.add(scheduledTask);
+	if(ENABLE_PUTTASK_DEBUGGERLOG)DEBUGGER_TEXT_FILE.flush();
   }
 
   /**

@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// 10节点稳定版本1.40 TODO调度需要考虑收到第一阶段的包
+// 30节点稳定版本1.50 TODO只有局域网用Qch域
 package TSNBlock.simulator;
 import TSNBlock.math.RealTimeCwndChart;
 import TSNBlock.math.RealTimeLossLineChart;
@@ -40,6 +40,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.*;
 
+import static TSNBlock.math.HeuristicAlgorithms.solution.currentSolution_ForSchedule;
 import static TSNBlock.network.protocol.MPLS.*;
 import static java.lang.Thread.sleep;
 // import static TSNBlock.math.HeuristicAlgorithms.SimulatedAnnealing.*;
@@ -294,8 +295,8 @@ public class Main {
                     CONSENSUS_PRE_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start");
                 }
                 // Setup network
-                // constructPoWNetworkWithAllNodes(NUM_OF_NODES);
                 constructPBFTNetworkWithAllNodes(NUM_OF_NODES);
+				// MESSAGEQUEUETIME_reset();// 初始化仿真排队时间Map
                 // SERVER
                 // server = new RLEnvironmentServer(port);
                 // server.start();
@@ -314,9 +315,6 @@ public class Main {
                 //************************************//
                 //-       PropagationMain主函数       -//
                 //************************************//
-                boolean flagSCHEDULEPROCESS = true; // 首次进入循环
-                double Loss = 0;
-				MESSAGEQUEUETIME_reset();// 初始化仿真排队时间Map
                 // 运行模拟退火算法
                 if(QSIMULATEDANNEALINGMODE){
                     if(MESSAGESCHEDULEDMODE && NETDEV == "TSNBlock.node.node.DNNetDev"){
@@ -544,7 +542,7 @@ public class Main {
      *
      */
     public static void HotResetSimulator(){
-		MESSAGEQUEUETIME_reset();
+		// MESSAGEQUEUETIME_reset();
         for (Node node : NODE_MAP.values()) {
             if(Objects.equals(node.identify(), "End")){
                 ((End)node).reset();
@@ -564,6 +562,7 @@ public class Main {
         BENetDev.MAXInputQueueDelay = 0;
         resetSimulatedSendMesTimes();// 发送计数器
         resetSimulatedResendMesTimes();// 发送计数器
+		messageScheduled_reset(messageScheduled);
 		System.gc();
     }
     /**
@@ -573,7 +572,6 @@ public class Main {
     public static void ResetSimulator(){
 		HotResetSimulator();
         clearNode();
-        messageScheduled.clear();//constructPBFTNetworkWithAllNodes()会初始化
         NetDevPairMap.clear();
     }
 
@@ -885,12 +883,26 @@ public class Main {
         THEmessageScheduled.put(2,hafromMap);
         hafromMap = new HashMap<Integer, Map<Integer, Map<Integer, Integer>>>();
         THEmessageScheduled.put(3,hafromMap);
-        Map<Integer, Map<Integer, Integer>> ptimeMap = new HashMap<Integer, Map<Integer, Integer>>();
-        for (End neighbor: NODE_MAP.get(1).getRoutingTable().getPeers()) {
-            Map<Integer, Integer> patimeMap = new HashMap<Integer, Integer>();
-            ptimeMap.put(neighbor.getNodeID(), patimeMap);
-        }
-        THEmessageScheduled.get(1).put(NODE_MAP.get(1).getNodeID(),ptimeMap);
+		if(QSIMULATEDANNEALINGMODE){
+			for (Map.Entry<Integer, List<Integer>> TheEntry : currentSolution_ForSchedule.MessageList.entrySet()) {
+				int key = TheEntry.getKey();
+				Map<Integer, Map<Integer, Integer>> timeMap = new HashMap<Integer, Map<Integer, Integer>>();
+				if(TheEntry.getValue().size()>0){
+					for(int Nodeindex:TheEntry.getValue()){
+						Map<Integer, Integer> atimeMap = new HashMap<Integer, Integer>();
+						timeMap.put(Nodeindex, atimeMap);
+					}
+					THEmessageScheduled.get(1).put(key,timeMap);
+				}
+			}
+		}else{
+			Map<Integer, Map<Integer, Integer>> timeMap = new HashMap<Integer, Map<Integer, Integer>>();
+			for (End neighbor: NODE_MAP.get(1).getRoutingTable().getPeers()) {
+				Map<Integer, Integer> atimeMap = new HashMap<Integer, Integer>();
+				timeMap.put(neighbor.getNodeID(), atimeMap);
+			}
+			THEmessageScheduled.get(1).put(NODE_MAP.get(1).getNodeID(),timeMap);
+		}
         for (End from: NODE_MAP.get(1).getRoutingTable().getPeers()) {
             Map<Integer, Map<Integer, Integer>> timeMap = new HashMap<Integer, Map<Integer, Integer>>();
             for (End to: SIMULATED_ENDS) {
@@ -962,6 +974,7 @@ public class Main {
                     // 遍历第三层 Map Node
                     for (Integer level3Key : level3Map.keySet()) {
                         // 获取最内层的 Integer 值
+						System.out.println("rootKey:"+rootKey+"level1key:"+level1Key+"level2key:"+level2Key+"level3key:"+level3Key);
                         MESSAGEQUEUETIME.get(rootKey).get(level1Key).get(level2Key).put(level3Key,new QueueTime());
                     }
                 }

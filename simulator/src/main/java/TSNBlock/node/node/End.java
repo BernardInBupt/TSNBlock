@@ -139,6 +139,7 @@ public abstract class End extends Node {
      */
     public void reset(){
         super.reset();
+		this.EndAvailableTransmissionTime.replaceAll((p, v) -> 0L);
         this.balance = 0;
         this.orphans.clear();
         this.acceptedBlock.clear();

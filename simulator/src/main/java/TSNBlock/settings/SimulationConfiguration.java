@@ -243,7 +243,7 @@ public class SimulationConfiguration {
      * The number of nodes participating in the blockchain network.
      */
     //TODO revert
-    public static int NUM_OF_NODES = 10;//00;//600;//800;//6000;
+    public static int NUM_OF_NODES = 30;//00;//600;//800;//6000;
     public static int L = 1;//主节点序号
     public static int NUM_OF_CANDIDATE = 8;//候选节点数
     public static int NUM_OF_MPLS_DEV = 4;//3LER+1CORE
@@ -252,7 +252,7 @@ public class SimulationConfiguration {
      * The block height when a simulation ends.
      */
     //TODO revert
-    public static final int END_BLOCK_HEIGHT = 100;//00;
+    public static final int END_BLOCK_HEIGHT = 10;//00;
     //10k 10000
 
     /**
@@ -284,7 +284,7 @@ public class SimulationConfiguration {
     public static final int  ScheduleConvergence = 100;
     public static final int SET_MAXITERATION = 1000;// 时间段10mu
 
-    public static double SHUFFLERATIO = 0.5;//模拟退火算法打乱的比例
+    public static double SHUFFLERATIO = 0.3;//模拟退火算法打乱的比例
 
 
     // 广播方式 暂时没用

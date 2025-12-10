@@ -51,7 +51,7 @@ public class SimulatedAnnealing {
 			int CD_c = PreDictTime;//置信时间 完成scheduleProcess()后，该值会更新
 			int CD_s_Means = calculateConsensusTimeAverage();// 仿真的共识时间平均值
 			int CD_s_Max = calculateConsensusTimeMax();// 仿真的共识时间最大值
-			double newLoss = CD_c * CD_s_Means;
+			double newLoss = CD_c + CD_s_Means;
 			double newEnergy = newLoss;// 两者一样，为了方便阅读
 			if(BestLoss==-1&currentEnergy==-1){
 				// 初始化
@@ -80,10 +80,10 @@ public class SimulatedAnnealing {
 			}
 
 			// 更新图表
-			RealTimeLossLineChart.updateChart(newEnergy, BestLoss);
+			RealTimeLossLineChart.updateChart(newEnergy, BestLoss, temperature);
 
-			HotResetSimulator();// 重启
 			currentSolution_ForSchedule = iterativeSolution.nextSolution();// 下一轮迭代重启 当前解等于局部最优解的打乱
+			HotResetSimulator();// 必须向next solution,因为重启需要solution来初始化MessageScheduled重启
 			temperature *= coolingRate;// 降温
 		}
 

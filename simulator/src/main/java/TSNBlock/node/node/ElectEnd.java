@@ -173,13 +173,19 @@ public class ElectEnd extends End {
         switch (phase) {
             case 1:
                 // 向其他节点发送Pre-Prepare
-                if(ENABLE_End_Scheduling)System.out.println("Start Phase:"+phase);
-                packetBroadcast(dataBlock, phase, message);
-                receivedBlock.add((Block) dataBlock);
-                Map<Integer, Integer> tempPhase = new HashMap<>();
-                tempPhase.put(2,0);
-                tempPhase.put(3,0);
-                theVoteCount.put(dataBlock, tempPhase);
+				if(this.nodeID == L) {
+					// System.out.println("Start Consensus At:"+getCurrentTime());
+					if(ENABLE_End_Scheduling)System.out.println("Start Phase:"+phase);
+					packetBroadcast(dataBlock, phase, message);
+					receivedBlock.add((Block) dataBlock);
+					Map<Integer, Integer> tempPhase = new HashMap<>();
+					tempPhase.put(2,0);
+					tempPhase.put(3,0);
+					theVoteCount.put(dataBlock, tempPhase);
+				}else {
+					// System.out.println("Start Relay Consensus At:"+getCurrentTime());
+					packetBroadcast(dataBlock, phase, message);
+				}
                 break;
             case 2:
                 // 向其他节点发送Prepare
@@ -211,11 +217,11 @@ public class ElectEnd extends End {
         if(MESSAGESCHEDULEDMODE){// 调度模式
             for (End electNode:endList) {
                 if(messageScheduled.get(phase).get(this.nodeID).containsKey(electNode.getNodeID())){
+					// System.out.println("thisnode:" + this.nodeID+ " To:"+electNode.getNodeID()+"Phase:"+phase);
                     // System.out.println("phase:" + phase + "this.nodeID:" + this.nodeID + "electNode:"+electNode.getNodeID());
+					// System.out.println("messageScheduled:" + messageScheduled.get(phase).get(this.nodeID).get(electNode.getNodeID()));
                     int time = messageScheduled.get(phase).get(this.nodeID).get(electNode.getNodeID()).get(this.nodeID);
                     TimeMap.put(electNode.getNodeID(), time);
-                }else{
-                    System.out.println("Error WithoutScheduled:"+electNode.getNodeID());
                 }
             }
         }
@@ -227,10 +233,10 @@ public class ElectEnd extends End {
             // 遍历排序后的 List
             for (Map.Entry<Integer, Integer> entry : sortedTimeMapEntries) {
                 int ToNodeID = entry.getKey(); // ToNodeID 实际上是 electNodeID
-                int time = entry.getValue(); // 这是时间值
+                int OriginScheduledTime = entry.getValue(); // 这是时间值
                 // System.out.println("ElectNodeID: " + ToNodeID + ", Time: " + time);
-                long ScheduledTime = RaiseTime + messageScheduled.get(phase).get(this.nodeID).get(ToNodeID).get(this.nodeID);
-                if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("From:" + nodeID + " To:"+ToNodeID + " ScheduledTime:"+messageScheduled.get(phase).get(this.nodeID).get(ToNodeID).get(this.nodeID)+" ScheduledTime:"+ScheduledTime);
+                long ScheduledTime = RaiseTime + OriginScheduledTime;
+                if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("From:" + nodeID + " To:"+ToNodeID + " ScheduledTime:"+OriginScheduledTime+" CurrentScheduledTime:"+ScheduledTime);
                 if(ScheduledTime < EarliestStartTime){
                     if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("Warn Time-OverTime SendToNode:" + ToNodeID + "\tscheduledTime:" + ScheduledTime + "\tCurrentTime:" + getCurrentTime() + "\tMessage:" + message);
                     AddOverTimeTimes() ;
@@ -471,6 +477,11 @@ public class ElectEnd extends End {
                     if (this.consensusAlgo.isReceivedBlockValid((Block) dataBlock, this.block)) {// 合法块
                         if(ENABLE_SCHEDULED_PHASE_Debugger)DEBUGGER_TEXT_FILE.println("Simulation TO:"+this.nodeID+"phase1 end Time :" + (getCurrentTime()-((PBFTVoteBlockTask) message).RaiseTime));
                         makeFastPath(((PBFTVoteBlockTask) message).getBlock(),2, (PBFTVoteBlockTask)message);
+						if(QSIMULATEDANNEALINGMODE){
+							if(messageScheduled.get(1).containsKey(this.nodeID)){
+								makeFastPath(((PBFTVoteBlockTask) message).getBlock(),1, (PBFTVoteBlockTask)message);
+							}
+						}
                         // 释放提前收到的投票
                         if(!theVoteBlockTasksWAITingPrimary.isEmpty()){
                             for(PBFTVoteTask messageWAITing:theVoteBlockTasksWAITingPrimary){

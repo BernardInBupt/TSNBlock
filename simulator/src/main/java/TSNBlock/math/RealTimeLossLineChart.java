@@ -32,7 +32,7 @@ public class RealTimeLossLineChart extends JFrame {
         // 创建数据集
         series1 = new XYSeries("New Loss");
         series2 = new XYSeries("Best Loss");
-        series3 = new XYSeries("Exp Loss");
+        series3 = new XYSeries("Temperature");
 
         XYSeriesCollection dataset = new XYSeriesCollection();
         dataset.addSeries(series1);
@@ -70,10 +70,11 @@ public class RealTimeLossLineChart extends JFrame {
     }
 
     // 更新图表中的数据点
-    public static void updateChart(double NewLoss, double BestLoss) {
+    public static void updateChart(double NewLoss, double BestLoss, double Temperature) {
         // 添加新的数据点
         series1.add(iteration, NewLoss);
         series2.add(iteration, BestLoss);
+		series3.add(iteration, Temperature);
 
         // 每次迭代增加
         iteration++;
@@ -102,7 +103,7 @@ public class RealTimeLossLineChart extends JFrame {
     // }
     // 模拟机器学习迭代
     public solution Annealing() {
-        double initialTemperature = 10000;    // 初始温度
+        double initialTemperature = 1000;    // 初始温度
         double coolingRate = 0.98;            // 降温速率
         int maxIterations = MAXITERATION;             // 最大迭代次数
         // TODO 迭代

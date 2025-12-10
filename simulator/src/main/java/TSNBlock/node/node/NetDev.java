@@ -59,6 +59,7 @@ public abstract class NetDev extends Node {
      */
     public void reset(){
         super.reset();
+		this.NetDevAvailableTransmissionTime.replaceAll((p, v) -> 0L);
     }
 
     public void sendMessage(AbstractMessageTask message) {

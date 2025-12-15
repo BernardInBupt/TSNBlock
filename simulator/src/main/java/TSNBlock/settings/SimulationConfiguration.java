@@ -41,7 +41,7 @@ public class SimulationConfiguration {
     public static final double ToleranceProcessFactor = 0.5;//调度是处理余量
     public static final int INF = 999999 * TIMECONSTANT;// 无穷的常数
     public static int CYCLE = 150;// CQF Cycle
-    public static int QueueProcessGuardTime_S = 4 * NETDEVPROCESSDURATION;// 调度中处理时延的保护时间 平均值加上标准差NETDEVPROCESSDURATION
+    public static int QueueProcessGuardTime_S = 0;//4 * NETDEVPROCESSDURATION;// 调度中处理时延的保护时间 平均值加上标准差NETDEVPROCESSDURATION
     public static final int RTT = CYCLE * 10;// 拥塞重传时间 应当是3条X2=6CYCLE，但是由于排队延长设为10个
     public static final double CD_FACTOR = 1;// CD系数 CD loss 会乘以这个值
     public static final double RTT_SAMPLE_NUM = 100;// CD系数 CD loss 会乘以这个值
@@ -97,12 +97,12 @@ public class SimulationConfiguration {
      */
     public static final boolean ENABLE_DEBBUGER_LOG = true;//DEBBUGER_LOG 全局 debbuger日志
     public static boolean ENABLE_CONGESTION_WARNING = false;// 拥塞警告
-    public static boolean ENABLE_RUNTASK_DEBUGGERLOG = false;// 执行任务
-    public static boolean ENABLE_PUTTASK_DEBUGGERLOG = false;// 提起任务
+    public static boolean ENABLE_RUNTASK_DEBUGGERLOG = true;// 执行任务
+    public static boolean ENABLE_PUTTASK_DEBUGGERLOG = true;// 提起任务
     public static boolean ENABLE_CQF_DEBUGGERLOG = false;// CQF测试信息
     public static boolean ENABLE_CQF_QUEUE_DEBUGGERLOG = false;// CQF输入输出转移时的队列信息
     public static boolean ENABLE_CQF_WARNING = false;// 提起任务
-    public static boolean ENABLE_HOP_MEASURE = false;// 比较调度和实际时间
+    public static boolean ENABLE_HOP_MEASURE = true;// 比较调度和实际时间
     public static boolean ENABLE_End_Scheduling = false;// 节点实际发送时间
     public static boolean DeBug_SET = false;
     // SMR3Scheduling
@@ -243,7 +243,7 @@ public class SimulationConfiguration {
      * The number of nodes participating in the blockchain network.
      */
     //TODO revert
-    public static int NUM_OF_NODES = 10;//00;//600;//800;//6000;
+    public static int NUM_OF_NODES = 30;//00;//600;//800;//6000;
     public static int L = 1;//主节点序号
     public static int NUM_OF_CANDIDATE = 8;//候选节点数
     public static int NUM_OF_MPLS_DEV = 4;//3LER+1CORE

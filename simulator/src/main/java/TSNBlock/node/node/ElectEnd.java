@@ -215,19 +215,24 @@ public class ElectEnd extends End {
         Set<Long> AssignedEndTimeSlot = new HashSet<>();
         Map<Integer, Integer> TimeMap = new TreeMap<>();// 调度时间的键值对 时间对ID 修改调度顺序
         if(MESSAGESCHEDULEDMODE){// 调度模式
-            for (End electNode:endList) {
-                if(messageScheduled.get(phase).get(this.nodeID).containsKey(electNode.getNodeID())){
-					// System.out.println("thisnode:" + this.nodeID+ " To:"+electNode.getNodeID()+"Phase:"+phase);
-                    // System.out.println("phase:" + phase + "this.nodeID:" + this.nodeID + "electNode:"+electNode.getNodeID());
-					// System.out.println("messageScheduled:" + messageScheduled.get(phase).get(this.nodeID).get(electNode.getNodeID()));
-					if(messageScheduled.get(phase).get(this.nodeID).get(electNode.getNodeID()).containsKey(this.nodeID)){
-						int time = messageScheduled.get(phase).get(this.nodeID).get(electNode.getNodeID()).get(this.nodeID);
-						TimeMap.put(electNode.getNodeID(), time);
+			if(phase==1){
+				for (End electNode:endList) {
+					if(messageScheduled.get(phase).get(this.nodeID).containsKey(electNode.getNodeID())){
+						// System.out.println("thisnode:" + this.nodeID+ " To:"+electNode.getNodeID()+"Phase:"+phase);
+						// System.out.println("phase:" + phase + "this.nodeID:" + this.nodeID + "electNode:"+electNode.getNodeID());
+						// System.out.println("messageScheduled:" + messageScheduled.get(phase).get(this.nodeID).get(electNode.getNodeID()));
+						if(messageScheduled.get(phase).get(this.nodeID).get(electNode.getNodeID()).containsKey(this.nodeID)){
+							int time = messageScheduled.get(phase).get(this.nodeID).get(electNode.getNodeID()).get(this.nodeID);
+							TimeMap.put(electNode.getNodeID(), time);
+						}
 					}
-                }
-            }
-        }
-        if(MESSAGESCHEDULEDMODE){// 调度模式
+				}
+			}else{
+				for (End electNode:endList) {
+					TimeMap.put(electNode.getNodeID(), (int) (getCurrentTime()-RaiseTime));
+				}
+			}
+
             // 将 TreeMap 的 entrySet 转换为 List
             List<Map.Entry<Integer, Integer>> sortedTimeMapEntries = new ArrayList<>(TimeMap.entrySet());
             // 使用 Comparator 按值（时间）升序排序 List
@@ -235,7 +240,7 @@ public class ElectEnd extends End {
             // 遍历排序后的 List
             for (Map.Entry<Integer, Integer> entry : sortedTimeMapEntries) {
                 int ToNodeID = entry.getKey(); // ToNodeID 实际上是 electNodeID
-                int OriginScheduledTime = entry.getValue(); // 这是时间值
+                int OriginScheduledTime = entry.getValue(); // 这是预计发送的时间值
                 // System.out.println("ElectNodeID: " + ToNodeID + ", Time: " + time);
                 long ScheduledTime = RaiseTime + OriginScheduledTime;
                 if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("From:" + nodeID + " To:"+ToNodeID + " ScheduledTime:"+OriginScheduledTime+" CurrentScheduledTime:"+ScheduledTime);

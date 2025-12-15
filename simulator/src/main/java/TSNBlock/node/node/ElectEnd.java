@@ -220,8 +220,10 @@ public class ElectEnd extends End {
 					// System.out.println("thisnode:" + this.nodeID+ " To:"+electNode.getNodeID()+"Phase:"+phase);
                     // System.out.println("phase:" + phase + "this.nodeID:" + this.nodeID + "electNode:"+electNode.getNodeID());
 					// System.out.println("messageScheduled:" + messageScheduled.get(phase).get(this.nodeID).get(electNode.getNodeID()));
-                    int time = messageScheduled.get(phase).get(this.nodeID).get(electNode.getNodeID()).get(this.nodeID);
-                    TimeMap.put(electNode.getNodeID(), time);
+					if(messageScheduled.get(phase).get(this.nodeID).get(electNode.getNodeID()).containsKey(this.nodeID)){
+						int time = messageScheduled.get(phase).get(this.nodeID).get(electNode.getNodeID()).get(this.nodeID);
+						TimeMap.put(electNode.getNodeID(), time);
+					}
                 }
             }
         }

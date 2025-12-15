@@ -25,6 +25,7 @@ public class solution{
 		for (End neighbor: NODE_MAP.get(1).getRoutingTable().getPeers()) {
 			this.MessageList.get(L).add(neighbor.getNodeID());
 		}
+		Collections.sort(this.MessageList.get(L));
 	}
 	public solution(Map<Integer, List<Integer>> sMessageList) {// 进行一定程度的打乱
 		this.MessageList = sMessageList;

@@ -284,7 +284,6 @@ public class Main {
             OnceFlag = false;
             SimulationEpoch = 1;
             while(SimulationEpoch <= TotalSimulationEpoch){
-                SMR3SchedulingNoQueue.FirstFlag = true;// 第一次预测前 QUEUEMESSAGESCHEDULED为空，要做保护处理
                 long start = System.currentTimeMillis();
                 System.out.println("NodeNumber: " + NUM_OF_NODES + "Epoch: " + SimulationEpoch + "  start,start timestamp:"+start);
                 DEBUGGER_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start,start timestamp:"+start);
@@ -294,8 +293,9 @@ public class Main {
                 if(MESSAGESCHEDULEDMODE){
                     CONSENSUS_PRE_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start");
                 }
+				constructPBFTNetworkWithAllNodes(NUM_OF_NODES);
+				SMR3SchedulingNoQueue.FirstFlag = true;// 第一次预测前 QUEUEMESSAGESCHEDULED为空，要做保护处理
                 // Setup network
-                constructPBFTNetworkWithAllNodes(NUM_OF_NODES);
 				// MESSAGEQUEUETIME_reset();// 初始化仿真排队时间Map
                 // SERVER
                 // server = new RLEnvironmentServer(port);
@@ -884,16 +884,24 @@ public class Main {
         hafromMap = new HashMap<Integer, Map<Integer, Map<Integer, Integer>>>();
         THEmessageScheduled.put(3,hafromMap);
 		if(QSIMULATEDANNEALINGMODE){
-			for (Map.Entry<Integer, List<Integer>> TheEntry : currentSolution_ForSchedule.MessageList.entrySet()) {
-				int key = TheEntry.getKey();
+			// for (Map.Entry<Integer, List<Integer>> TheEntry : currentSolution_ForSchedule.MessageList.entrySet()) {
+			// 	int key = TheEntry.getKey();
+			// 	Map<Integer, Map<Integer, Integer>> timeMap = new HashMap<Integer, Map<Integer, Integer>>();
+			// 	if(TheEntry.getValue().size()>0){
+			// 		for(int Nodeindex:TheEntry.getValue()){
+			// 			Map<Integer, Integer> atimeMap = new HashMap<Integer, Integer>();
+			// 			timeMap.put(Nodeindex, atimeMap);
+			// 		}
+			// 		THEmessageScheduled.get(1).put(key,timeMap);
+			// 	}
+			// }
+			for (End from: SIMULATED_ENDS) {
 				Map<Integer, Map<Integer, Integer>> timeMap = new HashMap<Integer, Map<Integer, Integer>>();
-				if(TheEntry.getValue().size()>0){
-					for(int Nodeindex:TheEntry.getValue()){
-						Map<Integer, Integer> atimeMap = new HashMap<Integer, Integer>();
-						timeMap.put(Nodeindex, atimeMap);
-					}
-					THEmessageScheduled.get(1).put(key,timeMap);
+				for (End to: SIMULATED_ENDS) {
+					Map<Integer, Integer> atimeMap = new HashMap<Integer, Integer>();
+					timeMap.put(to.getNodeID(), atimeMap);
 				}
+				THEmessageScheduled.get(1).put(from.getNodeID(),timeMap);
 			}
 		}else{
 			Map<Integer, Map<Integer, Integer>> timeMap = new HashMap<Integer, Map<Integer, Integer>>();
@@ -910,7 +918,6 @@ public class Main {
                 timeMap.put(to.getNodeID(), atimeMap);
             }
             THEmessageScheduled.get(2).put(from.getNodeID(),timeMap);
-
         }
         for (End from: SIMULATED_ENDS) {
             Map<Integer, Map<Integer, Integer>> timeMap = new HashMap<Integer, Map<Integer, Integer>>();

@@ -12,7 +12,7 @@ import static TSNBlock.math.HeuristicAlgorithms.solution.currentSolution_ForSche
 public class SimulatedAnnealing {
     public static solution bestSolution;
     public static solution iterativeSolution;
-
+	public static double ExpLoss = -1;
 
     // 函数f(x) = x^2 作为我们要最小化的目标函数
     public static double objectiveFunction(double x) {
@@ -42,7 +42,6 @@ public class SimulatedAnnealing {
 		double BestLoss = -1;
 		double currentEnergy = -1;
 
-
 		currentSolution_ForSchedule = iterativeSolution;
 		for (int i = 0; i < maxIterations; i++) {
 			scheduleProcess(false);
@@ -53,38 +52,42 @@ public class SimulatedAnnealing {
 			int CD_s_Max = calculateConsensusTimeMax();// 仿真的共识时间最大值
 			double newLoss = CD_c + CD_s_Means;
 			double newEnergy = newLoss;// 两者一样，为了方便阅读
-			if(BestLoss==-1&currentEnergy==-1){
-				// 初始化
-				currentEnergy = newEnergy;
-				BestLoss =  newLoss;
+			if(ExpLoss==-1){
+				ExpLoss = newEnergy;
 			}else{
-				// 如果新解比当前解好，接收新解
-				if (newEnergy < currentEnergy) {
+				if(BestLoss==-1&currentEnergy==-1){
+					// 初始化
 					currentEnergy = newEnergy;
-					iterativeSolution = currentSolution_ForSchedule;
-					System.out.println("Accept New Solution");
-				} else {
-					// 如果新解比当前解差，以一定概率接受该解 差值的相反数，温度越低接受新解的概率越低
-					double acceptanceProbability = Math.exp((currentEnergy - newEnergy) / temperature);
-					if (acceptanceProbability > random.nextDouble()) {
-						iterativeSolution = currentSolution_ForSchedule;
+					BestLoss =  newLoss;
+
+				}else{
+					// 如果新解比当前解好，接收新解
+					if (newEnergy < currentEnergy) {
 						currentEnergy = newEnergy;
+						iterativeSolution = currentSolution_ForSchedule;
 						System.out.println("Accept New Solution");
+					} else {
+						// 如果新解比当前解差，以一定概率接受该解 差值的相反数，温度越低接受新解的概率越低
+						double acceptanceProbability = Math.exp((currentEnergy - newEnergy) / temperature);
+						if (acceptanceProbability > random.nextDouble()) {
+							iterativeSolution = currentSolution_ForSchedule;
+							currentEnergy = newEnergy;
+							System.out.println("Accept New Solution");
+						}
+					}
+					// 更新最佳解
+					if (newLoss < BestLoss) {
+						BestLoss = newLoss;
+						bestSolution = iterativeSolution;
 					}
 				}
-				// 更新最佳解
-				if (newLoss < BestLoss) {
-					BestLoss = newLoss;
-					bestSolution = iterativeSolution;
-				}
+				// 更新图表
+				RealTimeLossLineChart.updateChart(newEnergy, BestLoss, temperature, ExpLoss);
+				// 降温
+				temperature *= coolingRate;
 			}
-
-			// 更新图表
-			RealTimeLossLineChart.updateChart(newEnergy, BestLoss, temperature);
-
 			currentSolution_ForSchedule = iterativeSolution.nextSolution();// 下一轮迭代重启 当前解等于局部最优解的打乱
 			HotResetSimulator();// 必须向next solution,因为重启需要solution来初始化MessageScheduled重启
-			temperature *= coolingRate;// 降温
 		}
 
         return bestSolution;

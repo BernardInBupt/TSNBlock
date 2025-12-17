@@ -14,6 +14,7 @@ import java.io.*;
 import java.util.*;
 
 // import static TSNBlock.math.AlgorithmTimePrediction.QueueingLengthPrediction.CheckQUEUEMESSAGESCHEDULED;
+import static TSNBlock.math.HeuristicAlgorithms.SimulatedAnnealing.ExpLoss;
 import static TSNBlock.math.HeuristicAlgorithms.solution.currentSolution_ForSchedule;
 // import static TSNBlock.math.ScheduleAlgorithms.SMR3SchedulingWithQueue.DeterminePBFTRequestWithoutSchedule;
 import static TSNBlock.node.node.End.messageScheduled;
@@ -483,16 +484,26 @@ public class SMR3SchedulingNoQueue {
 		Map<Integer, Integer> occupationCycles = new HashMap<>();// 涉及网络设备处理器空闲占用周期 NetDevID-Cycles
 
 		if(QSIMULATEDANNEALINGMODE){
-			int NodeID = currentSolution_ForSchedule.MessageList.get(L).get(0);
-			GreedyToSendList.remove((Integer)NodeID);
-			Request NewREQUEST = new Request(((End) NODE_MAP.get(L)),((End) NODE_MAP.get(NodeID)),1,DATA_SIZE_PP, startTime, -1, getDistance(L, NodeID),
-					0);
-			PhaseQueue.get(L).add(NewREQUEST);
-			NodeID = currentSolution_ForSchedule.MessageList.get(L).get(1);
-			GreedyToSendList.remove((Integer)NodeID);
-			NewREQUEST = new Request(((End) NODE_MAP.get(L)),((End) NODE_MAP.get(NodeID)),1,DATA_SIZE_PP, startTime, -1, getDistance(L, NodeID),
-					1);
-			PhaseQueue.get(L).add(NewREQUEST);
+			if(ExpLoss == -1){
+				int NodeID = currentSolution_ForSchedule.MessageList.get(L).get(0);
+				GreedyToSendList.remove((Integer)NodeID);
+				Request NewREQUEST = new Request(((End) NODE_MAP.get(L)),((End) NODE_MAP.get(NodeID)),1,DATA_SIZE_PP, startTime, -1, getDistance(L, NodeID),
+						0);
+				PhaseQueue.get(L).add(NewREQUEST);
+				NodeID = currentSolution_ForSchedule.MessageList.get(L).get(1);
+				GreedyToSendList.remove((Integer)NodeID);
+				NewREQUEST = new Request(((End) NODE_MAP.get(L)),((End) NODE_MAP.get(NodeID)),1,DATA_SIZE_PP, startTime, -1, getDistance(L, NodeID),
+						1);
+				PhaseQueue.get(L).add(NewREQUEST);
+			}else {
+				for(int NodeID : currentSolution_ForSchedule.MessageList.get(L)){
+					int priority = currentSolution_ForSchedule.MessageList.get(L).indexOf(NodeID);
+					Request NewREQUEST = new Request(((End) NODE_MAP.get(L)),((End) NODE_MAP.get(NodeID)),1,DATA_SIZE_PP, startTime, -1, getDistance(L, NodeID),
+							priority);
+					PhaseQueue.get(L).add(NewREQUEST);
+				}
+			}
+
 		}else{
 			int priority = INF;
 			for(int nodeNo = 2; nodeNo <= NUM_OF_NODES; nodeNo++) {
@@ -672,7 +683,7 @@ public class SMR3SchedulingNoQueue {
 						// sr.request.completeTime = sr.firstHopDDL + (sr.occupationCycles.keySet().size()-1)*CYCLE + finalOutputDelay + getDistance(sr.preNodeID, thisNodeID) + EndMTUTransmissionDelay;
 						sr.request.completeTime = theCycleArrival*PROCESSCYCLE;
 						sr.TimePoint = sr.request.completeTime;
-
+						int ReceiveToDoNodeID = sr.request.to.getNodeID();
 						// TODO 完全统计完数据包再分配数据包会破坏优先级，收够数据包就产生数据包会导致数据包延迟
 						// 如果采用优先级方案。没有产生的数据包轮空，直到轮空的数据包产生再抢占。(还是不对)
 						// 目前采用是完全统计完数据包再分配数据包
@@ -690,78 +701,91 @@ public class SMR3SchedulingNoQueue {
 								System.out.println("Request:"+sr.request + "CompletedTime:" + sr.TimePoint);
 								TransmittingRequests.remove(sr.request.FragmentSource);
 								if(sr.request.phase == 1){// 收到 PP
-									GreedyReadyList.add((Integer)sr.request.to.getNodeID());
+									GreedyReadyList.add((Integer)ReceiveToDoNodeID);
 									if(QSIMULATEDANNEALINGMODE){
 										// 收到PP的节点开始负责中继
 										// TODO按优先级中继
-										if(!GreedyToSendList.isEmpty()){
-											int NodeIndex = GreedyToSendList.remove(0);
-											int priority = 0;
-											Request NewREQUEST = new Request(((End) NODE_MAP.get(sr.request.to.getNodeID())),((End) NODE_MAP.get(NodeIndex)),1,DATA_SIZE_PP, sr.request.completeTime, -1, getDistance(L, NodeIndex),
-													priority);
-											PhaseQueue.get(sr.request.to.getNodeID()).add(NewREQUEST);
-											ReSetEarliestTransTime(sr.request.to.getNodeID(), 0, true);
+										if(ExpLoss == -1){
+											if(!GreedyToSendList.isEmpty()){
+												int NodeIndex = GreedyToSendList.remove(0);
+												int priority = 0;
+												Request NewREQUEST = new Request(((End) NODE_MAP.get(ReceiveToDoNodeID)),((End) NODE_MAP.get(NodeIndex)),1,DATA_SIZE_PP, sr.request.completeTime, -1, getDistance(ReceiveToDoNodeID, NodeIndex),
+														priority);
+												PhaseQueue.get(ReceiveToDoNodeID).add(NewREQUEST);
+												ReSetEarliestTransTime(ReceiveToDoNodeID, 0, true);
+											}
+										}else {
+											if(!currentSolution_ForSchedule.MessageList.get(ReceiveToDoNodeID).isEmpty()) {
+												for (int NodeID : currentSolution_ForSchedule.MessageList.get(ReceiveToDoNodeID)) {
+													int priority = currentSolution_ForSchedule.MessageList.get(ReceiveToDoNodeID).indexOf(NodeID);
+													Request NewREQUEST = new Request(((End) NODE_MAP.get(ReceiveToDoNodeID)), ((End) NODE_MAP.get(NodeID)), 1, DATA_SIZE_PP, sr.request.completeTime, -1, getDistance(ReceiveToDoNodeID, NodeID),
+															priority);
+													PhaseQueue.get(ReceiveToDoNodeID).add(NewREQUEST);
+													ReSetEarliestTransTime(ReceiveToDoNodeID, 0, true);
+												}
+											}
 										}
+
 									}
 									List<End> endList = new ArrayList<>(sr.request.to.getPeers());
 									Collections.sort(endList);
 									for(End neighbor:endList) {
 										int priority = INF;
 										Request NewREQUEST = new Request((sr.request.to), neighbor, 2, DATA_SIZE_P, sr.request.completeTime, -1, getDistance(sr.request.to, neighbor), priority);
-										PhaseQueue.get(sr.request.to.getNodeID()).add(NewREQUEST);
-										ReSetEarliestTransTime(sr.request.to.getNodeID(), 0, true);
+										PhaseQueue.get(ReceiveToDoNodeID).add(NewREQUEST);
+										ReSetEarliestTransTime(ReceiveToDoNodeID, 0, true);
 									}
-									if(!CommitWaitQueue.contains(sr.request.to.getNodeID())) {
-										System.out.println("1ADD:" + sr.request.to.getNodeID());
-										CommitWaitQueue.add(sr.request.to.getNodeID());
+									if(!CommitWaitQueue.contains(ReceiveToDoNodeID)) {
+										System.out.println("1ADD:" + ReceiveToDoNodeID);
+										CommitWaitQueue.add(ReceiveToDoNodeID);
 									}
 									else {
-										Collections.sort(VoteP.get(sr.request.to.getNodeID()));
+										Collections.sort(VoteP.get(ReceiveToDoNodeID));
 										for(End neighbor:endList){
 											int priority = INF;
 											Request NewREQUEST = new Request((sr.request.to), neighbor, 3, DATA_SIZE_C, sr.request.completeTime , -1, getDistance(sr.request.to, neighbor),
 													priority);
-											PhaseQueue.get(sr.request.to.getNodeID()).add(NewREQUEST);
-											ReSetEarliestTransTime(sr.request.to.getNodeID(), 0, true);
+											PhaseQueue.get(ReceiveToDoNodeID).add(NewREQUEST);
+											ReSetEarliestTransTime(ReceiveToDoNodeID, 0, true);
 										}
-										System.out.println("sr.request.to.getNodeID():" + sr.request.to.getNodeID());
+										System.out.println("ReceiveToDoNodeID:" + ReceiveToDoNodeID);
 									}
 
 								}else if(sr.request.phase == 2){// 收到 Prepare
-									VoteCountP.put(sr.request.to.getNodeID(), VoteCountP.get(sr.request.to.getNodeID())+1);
-									VoteP.get(sr.request.to.getNodeID()).add(sr.request.completeTime);
-									if(VoteCountP.get(sr.request.to.getNodeID()) == NUM_OF_NODES - 2){
-										if(CommitWaitQueue.contains(sr.request.to.getNodeID())||sr.request.to.getNodeID() == L){
-											Collections.sort(VoteP.get(sr.request.to.getNodeID()));
-											int StartTime = VoteP.get(sr.request.to.getNodeID()).get(((int)Math.floor(((NUM_OF_NODES-1)/3.0))*2-1)-1);//VoteP的值是list所以要减一才能获得对应索引的值 收到2f-1个即可
+									VoteCountP.put(ReceiveToDoNodeID, VoteCountP.get(ReceiveToDoNodeID)+1);
+									VoteP.get(ReceiveToDoNodeID).add(sr.request.completeTime);
+									if(VoteCountP.get(ReceiveToDoNodeID) == NUM_OF_NODES - 2){
+										if(CommitWaitQueue.contains(ReceiveToDoNodeID)||ReceiveToDoNodeID == L){
+											Collections.sort(VoteP.get(ReceiveToDoNodeID));
+											int StartTime = VoteP.get(ReceiveToDoNodeID).get(((int)Math.floor(((NUM_OF_NODES-1)/3.0))*2-1)-1);//VoteP的值是list所以要减一才能获得对应索引的值 收到2f-1个即可
 											int L = 1;
-											if(sr.request.to.getNodeID() == L){
-												StartTime = VoteP.get(sr.request.to.getNodeID()).get(((int)Math.floor(((NUM_OF_NODES-1)/3.0))*2)-1);//主节点收到2f个
+											if(ReceiveToDoNodeID == L){
+												StartTime = VoteP.get(ReceiveToDoNodeID).get(((int)Math.floor(((NUM_OF_NODES-1)/3.0))*2)-1);//主节点收到2f个
 											}
 											List<End> endList = new ArrayList<>(sr.request.to.getPeers());
 											Collections.sort(endList);
 											for(End neighbor:endList){
 												int priority = INF;
 												// if(QUEUEPREDICTMODE || PRIORITY_MODE){
-												// 	priority = currentSolution_ForSchedule.MessageList.indexOf(new messageFlow(sr.request.to.getNodeID(), neighbor.getNodeID(), 3));
+												// 	priority = currentSolution_ForSchedule.MessageList.indexOf(new messageFlow(ReceiveToDoNodeID, neighbor.getNodeID(), 3));
 												// }
 												Request NewREQUEST = new Request((sr.request.to), neighbor, 3, DATA_SIZE_C, StartTime , -1, getDistance(sr.request.to, neighbor),
 														priority);
-												PhaseQueue.get(sr.request.to.getNodeID()).add(NewREQUEST);
-												ReSetEarliestTransTime(sr.request.to.getNodeID(), 0, true);
+												PhaseQueue.get(ReceiveToDoNodeID).add(NewREQUEST);
+												ReSetEarliestTransTime(ReceiveToDoNodeID, 0, true);
 											}
 										}else{
-											CommitWaitQueue.add(sr.request.to.getNodeID());
+											CommitWaitQueue.add(ReceiveToDoNodeID);
 										}
 									}
 								}else if(sr.request.phase == 3){// 收到 Commit
-									VoteCountC.put(sr.request.to.getNodeID(), VoteCountC.get(sr.request.to.getNodeID())+1 );
-									VoteC.get(sr.request.to.getNodeID()).add(sr.request.completeTime);
+									VoteCountC.put(ReceiveToDoNodeID, VoteCountC.get(ReceiveToDoNodeID)+1 );
+									VoteC.get(ReceiveToDoNodeID).add(sr.request.completeTime);
 
-									if(VoteCountC.get(sr.request.to.getNodeID()) == NUM_OF_NODES - 1){
-										Collections.sort(VoteC.get(sr.request.to.getNodeID()));
-										int PreTime = VoteC.get(sr.request.to.getNodeID()).get(((int)Math.floor(((NUM_OF_NODES-1)/3.0))*2)-1) + QueueProcessGuardTime_S;// 收到2f个即可再加上误差(几微秒误差消不掉)
-										CONSENSUS_PRE_TEXT_FILE.println("Node:" + sr.request.to.getNodeID() + " consensus Time Predicted:" + PreTime);
+									if(VoteCountC.get(ReceiveToDoNodeID) == NUM_OF_NODES - 1){
+										Collections.sort(VoteC.get(ReceiveToDoNodeID));
+										int PreTime = VoteC.get(ReceiveToDoNodeID).get(((int)Math.floor(((NUM_OF_NODES-1)/3.0))*2)-1) + QueueProcessGuardTime_S;// 收到2f个即可再加上误差(几微秒误差消不掉)
+										CONSENSUS_PRE_TEXT_FILE.println("Node:" + ReceiveToDoNodeID + " consensus Time Predicted:" + PreTime);
 										BlockPreTimeList.add(PreTime);
 										if(BlockPreTimeList.size() == NUM_OF_NODES){
 											Collections.sort(BlockPreTimeList);
@@ -1048,8 +1072,8 @@ public class SMR3SchedulingNoQueue {
 				SP ThePeerSP = null;
 				if(PeerMPTCPMode){
 					MPTCP ThePeerMPTCP = ((MPTCP)ThePeerTCP);
-					if(ThePeerMPTCP.SPUnits.get(ThePeerMPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port).get(HBW_LSP_ReceiverPort)) != null){
-						ThePeerSP = ThePeerMPTCP.SPUnits.get(ThePeerMPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port).get(HBW_LSP_ReceiverPort)).clone();
+					if(ThePeerMPTCP.SPUnits.get(ThePeerMPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port).get(TS_LSP_ReceiverPort)) != null){
+						ThePeerSP = ThePeerMPTCP.SPUnits.get(ThePeerMPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port).get(TS_LSP_ReceiverPort)).clone();
 					}
 				}else {
 					// TODO
@@ -1158,8 +1182,10 @@ public class SMR3SchedulingNoQueue {
 							}
 						}
 					}
-					for(int Priority : GreedyRPPPriority){
-						EndGreedyRPP(id, Priority);
+					if(ExpLoss == -1){
+						for(int Priority : GreedyRPPPriority){
+							EndGreedyRPP(id, Priority);
+						}
 					}
 				}
 			}

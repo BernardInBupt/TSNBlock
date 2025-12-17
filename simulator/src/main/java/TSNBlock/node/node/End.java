@@ -31,7 +31,7 @@ public abstract class End extends Node {
     public final Map<Integer, Long> EndAvailableTransmissionTime = new HashMap<Integer, Long>();// Priority
     public final Map<Integer, SimplexLinkLabel> EndSimplexLinkLabel = new HashMap<Integer, SimplexLinkLabel>();// InterfaceNum-SimplexLinkLabel
     public static Set<AbstractMessageTask> SendedMessages = new HashSet<>();
-    public final Queue<TCPMessageTask> SendingQueue = new LinkedList<>();
+    public final Map<SPLabel,Queue<TCPMessageTask>> SendingQueue = new HashMap<>();
 
     // /**
     //  * 调度指令是否抵达。MESSAGESCHEDULEDMODE = True代表启动调度。
@@ -153,8 +153,9 @@ public abstract class End extends Node {
      * 按MTU发送数据
      * TODO Delay
      */
-    public void sendDataFragment(TCP TheTCP, SPLabel TheSPLabel, AbstractMessageTask messageTask, long ScheduleTime) {
+    public boolean sendDataFragment(TCP TheTCP, SPLabel TheSPLabel, AbstractMessageTask messageTask, long ScheduleTime, boolean insistFlag) {
         //Fragment Data
+		boolean SendFlag = false;// 是否排上队列
         int originPayload = messageTask.Payload;
         messageTask.FragmentFlag = true;
         messageTask.TotalFragment = (int) Math.ceil((double) messageTask.Payload / MSS);
@@ -162,19 +163,7 @@ public abstract class End extends Node {
         long AllocatedTime = ScheduleTime;
         // 如果安排时间不能传输，则修改调度时间
         int Priority = TheSPLabel.SenderInterface;
-        if(EndAvailableTransmissionTime.get(Priority) > AllocatedTime){
-            if(((PBFTVoteBlockTask) messageTask).getPhase()!=1){
-                if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("Warn Time-OverTime Phase:"+ ((PBFTVoteBlockTask) messageTask).getPhase() + "Node:" + this.nodeID + "EndSend  PBFTVoteBlockTask at" + AllocatedTime + "\tCurrentTime:" + getCurrentTime() + "\tMessage:"+messageTask);
-				AddOverTimeTimes() ;
-                DEBUGGER_TEXT_FILE.flush();
-                if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.flush();
-				// scheduleProcess(false);
-            }
-            AllocatedTime = EndAvailableTransmissionTime.get(Priority);
-            EndAvailableTransmissionTime.put(Priority, EndAvailableTransmissionTime.get(Priority) + EndMTUTransmissionDelay);
-        }else{
-            EndAvailableTransmissionTime.put(Priority, AllocatedTime);
-        }
+
         // TODO Payload改为final
         if(originPayload > MSS){
             originPayload = originPayload - MSS;
@@ -186,17 +175,42 @@ public abstract class End extends Node {
         // 记录发送量
         if(((MPTCP)TheTCP).SEND_BytesInFlightAdapt(TheSPLabel, messageTask.Payload, (TCPMessageTask) messageTask)){
             //顺利发送
+			if(EndAvailableTransmissionTime.get(Priority) > AllocatedTime){
+				if(((PBFTVoteBlockTask) messageTask).getPhase()!=1){
+					if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("Warn Time-OverTime Phase:"+ ((PBFTVoteBlockTask) messageTask).getPhase() + "Node:" + this.nodeID + "EndSend  PBFTVoteBlockTask at" + AllocatedTime + "\tCurrentTime:" + getCurrentTime() + "\tMessage:"+messageTask);
+					AddOverTimeTimes() ;
+					DEBUGGER_TEXT_FILE.flush();
+					if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.flush();
+					// scheduleProcess(false);
+				}
+				AllocatedTime = EndAvailableTransmissionTime.get(Priority);
+				EndAvailableTransmissionTime.put(Priority, EndAvailableTransmissionTime.get(Priority) + EndMTUTransmissionDelay);
+			}else{
+				EndAvailableTransmissionTime.put(Priority, AllocatedTime);
+			}
             sendTCPMessageTask((TCPMessageTask) messageTask, TransmissionDelay, AllocatedTime);
+			SendFlag = true;
         }else{
-            //CWND不足推迟发送
-            SendingQueue.add((TCPMessageTask) messageTask);
+            //CWND不足排队失败
+			if(insistFlag){
+				SendFlag = true;
+				//CWND不足推迟发送
+				if(SendingQueue.containsKey(TheSPLabel)){
+					SendingQueue.get(TheSPLabel).add((TCPMessageTask)messageTask);
+				}else{
+					Queue<TCPMessageTask> NewQueue = new LinkedList<>();
+					SendingQueue.put(TheSPLabel, NewQueue);
+					SendingQueue.get(TheSPLabel).add((TCPMessageTask)messageTask);
+				}
+			}else{
+				return false;
+			}
         }
         AbstractMessageTask OriginMessageTask = messageTask.clone();
         for(int i = 2; i <= messageTask.TotalFragment; i++) {
             AbstractMessageTask messageTaskFragment = OriginMessageTask.clone();
             messageTaskFragment.FragmentSource = messageTask;
             messageTaskFragment.FragmentNo = i;
-            EndAvailableTransmissionTime.put(Priority, EndAvailableTransmissionTime.get(Priority) + EndMTUTransmissionDelay);// 先占有再发送
             if(originPayload > MSS){
                 originPayload = originPayload - MSS;
                 messageTaskFragment.Payload = MSS;
@@ -204,17 +218,27 @@ public abstract class End extends Node {
                 messageTaskFragment.Payload = originPayload;
                 originPayload = 0;
             }
-            AllocatedTime = EndAvailableTransmissionTime.get(Priority);
             // 记录发送量
             if(((MPTCP)TheTCP).SEND_BytesInFlightAdapt(TheSPLabel, messageTaskFragment.Payload, (TCPMessageTask) messageTaskFragment)){
                 //顺利发送
+				AllocatedTime = EndAvailableTransmissionTime.get(Priority);
+				EndAvailableTransmissionTime.put(Priority, EndAvailableTransmissionTime.get(Priority) + EndMTUTransmissionDelay);// 先占有再发送
                 sendTCPMessageTask((TCPMessageTask) messageTaskFragment, TransmissionDelay, AllocatedTime);
             }else{
                 //CWND不足推迟发送
-                SendingQueue.add((TCPMessageTask) messageTaskFragment);
+				if(SendingQueue.containsKey(TheSPLabel)){
+					SendingQueue.get(TheSPLabel).add((TCPMessageTask)messageTaskFragment);
+				}else{
+					Queue<TCPMessageTask> NewQueue = new LinkedList<>();
+					SendingQueue.put(TheSPLabel, NewQueue);
+					SendingQueue.get(TheSPLabel).add((TCPMessageTask)messageTaskFragment);
+				}
             }
-            // messageTaskFragment.goToNextRouteNode();
         }
+		if(SendFlag == false){
+			System.out.println("PAUSE");
+		}
+		return SendFlag;
     }
     // 发送TCP消息
     public void sendTCPMessageTask(TCPMessageTask messageTask, int TransmissionDelay, long AllocatedTime){
@@ -234,7 +258,7 @@ public abstract class End extends Node {
 			// System.out.println("HBW CWND:" + HBW_CWND + " TS_CWND:" + TS_CWND );
 			updateChart(TS_CWND, HBW_CWND, TS_RWND, HBW_RWND);
 		}
-        messageTask.EndSendMessage(AllocatedTime, TransmissionDelay);// 第一个分片
+        messageTask.EndSendMessage(AllocatedTime, TransmissionDelay);
         if(ENABLE_HOP_MEASURE){
             int ScheduledTime = messageScheduled.get(((PBFTVoteBlockTask) messageTask).getPhase()).get(messageTask.getFrom().getNodeID()).get(messageTask.getTo().getNodeID()).
                     get(this.nodeID);
@@ -321,14 +345,16 @@ public abstract class End extends Node {
 
 
             TheTCPToACK.ACK_BytesInFlightAdapt(AllocatedSPLabel, TheMessageToACK.Payload, TheMessageToACK);
-            if(!SendingQueue.isEmpty()){
-                TCPMessageTask TheMessageToSend = SendingQueue.peek();
+            if(SendingQueue.containsKey(AllocatedSPLabel)&&!SendingQueue.get(AllocatedSPLabel).isEmpty()){
+                TCPMessageTask TheMessageToSend = SendingQueue.get(AllocatedSPLabel).peek();
                 MPTCP TheTCP = (MPTCP)TheMessageToSend.connection;
-                SPLabel TheSPLabel = TheMessageToSend.AllocatedSPLabel;
-                if(TheTCP.SEND_BytesInFlightAdapt(TheSPLabel, TheMessageToSend.Payload, TheMessageToSend)){
+                if(TheTCP.SEND_BytesInFlightAdapt(AllocatedSPLabel, TheMessageToSend.Payload, TheMessageToSend)){
                     //顺利发送
-                    sendTCPMessageTask(TheMessageToSend, EndMTUTransmissionDelay, getCurrentTime());
-                    SendingQueue.remove(TheMessageToSend);
+					int Priority = AllocatedSPLabel.SenderInterface;//终端发送端口优先级
+					long AllocatedTime = Math.max(EndAvailableTransmissionTime.get(Priority),getCurrentTime());
+					EndAvailableTransmissionTime.put(Priority, AllocatedTime + EndMTUTransmissionDelay);// 先占有再发送
+                    sendTCPMessageTask(TheMessageToSend, EndMTUTransmissionDelay, AllocatedTime);
+					SendingQueue.get(AllocatedSPLabel).remove(TheMessageToSend);
                 }else{
                     //CWND不足推迟发送
                     //PASS

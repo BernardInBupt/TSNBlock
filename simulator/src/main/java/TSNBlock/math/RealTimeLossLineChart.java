@@ -22,6 +22,8 @@ public class RealTimeLossLineChart extends JFrame {
     private static XYSeries series1; // 第一条线的数据
     private static XYSeries series2; // 第二条线的数据
     private static XYSeries series3; // 第二条线的数据
+	private static XYSeries series4; // 第二条线的数据
+
 
     private static int iteration = 0; // 迭代计数
     private static final int MAXITERATION = SET_MAXITERATION; // 迭代上限
@@ -33,11 +35,14 @@ public class RealTimeLossLineChart extends JFrame {
         series1 = new XYSeries("New Loss");
         series2 = new XYSeries("Best Loss");
         series3 = new XYSeries("Temperature");
+		series4 = new XYSeries("Exp Loss");// 闭式解的loss值
+
 
         XYSeriesCollection dataset = new XYSeriesCollection();
         dataset.addSeries(series1);
         dataset.addSeries(series2);
-        dataset.addSeries(series3);
+		dataset.addSeries(series3);
+        dataset.addSeries(series4);
 
 
         // 创建折线图
@@ -60,7 +65,9 @@ public class RealTimeLossLineChart extends JFrame {
         // 设置折线的样式
         XYLineAndShapeRenderer renderer = new XYLineAndShapeRenderer();
         renderer.setSeriesShapesVisible(0, false); // 第一条线不显示数据点形状
-        renderer.setSeriesShapesVisible(1, false); // 第二条线不显示数据点形状
+		renderer.setSeriesShapesVisible(1, false); // 第二条线不显示数据点形状
+		renderer.setSeriesShapesVisible(2, false); // 第3条线不显示数据点形状
+		renderer.setSeriesShapesVisible(3, false); // 第4条线不显示数据点形状
         plot.setRenderer(renderer);
 
         // 添加图表到窗口
@@ -70,11 +77,12 @@ public class RealTimeLossLineChart extends JFrame {
     }
 
     // 更新图表中的数据点
-    public static void updateChart(double NewLoss, double BestLoss, double Temperature) {
+    public static void updateChart(double NewLoss, double BestLoss, double Temperature, double ExpLoss) {
         // 添加新的数据点
         series1.add(iteration, NewLoss);
         series2.add(iteration, BestLoss);
 		series3.add(iteration, Temperature);
+		series4.add(iteration, ExpLoss);
 
         // 每次迭代增加
         iteration++;

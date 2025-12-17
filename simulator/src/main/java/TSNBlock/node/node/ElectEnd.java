@@ -76,6 +76,14 @@ public class ElectEnd extends End {
             e.printStackTrace();
         }
     }
+	/**
+	 * 重置回起始状态,不改组网络
+	 */
+	public void reset(){
+		super.reset();
+		this.theVoteCount.clear();
+		this.theVoteBlockTasksWAITingPrimary.clear();
+	}
     /**
      * Mint the genesis block.
      */
@@ -290,38 +298,60 @@ public class ElectEnd extends End {
                         // }
                     }
 
-                    int SendPort = Priority + MPTCP_Start_Port -1;
-                    AllocatedSPLabel = ThePeerMPTCP.SPort_RPort2SPLabel.get(SendPort).get(HBW_LSP_ReceiverPort);
-                    if(ThePeerMPTCP.SPUnits.get(AllocatedSPLabel) != null){//有HBW走HBW
-                        ThePeerSP = ThePeerMPTCP.SPUnits.get(AllocatedSPLabel).clone();
-                    }else{
-                        AllocatedSPLabel = ThePeerMPTCP.SPort_RPort2SPLabel.get(SendPort).get(Basic_LSP_ReceiverPort);
-                    }
 
-                }else {
-                    // TODO 现在必须使用MPTCP
-                    ThePeerSP = null;
-                }
-                int Payload;
+					// TODO 现在必须使用MPTCP
+					int Payload;
 
-                if (phase == 1) {
-                    Payload = DATA_SIZE_PP;
-                } else if (phase == 2) {
-                    Payload = DATA_SIZE_P;
-                } else if (phase == 3) {
-                    Payload = DATA_SIZE_C;
-                }else {
-                    throw new IllegalArgumentException("phase 非法 phase：" + phase);
-                }
-                PBFTVoteBlockTask messageTask = new PBFTVoteBlockTask(this, (ElectEnd) NODE_MAP.get(ToNodeID), Payload, ((Block)dataBlock), makeVoteProcessDuration, phase, RaiseTime, ThePeerSP, AllocatedSPLabel);
-                // AssignedEndTimeSlot.add(ScheduledTime + SendShift);
-                messageTask.StartTime = ScheduledTime + SendShift;
-                // if(ScheduledTime - getCurrentTime() > 6000){
-                //     System.out.println("Warn ScheduledTime - getCurrentTime():"+(ScheduledTime - getCurrentTime()));
-                // }
-                // System.out.println(" Phase:" + phase + "From:"+ this.nodeID + " To:" + electNode.getNodeID());
-                // System.out.println("Send From: " + ThePeerTCP.Sender + " To: " + ThePeerTCP.Receiver  + " SPLabel: " + AllocatedSPLabel);
-                sendDataFragment(ThePeerTCP, AllocatedSPLabel, messageTask, ScheduledTime + SendShift);
+					if (phase == 1) {
+						Payload = DATA_SIZE_PP;
+					} else if (phase == 2) {
+						Payload = DATA_SIZE_P;
+					} else if (phase == 3) {
+						Payload = DATA_SIZE_C;
+					}else {
+						throw new IllegalArgumentException("phase 非法 phase：" + phase);
+					}
+					int SendPort = Priority + MPTCP_Start_Port -1;
+					//TS->HBW->Basic
+					AllocatedSPLabel = ThePeerMPTCP.SPort_RPort2SPLabel.get(SendPort).get(TS_LSP_ReceiverPort);
+					if(ThePeerMPTCP.SPUnits.get(AllocatedSPLabel) != null){//有TS走TS
+						ThePeerSP = ThePeerMPTCP.SPUnits.get(AllocatedSPLabel).clone();
+					}else{
+						AllocatedSPLabel = ThePeerMPTCP.SPort_RPort2SPLabel.get(SendPort).get(Basic_LSP_ReceiverPort);
+						ThePeerSP = null;
+					}
+					PBFTVoteBlockTask messageTask = new PBFTVoteBlockTask(this, (ElectEnd) NODE_MAP.get(ToNodeID), Payload, ((Block)dataBlock), makeVoteProcessDuration, phase, RaiseTime, ThePeerSP, AllocatedSPLabel);
+					messageTask.StartTime = ScheduledTime + SendShift;
+
+					if(!sendDataFragment(ThePeerTCP, AllocatedSPLabel, messageTask, ScheduledTime + SendShift, false)){
+						AllocatedSPLabel = ThePeerMPTCP.SPort_RPort2SPLabel.get(SendPort).get(HBW_LSP_ReceiverPort);
+						if(ThePeerMPTCP.SPUnits.get(AllocatedSPLabel) != null){//再走HBW
+							messageTask.AllocatedSPLabel = AllocatedSPLabel;
+							messageTask.MessageSP = ThePeerMPTCP.SPUnits.get(AllocatedSPLabel).clone();
+							if(!sendDataFragment(ThePeerTCP, AllocatedSPLabel, messageTask, ScheduledTime + SendShift, false)){
+								//最后走Basic
+								AllocatedSPLabel = ThePeerMPTCP.SPort_RPort2SPLabel.get(SendPort).get(Basic_LSP_ReceiverPort);
+								messageTask.AllocatedSPLabel = AllocatedSPLabel;
+								messageTask.MessageSP = null;
+								if(!sendDataFragment(ThePeerTCP, AllocatedSPLabel, messageTask, ScheduledTime + SendShift, false)){
+									//失败回TS排队
+									AllocatedSPLabel = ThePeerMPTCP.SPort_RPort2SPLabel.get(SendPort).get(TS_LSP_ReceiverPort);
+									messageTask.AllocatedSPLabel = AllocatedSPLabel;
+									messageTask.MessageSP = ThePeerMPTCP.SPUnits.get(AllocatedSPLabel).clone();
+									sendDataFragment(ThePeerTCP, AllocatedSPLabel, messageTask, ScheduledTime + SendShift, true);
+								}
+							}
+
+
+						}else{
+							AllocatedSPLabel = ThePeerMPTCP.SPort_RPort2SPLabel.get(SendPort).get(Basic_LSP_ReceiverPort);
+							messageTask.AllocatedSPLabel = AllocatedSPLabel;
+							messageTask.MessageSP = null;
+							sendDataFragment(ThePeerTCP, AllocatedSPLabel, messageTask, ScheduledTime + SendShift, true);
+						}
+					}
+				}
+
             }
             if(nodeID==L)System.out.println("Leader BrocastFinished!");
         }
@@ -333,8 +363,12 @@ public class ElectEnd extends End {
      * @param phase the phase number, 1 as pre-prepare, 2 as prepare, 3 as commit
      */
     private void countTheVote(PBFTVoteTask Vote, Integer phase){
+		if(phase == 1){
+			System.out.println("PAUSE");
+		}
         // System.out.println(" Vote.GetBlock():"+Vote.getBlock() + "Node:"+this.nodeID+" Phase:"+phase +"theVoteCount:"+this.theVoteCount+" Vote:"+Vote);
         this.theVoteCount.get(Vote.getBlock()).put(phase, this.theVoteCount.get(Vote.getBlock()).get(phase)+1);//记票加一
+
         if(ENABLE_DEBBUGER_LOG)if(nodeID == 1)DEBUGGER_TEXT_FILE.println("NodeID:"+nodeID+"phase:"+phase+"VoteCount:"+this.theVoteCount.get(Vote.getBlock()).get(phase));
         if(phase==2){//2
             if(this.nodeID != 1 && this.theVoteCount.get(Vote.getBlock()).get(phase)==((int)Math.floor(((NUM_OF_NODES-1)/3.0))*2-1)){// 主节点需要2f个

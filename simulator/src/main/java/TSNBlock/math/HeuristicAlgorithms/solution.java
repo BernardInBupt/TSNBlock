@@ -109,7 +109,7 @@ public class solution{
 		System.out.println(shufflePart);
 		int TotalNode = ReturnSolution.size();
 		for (Integer element : shufflePart) {
-			if(ReturnSolution.get(L).isEmpty()){
+			if(ReturnSolution.get(L).size()<2){
 				ReturnSolution.get(L).add(element);
 				continue;
 			}

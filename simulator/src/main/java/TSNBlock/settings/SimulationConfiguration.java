@@ -97,12 +97,12 @@ public class SimulationConfiguration {
      */
     public static final boolean ENABLE_DEBBUGER_LOG = true;//DEBBUGER_LOG 全局 debbuger日志
     public static boolean ENABLE_CONGESTION_WARNING = false;// 拥塞警告
-    public static boolean ENABLE_RUNTASK_DEBUGGERLOG = true;// 执行任务
-    public static boolean ENABLE_PUTTASK_DEBUGGERLOG = true;// 提起任务
+    public static boolean ENABLE_RUNTASK_DEBUGGERLOG = false;// 执行任务
+    public static boolean ENABLE_PUTTASK_DEBUGGERLOG = false;// 提起任务
     public static boolean ENABLE_CQF_DEBUGGERLOG = false;// CQF测试信息
     public static boolean ENABLE_CQF_QUEUE_DEBUGGERLOG = false;// CQF输入输出转移时的队列信息
     public static boolean ENABLE_CQF_WARNING = false;// 提起任务
-    public static boolean ENABLE_HOP_MEASURE = true;// 比较调度和实际时间
+    public static boolean ENABLE_HOP_MEASURE = false;// 比较调度和实际时间
     public static boolean ENABLE_End_Scheduling = false;// 节点实际发送时间
     public static boolean DeBug_SET = false;
     // SMR3Scheduling

@@ -212,7 +212,7 @@ public class ElectEnd extends End {
         // System.out.println(endList);
         int SendShift = 0;
         long EarliestStartTime = getCurrentTime() + ProcessVoteTradeOff;
-        Set<Long> AssignedEndTimeSlot = new HashSet<>();
+        // Set<Long> AssignedEndTimeSlot = new HashSet<>();
         Map<Integer, Integer> TimeMap = new TreeMap<>();// 调度时间的键值对 时间对ID 修改调度顺序
         if(MESSAGESCHEDULEDMODE){// 调度模式
 			if(phase==1){
@@ -250,9 +250,9 @@ public class ElectEnd extends End {
                     if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.flush();
                     ScheduledTime = EarliestStartTime;
                 }
-                while(AssignedEndTimeSlot.contains(ScheduledTime + SendShift)){
-                    SendShift++;//1微秒的发送处理延迟
-                }
+                // while(AssignedEndTimeSlot.contains(ScheduledTime + SendShift)){
+                //     SendShift++;//1微秒的发送处理延迟
+                // }
                 TCP ThePeerTCP = ((EndRoutingTable)this.getRoutingTable()).TCPs.get(ToNodeID);
                 SP ThePeerSP = null;
                 SPLabel AllocatedSPLabel = null;
@@ -264,7 +264,8 @@ public class ElectEnd extends End {
                     int Priority;
                     if (EndAvailableTransmissionTime == null || EndAvailableTransmissionTime.isEmpty()) {
                         throw new RuntimeException("EndAvailableTransmissionTime is null or empty");
-                    }{
+                    }
+					{
                         // 1. 找出 Map 中的最小值
                         // minTime 会是一个 Optional<Long>
                         Long minTime = EndAvailableTransmissionTime.values().stream()
@@ -291,7 +292,7 @@ public class ElectEnd extends End {
 
                     int SendPort = Priority + MPTCP_Start_Port -1;
                     AllocatedSPLabel = ThePeerMPTCP.SPort_RPort2SPLabel.get(SendPort).get(HBW_LSP_ReceiverPort);
-                    if(ThePeerMPTCP.SPUnits.get(AllocatedSPLabel) != null){
+                    if(ThePeerMPTCP.SPUnits.get(AllocatedSPLabel) != null){//有HBW走HBW
                         ThePeerSP = ThePeerMPTCP.SPUnits.get(AllocatedSPLabel).clone();
                     }else{
                         AllocatedSPLabel = ThePeerMPTCP.SPort_RPort2SPLabel.get(SendPort).get(Basic_LSP_ReceiverPort);
@@ -313,7 +314,7 @@ public class ElectEnd extends End {
                     throw new IllegalArgumentException("phase 非法 phase：" + phase);
                 }
                 PBFTVoteBlockTask messageTask = new PBFTVoteBlockTask(this, (ElectEnd) NODE_MAP.get(ToNodeID), Payload, ((Block)dataBlock), makeVoteProcessDuration, phase, RaiseTime, ThePeerSP, AllocatedSPLabel);
-                AssignedEndTimeSlot.add(ScheduledTime + SendShift);
+                // AssignedEndTimeSlot.add(ScheduledTime + SendShift);
                 messageTask.StartTime = ScheduledTime + SendShift;
                 // if(ScheduledTime - getCurrentTime() > 6000){
                 //     System.out.println("Warn ScheduledTime - getCurrentTime():"+(ScheduledTime - getCurrentTime()));

@@ -218,6 +218,22 @@ public abstract class End extends Node {
     }
     // 发送TCP消息
     public void sendTCPMessageTask(TCPMessageTask messageTask, int TransmissionDelay, long AllocatedTime){
+		if(this.getNodeID() == L && messageTask.getTo().getNodeID() == 9 && ((PBFTVoteBlockTask)messageTask).getPhase() == 3){
+			End LeaderEnd = (End)this;
+			TCP End2TCP = ((EndRoutingTable)LeaderEnd.getRoutingTable()).TCPs.get(9);
+			MPTCP End2MPTCP = ((MPTCP)End2TCP);
+			Map<Integer, SPLabel> RPort2SPLabel1 = End2MPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port);
+			Map<Integer, SPLabel> RPort2SPLabel2 = End2MPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port + 1);
+			SPLabel BE_SPLabel = RPort2SPLabel1.get(HBW_LSP_ReceiverPort);
+			SPLabel TS_SPLabel = RPort2SPLabel1.get(TS_LSP_ReceiverPort);
+			SPLabel HBW_SPLabel = RPort2SPLabel1.get(HBW_LSP_ReceiverPort);
+			double TS_CWND = End2MPTCP.TheCCA.subflows.get(BE_SPLabel).cwnd;
+			double HBW_CWND = End2MPTCP.TheCCA.subflows.get(HBW_SPLabel).cwnd;
+			double TS_RWND = End2MPTCP.MPTCP_BytesInFlight.get(BE_SPLabel);
+			double HBW_RWND = End2MPTCP.MPTCP_BytesInFlight.get(HBW_SPLabel);
+			// System.out.println("HBW CWND:" + HBW_CWND + " TS_CWND:" + TS_CWND );
+			updateChart(TS_CWND, HBW_CWND, TS_RWND, HBW_RWND);
+		}
         messageTask.EndSendMessage(AllocatedTime, TransmissionDelay);// 第一个分片
         if(ENABLE_HOP_MEASURE){
             int ScheduledTime = messageScheduled.get(((PBFTVoteBlockTask) messageTask).getPhase()).get(messageTask.getFrom().getNodeID()).get(messageTask.getTo().getNodeID()).
@@ -320,21 +336,21 @@ public abstract class End extends Node {
             }
             // ACK_BUFWindowControl(TheTCPToACK, TheMessageToACK.AllocatedSPLabel);
 
-            if(this.getNodeID() == L && TheMessageToACK.getTo().getNodeID() == 9){
-                End LeaderEnd = (End)this;
-                TCP End2TCP = ((EndRoutingTable)LeaderEnd.getRoutingTable()).TCPs.get(9);
-                MPTCP End2MPTCP = ((MPTCP)End2TCP);
-                Map<Integer, SPLabel> RPort2SPLabel1 = End2MPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port);
-                Map<Integer, SPLabel> RPort2SPLabel2 = End2MPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port + 1);
-                SPLabel BE_SPLabel = RPort2SPLabel1.get(HBW_LSP_ReceiverPort);
-                SPLabel TS_SPLabel = RPort2SPLabel1.get(TS_LSP_ReceiverPort);
-                SPLabel HBW_SPLabel = RPort2SPLabel2.get(HBW_LSP_ReceiverPort);
-                double TS_CWND = End2MPTCP.TheCCA.subflows.get(BE_SPLabel).cwnd;
-                double HBW_CWND = End2MPTCP.TheCCA.subflows.get(HBW_SPLabel).cwnd;
-                double TS_RWND = End2MPTCP.MPTCP_BytesInFlight.get(BE_SPLabel);
-                double HBW_RWND = End2MPTCP.MPTCP_BytesInFlight.get(HBW_SPLabel);
-                // System.out.println("HBW CWND:" + HBW_CWND + " TS_CWND:" + TS_CWND );
-                updateChart(TS_CWND, HBW_CWND, TS_RWND, HBW_RWND);
+            if(this.getNodeID() == L && TheMessageToACK.getTo().getNodeID() == 9 && ((PBFTVoteBlockTask)TheMessageToACK).getPhase() == 3){
+				End LeaderEnd = (End)this;
+				TCP End2TCP = ((EndRoutingTable)LeaderEnd.getRoutingTable()).TCPs.get(9);
+				MPTCP End2MPTCP = ((MPTCP)End2TCP);
+				Map<Integer, SPLabel> RPort2SPLabel1 = End2MPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port);
+				Map<Integer, SPLabel> RPort2SPLabel2 = End2MPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port + 1);
+				SPLabel BE_SPLabel = RPort2SPLabel1.get(HBW_LSP_ReceiverPort);
+				SPLabel TS_SPLabel = RPort2SPLabel1.get(TS_LSP_ReceiverPort);
+				SPLabel HBW_SPLabel = RPort2SPLabel1.get(HBW_LSP_ReceiverPort);
+				double TS_CWND = End2MPTCP.TheCCA.subflows.get(BE_SPLabel).cwnd;
+				double HBW_CWND = End2MPTCP.TheCCA.subflows.get(HBW_SPLabel).cwnd;
+				double TS_RWND = End2MPTCP.MPTCP_BytesInFlight.get(BE_SPLabel);
+				double HBW_RWND = End2MPTCP.MPTCP_BytesInFlight.get(HBW_SPLabel);
+				// System.out.println("HBW CWND:" + HBW_CWND + " TS_CWND:" + TS_CWND );
+				updateChart(TS_CWND, HBW_CWND, TS_RWND, HBW_RWND);
             }
             // SO_SNDBUF 拥塞
             // TODO 拥塞控制

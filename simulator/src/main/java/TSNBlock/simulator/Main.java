@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// 30节点稳定版本1.50 TODO只有局域网用Qch域
+// 30节点稳定版本1.60 TODO只有局域网用Qch域
 package TSNBlock.simulator;
 import TSNBlock.math.RealTimeCwndChart;
 import TSNBlock.math.RealTimeLossLineChart;

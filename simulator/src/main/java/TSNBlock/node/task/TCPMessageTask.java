@@ -29,7 +29,7 @@ public class TCPMessageTask extends AbstractMessageTask{
 	}
 	public void EndSendMessage(long AllocatedTime, int TransmissionDelay){
 		this.StartTime = AllocatedTime;
-		System.out.println("Message:"+this+"AllocatedTime:"+AllocatedTime);
+		// System.out.println("Message:"+this+"AllocatedTime:"+AllocatedTime);
 		putScheduledMesTask(this, AllocatedTime, TransmissionDelay);// 第一个分片
 		Make_RTO_Scheduled(AllocatedTime);
 	}

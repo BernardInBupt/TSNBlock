@@ -15,7 +15,6 @@ import static TSNBlock.simulator.Timer.*;
 import static TSNBlock.simulator.Timer.getCurrentTime;
 
 public class BENetDev extends NetDev {
-    public static List<Integer> ServerTimeSet = new ArrayList<>();
     final int BandWidth = BANDWIDTH;
     private int AvailableProcessThread = NETDEVPROCESSTHREAD;
     private long AvailableProcessTime = -1;
@@ -252,7 +251,6 @@ public class BENetDev extends NetDev {
             AvailableProcessThread --;
             int ServerTime = (int) Math.floor(ExponentialGenerator.generateExponential(Lambda));
             ServerTime = NETDEVPROCESSDURATION;
-            ServerTimeSet.add(ServerTime);
             putTask(new Scheduled_NetDev_ProcessTask(this, ServerTime, getCurrentTime()+ServerTime, message));
         }else{
             inputPortLogicQueue.add(message);

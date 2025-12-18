@@ -75,16 +75,13 @@ public abstract class NetDev extends Node {
         long ScheduleTime = getCurrentTime();
         int PortID = ((NetDevCoreTable)this.routingTable).nodeMacPortMap.get(nextNodeID).get(1).InterfaceOut;
         SerialStatus.remove(PortID);
-        System.out.println("Sending PortID:" + PortID + " At " + getCurrentTime());
+		// 发送时间合法
         if(NetDevAvailableTransmissionTime.get(PortID) > ScheduleTime){
             ScheduleTime = NetDevAvailableTransmissionTime.get(PortID);
             NetDevAvailableTransmissionTime.put(PortID, NetDevAvailableTransmissionTime.get(PortID) + TransmissionDelay);
         }else{
             NetDevAvailableTransmissionTime.put(PortID, ScheduleTime  + TransmissionDelay);
         }
-       // if(message.from.getNodeID()==2 && message.to.getNodeID()==1){
-       //     System.out.println("Forwarding: "+ this.getNodeID() +" No:" + message.FragmentNo);
-       // }
         if(ENABLE_HOP_MEASURE&&MESSAGESCHEDULEDMODE)if(message instanceof PBFTVoteBlockTask){
             if(message.FragmentNo == message.TotalFragment){
                 int scheduletime = messageScheduled.get(((PBFTVoteBlockTask) message).getPhase()).get(message.getFrom().getNodeID()).get(message.getTo().getNodeID()).
@@ -95,12 +92,6 @@ public abstract class NetDev extends Node {
             }
         }
         message.goToNextRouteNode();// 转发
-        // if(((PBFTVoteBlockTask) message).getPhase() == 3){
-        //     BLOCK_CONSENSUS_TEXT_FILE.println("ToNode："+((PBFTVoteBlockTask) message).getTo().getNodeID()+" 转发时间："+getCurrentTime()%PBFTBLOCKINTERVAL+" 传播时间："+((PBFTVoteBlockTask) message).experienceDuration(false));
-        // }
         putScheduledMesTask(message, ScheduleTime, TransmissionDelay);// 第N个分片
-        // System.out.println(this.nodeID + "NODEID Send,Phase:"+ ((PBFTVoteBlockTask) message).getPhase()+ " From:" +message.getFrom().getNodeID()+" To:"+ message.getTo().getNodeID() + " Arrived Time:" + (getCurrentTime()+Duration));
-        // if(message.getFrom().getNodeID() == 1 && message.getTo().getNodeID() == 2)
-            // System.out.println("Send From: " + message.getFrom().getNodeID() + " To: " + message.getTo().getNodeID() + "No:" + message.FragmentNo + "Time:" + (getCurrentTime()+Duration));
     }
 }

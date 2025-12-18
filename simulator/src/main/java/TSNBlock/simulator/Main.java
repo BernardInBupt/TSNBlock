@@ -18,10 +18,8 @@ package TSNBlock.simulator;
 import TSNBlock.math.RealTimeCwndChart;
 import TSNBlock.math.RealTimeLossLineChart;
 import com.yourcompany.rl.RLEnvironmentServer;
-// import TSNBlock.math.AlgorithmTimePrediction.QueueingLengthPrediction;
 import TSNBlock.math.ExponentialProbablility;
 import TSNBlock.math.ScheduleAlgorithms.SMR3SchedulingNoQueue;
-// import TSNBlock.math.ScheduleAlgorithms.SMR3SchedulingStable;
 import TSNBlock.node.node.*;
 import TSNBlock.node.structure.Block;
 import TSNBlock.node.structure.PoW_GHOSTBlock;
@@ -29,25 +27,12 @@ import TSNBlock.node.task.AbstractMintingTask;
 import TSNBlock.network.protocol.MPLS.NetDevPair;
 import TSNBlock.network.protocol.MPLS.LSP;
 import TSNBlock.node.structure.QueueTime;
-
-
-
-
-
 import javax.swing.*;
 import java.io.*;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.*;
-
-import static TSNBlock.math.HeuristicAlgorithms.solution.currentSolution_ForSchedule;
 import static TSNBlock.network.protocol.MPLS.*;
-import static java.lang.Thread.sleep;
-// import static TSNBlock.math.HeuristicAlgorithms.SimulatedAnnealing.*;
-// import static TSNBlock.math.HeuristicAlgorithms.solution.currentSolution_ForSchedule;
-// import static TSNBlock.math.AlgorithmTimePrediction.QUEUEMESSAGESCHEDULED;
-// import static TSNBlock.math.AlgorithmTimePrediction.QUEUEMESSAGESCHEDULED_Reset;
-import static TSNBlock.node.node.BENetDev.ServerTimeSet;
 import static TSNBlock.node.node.ElectEnd.*;
 import static TSNBlock.node.node.End.messageScheduled;
 import static TSNBlock.node.node.Node.NODE_MAP;
@@ -116,13 +101,7 @@ public class Main {
     //https://www.yiibai.com/java/lang/classloader_getsystemresource.html
     static {
         try {
-//            CONF_FILE_URI = ClassLoader.getSystemResource("simulator.conf").toURI();
-//            OUT_FILE_URI = CONF_FILE_URI.resolve(new URI("../output/"));
-
             OUT_FILE_URI = new URI("file:"+Thread.currentThread().getContextClassLoader().getResource("").getPath()+"/output");// 只需要改好这个路径，就能得到设定的输出
-//            DEBUGGER_TEXT_FILE.println("file:"+Thread.currentThread().getContextClassLoader().getResource("").getPath());
-//            OUT_FILE_URI = new URI("./");// 只需要改好这个路径，就能得到设定的输出
-
         } catch (URISyntaxException e) {
             e.printStackTrace();
         }
@@ -346,15 +325,7 @@ public class Main {
                     scheduleProcess(false);
                     PropagationMain();
                 }
-                OptionalDouble averageTimeStream = ServerTimeSet.stream().mapToDouble(Integer::doubleValue).average();
-                double meanFromStream;
-                if (averageTimeStream.isPresent()) {
-                    meanFromStream = averageTimeStream.getAsDouble(); // 如果有值，则获取 double 值
-                    System.out.printf("方法二（Stream API） - 平均服务时间: %.2f 微秒%n", meanFromStream);
-                } else {
-                    meanFromStream = 0.0; // 集合为空时，您可以选择处理方式，例如设置为 0.0 或抛出异常
-                    System.out.println("方法二（Stream API） - 集合为空，没有平均值。meanFromStream 设置为: " + meanFromStream);
-                }
+
                 //-       PoW统计值        汇总        -//
                 if(BitcoinMode) {
                     BitcoinLog(start, getCurrentTime());
@@ -745,7 +716,7 @@ public class Main {
                     netdev.buildLink(MPLS_Candidate_NetDev, MPLS_Delay, MPLS_OutBound_NetDevMTUTransmissionDelay);
                     continue;
                 }
-                if(netdev.getNumConnection()==1){// 园区外网
+                if(false){// 园区外网
                     netdev.buildLink(MPLS_InterNet_NetDev, MPLS_Delay, MPLS_OutBound_NetDevMTUTransmissionDelay);
                 }else {// 园区内网
                     netdev.buildLink(MPLS_Internetwork_NetDev, MPLS_Delay, MPLS_OutBound_NetDevMTUTransmissionDelay);
@@ -763,12 +734,12 @@ public class Main {
             System.out.println("InternNet_NetDev:"+InternNet_NetDev.getNodeID());
             // MPLS
             // 主干带宽大
-            MPLS_Core_NetDev.buildLink(MPLS_Candidate_NetDev, MPLS_Delay, MPLS_InBound_NetDevMTUTransmissionDelay);
-            MPLS_Core_NetDev.buildLink(MPLS_InterNet_NetDev, MPLS_Delay, MPLS_InBound_NetDevMTUTransmissionDelay);
-            MPLS_Core_NetDev.buildLink(MPLS_Internetwork_NetDev, MPLS_Delay, MPLS_InBound_NetDevMTUTransmissionDelay);
-            MPLS_Candidate_NetDev.buildLink(MPLS_InterNet_NetDev, MPLS_Delay,MPLS_InBound_NetDevMTUTransmissionDelay);
-            MPLS_Candidate_NetDev.buildLink(MPLS_Internetwork_NetDev, MPLS_Delay,MPLS_InBound_NetDevMTUTransmissionDelay);
-            MPLS_InterNet_NetDev.buildLink(MPLS_Internetwork_NetDev, MPLS_Delay,MPLS_InBound_NetDevMTUTransmissionDelay);
+            MPLS_Core_NetDev.buildLink(MPLS_Candidate_NetDev, MPLS_HBW_Delay, MPLS_InBound_NetDevMTUTransmissionDelay);
+            MPLS_Core_NetDev.buildLink(MPLS_InterNet_NetDev, MPLS_HBW_Delay, MPLS_InBound_NetDevMTUTransmissionDelay);
+            MPLS_Core_NetDev.buildLink(MPLS_Internetwork_NetDev, MPLS_HBW_Delay, MPLS_InBound_NetDevMTUTransmissionDelay);
+            MPLS_Candidate_NetDev.buildLink(MPLS_InterNet_NetDev, MPLS_HBW_Delay,MPLS_InBound_NetDevMTUTransmissionDelay);
+            MPLS_Candidate_NetDev.buildLink(MPLS_Internetwork_NetDev, MPLS_HBW_Delay,MPLS_InBound_NetDevMTUTransmissionDelay);
+            MPLS_InterNet_NetDev.buildLink(MPLS_Internetwork_NetDev, MPLS_HBW_Delay,MPLS_InBound_NetDevMTUTransmissionDelay);
             // Internetwork
             InternNet_NetDev.buildLink(MPLS_Candidate_NetDev, Internetwork_Delay, MPLS_OutBound_NetDevMTUTransmissionDelay);
             InternNet_NetDev.buildLink(MPLS_Internetwork_NetDev, Internetwork_Delay, MPLS_OutBound_NetDevMTUTransmissionDelay);

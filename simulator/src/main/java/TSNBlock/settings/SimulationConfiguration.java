@@ -59,7 +59,7 @@ public class SimulationConfiguration {
      */
     public static final boolean MESSAGESCHEDULEDMODE = true;// 启动后，广播前会执行STA调度算法 当前版本下如果需要改动该值为false请联系黄文伟
     public static final boolean QUEUEPREDICTMODE = false;// 弃用 启动后，执行STA调度算法前会预测排队时间分布，并基于该时间分布进行调度
-	public static final boolean QSIMULATEDANNEALINGMODE = true;// 弃用 启动后，会执行模拟退火算法
+	public static final boolean QSIMULATEDANNEALINGMODE = false;// 弃用 启动后，会执行模拟退火算法
     public static final boolean PRIORITY_MODE = true;// 启动后，调度会使用优先级排序
     public static final boolean KNOWNDNNETDEVMODE = false;// 启动后，DNNETDEV会根据下一个节点是否有队列发送数据包。 已经搁置
     public static final boolean TORRENTNETDEVMODE = false;// 启动后，DNNETDEV会根据发送量决定输出队列延迟时间。不过输出队列的延迟时间并不符合实际。相当于模拟门控电路的最小时隙。仅在处理时延大于传输时延时有用
@@ -201,13 +201,10 @@ public class SimulationConfiguration {
     public static final String Network_Topology = "MPLS";// 网络拓扑模式 普通 和 MPLS
     public static final int MPTCP_Start_Port = 8080;// 8080-1 8081-2 Port-Priority
 
-    public static final String NETDEV = "TSNBlock.node.node.DNNetDev";// DNNetDev
+    public static final String NETDEV = "TSNBlock.node.node.BENetDev";// DNNetDev
     static {
         if(NETDEV.equals("TSNBlock.node.node.BENetDev")) {
              NETDEVTABLE = "TSNBlock.node.routing.BENetDevCoreTable";
-             if(MESSAGESCHEDULEDMODE == true){
-                 System.out.println("Error : MESSAGESCHEDULEDMODE shall be false");
-             }
         }
         else if (NETDEV.equals("TSNBlock.node.node.DNNetDev")){
              NETDEVTABLE = "TSNBlock.node.routing.DNNetDevCoreTable";
@@ -223,7 +220,8 @@ public class SimulationConfiguration {
     public static final int MSS = MTU-40 ;//1500字节 https://info.support.huawei.com/info-finder/encyclopedia/zh/MTU.html
     public static final boolean MTUMode = true ;// 是否考虑MTU
     public static final int MPLS_Delay = 10;//2公里的线
-    public static final int Internetwork_Delay = 10;//2公里的线
+	public static final int MPLS_HBW_Delay = 25;//5公里的线
+    public static final int Internetwork_Delay = 100;//20公里的线
     public static final int MTU_TRANSMISSION_1Gpbs = 12;// 12
     public static final int MTU_TRANSMISSION_10Gpbs = 2;// 1.2
     public static final int MTU_TRANSMISSION_40Gpbs = 1;// 0.3

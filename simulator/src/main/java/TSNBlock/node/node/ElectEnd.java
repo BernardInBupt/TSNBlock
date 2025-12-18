@@ -363,10 +363,8 @@ public class ElectEnd extends End {
      * @param phase the phase number, 1 as pre-prepare, 2 as prepare, 3 as commit
      */
     private void countTheVote(PBFTVoteTask Vote, Integer phase){
-		if(phase == 1){
-			System.out.println("PAUSE");
-		}
         // System.out.println(" Vote.GetBlock():"+Vote.getBlock() + "Node:"+this.nodeID+" Phase:"+phase +"theVoteCount:"+this.theVoteCount+" Vote:"+Vote);
+
         this.theVoteCount.get(Vote.getBlock()).put(phase, this.theVoteCount.get(Vote.getBlock()).get(phase)+1);//记票加一
 
         if(ENABLE_DEBBUGER_LOG)if(nodeID == 1)DEBUGGER_TEXT_FILE.println("NodeID:"+nodeID+"phase:"+phase+"VoteCount:"+this.theVoteCount.get(Vote.getBlock()).get(phase));
@@ -542,8 +540,7 @@ public class ElectEnd extends End {
                     }
                 }
                 if ((receivedBlock.contains(dataBlock))) {// 合法块
-                    //为什么会有多个pre-prepare
-                    countTheVote((PBFTVoteTask)message, ((PBFTVoteTask)message).getPhase());
+					countTheVote((PBFTVoteTask)message, ((PBFTVoteTask)message).getPhase());
                 }else{// 应该没有合法块
                     if(this.consensusAlgo.isReceivedBlockValid((Block) dataBlock, this.block)){
                         // DEBUGGER_TEXT_FILE.println("WARN出现未注册非法块:NodeFrom:"+from.nodeID+" NodeTo:"+this.nodeID+" Phase:"+((PBFTVoteBlockTask) message).getPhase()+" Duration:"+((PBFTVoteBlockTask) message).getDuration()+"Recieved");

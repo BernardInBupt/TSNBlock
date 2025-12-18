@@ -32,6 +32,7 @@ public abstract class End extends Node {
     public final Map<Integer, SimplexLinkLabel> EndSimplexLinkLabel = new HashMap<Integer, SimplexLinkLabel>();// InterfaceNum-SimplexLinkLabel
     public static Set<AbstractMessageTask> SendedMessages = new HashSet<>();
     public final Map<SPLabel,Queue<TCPMessageTask>> SendingQueue = new HashMap<>();
+	public final Set<AbstractMessageTask> ReceivedTaskSet = new HashSet<>();
 
     // /**
     //  * 调度指令是否抵达。MESSAGESCHEDULEDMODE = True代表启动调度。
@@ -381,26 +382,17 @@ public abstract class End extends Node {
             // SO_SNDBUF 拥塞
             // TODO 拥塞控制
         }
-        if(MTUMessage.containsKey(messageTask.FragmentSource)){
-            MTUMessage.get(messageTask.FragmentSource).add(messageTask.FragmentNo);
-            // if(messageTask.from.getNodeID()==1 && messageTask.to.getNodeID()==2){
-            //     System.out.println("1 to 2 Size:"+ MTUMessage.get(messageTask.FragmentSource).size());
-            // }
-            if(MTUMessage.get(messageTask.FragmentSource).size()==messageTask.TotalFragment){
-                // if(messageTask.from.getNodeID()==1 && messageTask.to.getNodeID()==2 && messageTask instanceof PBFTVoteBlockTask){
-                //     System.out.println("messageTask:"+ messageTask+ " Time:" + getCurrentTime());
-                // }
-                MTUMessage.remove(messageTask.FragmentSource);
-                this.receiveMessage(messageTask.FragmentSource);
-            }
-        }else{
-            MTUMessage.put(messageTask.FragmentSource, new HashSet<>());
-            MTUMessage.get(messageTask.FragmentSource).add(messageTask.FragmentNo);
-            if(MTUMessage.get(messageTask.FragmentSource).size()==messageTask.TotalFragment){// 分片收齐的就接受
-                MTUMessage.remove(messageTask.FragmentSource);
-                this.receiveMessage(messageTask.FragmentSource);
-            }
-        }
+		if(!ReceivedTaskSet.contains(messageTask.FragmentSource)){
+			if(!MTUMessage.containsKey(messageTask.FragmentSource)) {
+				MTUMessage.put(messageTask.FragmentSource, new HashSet<>());
+			}
+			MTUMessage.get(messageTask.FragmentSource).add(messageTask.FragmentNo);
+			if(MTUMessage.get(messageTask.FragmentSource).size()==messageTask.TotalFragment){
+				MTUMessage.remove(messageTask.FragmentSource);
+				this.receiveMessage(messageTask.FragmentSource);
+				ReceivedTaskSet.add(messageTask.FragmentSource);
+			}
+		}
         //TODO 接收加入传输时延EndMTUTransmissionDelay
     }
 
@@ -502,6 +494,25 @@ public abstract class End extends Node {
             MPTCP PeerTCP = (MPTCP)TheTCPMessage.connection;
             SPLabel TheSPLabel = TheTCPMessage.AllocatedSPLabel;
             PeerTCP.TheCCA.LossPacketEvent(TheSPLabel);
+			// Resend
+			TCPMessageTask ReTransMes = (TCPMessageTask)TheTCPMessage.clone();
+			if(PeerTCP.SEND_BytesInFlightAdapt(TheSPLabel, ReTransMes.Payload, ReTransMes)){
+				//顺利发送
+				int Priority = TheSPLabel.SenderInterface;//终端发送端口优先级
+				long AllocatedTime = Math.max(EndAvailableTransmissionTime.get(Priority),getCurrentTime());
+				EndAvailableTransmissionTime.put(Priority, AllocatedTime + EndMTUTransmissionDelay);// 先占有再发送
+				sendTCPMessageTask(ReTransMes, EndMTUTransmissionDelay, AllocatedTime);
+			}else{
+				//CWND不足推迟发送
+				if(SendingQueue.containsKey(TheSPLabel)){
+					SendingQueue.get(TheSPLabel).add(ReTransMes);
+				}else{
+					Queue<TCPMessageTask> NewQueue = new LinkedList<>();
+					SendingQueue.put(TheSPLabel, NewQueue);
+					SendingQueue.get(TheSPLabel).add(ReTransMes);
+				}
+			}
+
         }
     }
 }

@@ -228,7 +228,7 @@ public class SimulationConfiguration {
     public static final int MTU_TRANSMISSION_10Gpbs = 2;// 1.2
     public static final int MTU_TRANSMISSION_40Gpbs = 1;// 0.3
     public static final int MTU_TRANSMISSION_100Gpbs = 0;// 0.12
-    public static final int RTO_RTTFactor = 100;// Should Be 3
+    public static final int RTO_RTTFactor = 5;// Should Be 3
     // public static final String Block_Consensus_Mode = "FIXED_INTERVAL";// 周期出块
     // public static final String Block_Consensus_Mode = "FIXED_SIZE";// TODO累积大小出块
     public static final String Block_Consensus_Mode = "BEST_EFFORT";// 达成共识就进行下一轮出块

@@ -6,6 +6,7 @@ import java.util.*;
 
 import static TSNBlock.math.ScheduleAlgorithms.SMR3SchedulingNoQueue.PreDictTime;
 import static TSNBlock.node.node.ElectEnd.BlockConsensus;
+import static TSNBlock.node.task.Scheduled_End_RTT_ReTrans_Detect.RetransRate;
 import static TSNBlock.simulator.Main.*;
 import static TSNBlock.math.HeuristicAlgorithms.solution.currentSolution_ForSchedule;
 
@@ -47,6 +48,7 @@ public class SimulatedAnnealing {
 			scheduleProcess(false);
 			PropagationMain();// 仿真
 			PBFTLog();// 打印
+			System.out.println("RetransRate:"+RetransRate());
 			int CD_c = PreDictTime;//置信时间 完成scheduleProcess()后，该值会更新
 			int CD_s_Means = calculateConsensusTimeAverage();// 仿真的共识时间平均值
 			int CD_s_Max = calculateConsensusTimeMax();// 仿真的共识时间最大值

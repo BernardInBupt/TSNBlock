@@ -144,6 +144,7 @@ class RemoteRLEnvironment(gym.Env):
         grpc_action = env_pb2.Action()
 
         # 添加 MessageFlow 数据
+        print(f"Python Client: Action: {action}")
         if isinstance(action, dict) and 'message_flows' in action and isinstance(action['message_flows'], list):
             for flow in action["message_flows"]:
                 if isinstance(flow, dict) and 'from_node_id' in flow and 'to_node_id' in flow and 'phase' in flow:
@@ -178,6 +179,8 @@ class RemoteRLEnvironment(gym.Env):
             done = step_response.done
             truncated = step_response.truncated
             info = {}
+
+            print(f"Python Client: Weight: {weights}")
             print(f"Python Client: Step State: {next_state},Done?: {done },Reward: {reward},Info: {info}")
 
             # 使用之前的距离图（因为它不会改变）

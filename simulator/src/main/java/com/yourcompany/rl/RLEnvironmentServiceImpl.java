@@ -9,14 +9,13 @@ import java.util.stream.Collectors; // 用于方便地处理流
 
 // 导入生成的 Protobuf 和 gRPC 类
 import com.yourcompany.rl.RLEnvironmentProto.*; // 导入所有生成的 Protobuf 消息类
-import simblock.math.HeuristicAlgorithms.messageFlow; // 导入消息流定义
-import com.yourcompany.rl.RLEnvironmentServiceGrpc; // 导入生成的 gRPC 服务类
 
 // 导入 MyJavaRLAlgorithm 类
-import com.yourcompany.rl.MyJavaRLAlgorithm;
 
 // *** 新增：导入 AbstractRoutingTable 以访问 distanceGraph ***
-import simblock.node.routing.AbstractRoutingTable;
+import TSNBlock.node.routing.AbstractRoutingTable;
+
+import static TSNBlock.settings.SimulationConfiguration.ENABLE_Server_OUTPUT;
 
 public class RLEnvironmentServiceImpl extends RLEnvironmentServiceGrpc.RLEnvironmentServiceImplBase {
 
@@ -29,7 +28,7 @@ public class RLEnvironmentServiceImpl extends RLEnvironmentServiceGrpc.RLEnviron
 	@Override
 	// *** 修改：reset 方法的返回类型从 State 改为 ResetResponse ***
 	public void reset(Empty request, StreamObserver<ResetResponse> responseObserver) {
-		System.out.println("Java Env: Received Reset request.");
+		if(ENABLE_Server_OUTPUT)System.out.println("Java Env: Received Reset request.");
 
 		// 1. 调用算法的 reset 方法获取初始状态数据
 		myJavaAlgorithm.reset();
@@ -48,7 +47,8 @@ public class RLEnvironmentServiceImpl extends RLEnvironmentServiceGrpc.RLEnviron
 			List<Integer> flattenedData = new ArrayList<>();
 			for (int[] row : AbstractRoutingTable.distanceGraph) {
 				for (int val : row) {
-					flattenedData.add(val);
+					// flattenedData.add(val);
+					flattenedData.add(1);
 				}
 			}
 			distanceGraphProto = Matrix.newBuilder()
@@ -56,14 +56,14 @@ public class RLEnvironmentServiceImpl extends RLEnvironmentServiceGrpc.RLEnviron
 					.setRows(rows)
 					.setCols(cols)
 					.build();
-			System.out.println("Java Env: Prepared distanceGraph for Python. Dimensions: " + rows + "x" + cols);
+			if(ENABLE_Server_OUTPUT)System.out.println("Java Env: Prepared distanceGraph for Python. Dimensions: " + rows + "x" + cols);
 		} else {
 			// 如果 distanceGraph 为空或未初始化，发送一个空矩阵 (0x0)
 			distanceGraphProto = Matrix.newBuilder()
 					.setRows(0)
 					.setCols(0)
 					.build();
-			System.out.println("Java Env: distanceGraph is null or empty, sending empty Matrix.");
+			if(ENABLE_Server_OUTPUT)System.out.println("Java Env: distanceGraph is null or empty, sending empty Matrix.");
 		}
 
 		// 4. *** 构建 ResetResponse 消息 ***
@@ -75,16 +75,16 @@ public class RLEnvironmentServiceImpl extends RLEnvironmentServiceGrpc.RLEnviron
 
 		responseObserver.onNext(resetResponse);
 		responseObserver.onCompleted();
-		System.out.println("Java Env: Sent ResetResponse with initial state and distance graph.");
+		if(ENABLE_Server_OUTPUT)System.out.println("Java Env: Sent ResetResponse with initial state and distance graph.");
 	}
 
 	@Override
 	public void step(Action request, StreamObserver<StepResult> responseObserver) {
-		System.out.println("Java Env: Received Step request with weights: \n" );
+		if(ENABLE_Server_OUTPUT)System.out.println("Java Env: Received Step request with weights: \n" );
 		
 		// 获取权重列表
 		List<Double> weights = request.getWeightsList();
-		System.out.println("Received weights: " + weights);
+		if(ENABLE_Server_OUTPUT)System.out.println("Received weights: " + weights);
 		
 		// 将权重列表传递给算法
 		MyJavaRLAlgorithm.StepResult algorithmResult = myJavaAlgorithm.step(weights);
@@ -101,6 +101,6 @@ public class RLEnvironmentServiceImpl extends RLEnvironmentServiceGrpc.RLEnviron
 				.build();
 		responseObserver.onNext(stepResult);
 		responseObserver.onCompleted();
-		System.out.println("Java Env: Sent step result: " + algorithmResult.reward + ", done: " + algorithmResult.done);
+		if(ENABLE_Server_OUTPUT)System.out.println("Java Env: Sent step result: " + algorithmResult.reward + ", done: " + algorithmResult.done);
 	}
 }

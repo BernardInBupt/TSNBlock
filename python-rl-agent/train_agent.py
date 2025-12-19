@@ -102,7 +102,7 @@ if __name__ == '__main__':
     # 配置探索策略
     config = config.exploration(
         exploration_config={
-            "type": "StochasticSampling"  # 或者 "EpsilonGreedy" 等
+            "type": "EpsilonGreedy"  # 或者 "EpsilonGreedy" "StochasticSampling" 等
         }
     )
     

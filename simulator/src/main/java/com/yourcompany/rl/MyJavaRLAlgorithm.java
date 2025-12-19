@@ -1,17 +1,16 @@
 package com.yourcompany.rl;
 
-import simblock.math.HeuristicAlgorithms.messageFlow;
-import simblock.math.HeuristicAlgorithms.solution;
+import TSNBlock.math.HeuristicAlgorithms.messageFlow;
+import TSNBlock.math.HeuristicAlgorithms.solution;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-import static simblock.math.HeuristicAlgorithms.solution.currentSolution_ForSchedule;
-import static simblock.math.ScheduleAlgorithms.SMR3SchedulingNoQueue.ScheduleMain;
-import static simblock.settings.SimulationConfiguration.NUM_OF_NODES;
-import static simblock.settings.SimulationConfiguration.PBFTBLOCKINTERVAL;
+import static TSNBlock.math.HeuristicAlgorithms.solution.currentSolution_ForSchedule;
+import static TSNBlock.math.ScheduleAlgorithms.SMR3SchedulingNoQueue.ScheduleMain;
+import static TSNBlock.settings.SimulationConfiguration.*;
 
 public class MyJavaRLAlgorithm {
     // 用于存储消息流及其权重的内部类
@@ -28,7 +27,8 @@ public class MyJavaRLAlgorithm {
 
 	private double[] currentState;
 	private int stepCount;
-	private final int MAX_STEPS = 100;
+	private int BestTryCount;// 最优尝试次数
+	private final int MAX_STEPS = 500;
 
 	public MyJavaRLAlgorithm() {
 		this.currentState = new double[]{0.0, 0.0};
@@ -36,15 +36,16 @@ public class MyJavaRLAlgorithm {
 	}
 
 	public void reset() {
-		System.out.println("  [Algorithm] Resetting environment...");
+		if(ENABLE_AGENT_OUTPUT)System.out.println("  [Algorithm] Resetting environment...");
 
 		// this.currentState = new double[]{
 		// 		ThreadLocalRandom.current().nextDouble(-0.1, 0.1),
 		// 		ThreadLocalRandom.current().nextDouble(-0.1, 0.1)
 		// };
-		this.currentState = new double[]{0.0, 0.0, 0.0, 0.0};
+		this.currentState = new double[]{0.0, 0.0, 0.0, 0.0};//节点数 最优解 次优解 最优解次数
 		this.currentState[0] = NUM_OF_NODES;
 		this.stepCount = 0;
+		this.BestTryCount = 0;
 	}
 
 	public double[] getCurrentState() {
@@ -52,20 +53,21 @@ public class MyJavaRLAlgorithm {
 	}
 
 	public StepResult step(List<Double> action) {
-		System.out.println("  [Algorithm] Executing action: " + action);
-		double reward = -0.1;
+		if(ENABLE_Server_OUTPUT)System.out.println("  [Algorithm] Executing action: " + action);
+		double reward;
 		boolean done = false;
 		currentState[0] = NUM_OF_NODES;
 
 		// 获取当前默认顺序的MessageList
-		List<messageFlow> originalList = new ArrayList<>(OrderSolution.MessageList);
-		System.out.println("Order MessageList:" + originalList);
+		// List<messageFlow> originalList = new ArrayList<>(OrderSolution.MessageList);
+		List<messageFlow> originalList = new ArrayList<>();
+		if(ENABLE_AGENT_OUTPUT)System.out.println("Order MessageList:" + originalList);
 
 		// 创建一个带权重的消息流列表
 		List<MessageFlowWithWeight> weightedFlows = new ArrayList<>();
-		for (int i = 0; i < originalList.size() && i < action.size(); i++) {
-			weightedFlows.add(new MessageFlowWithWeight(originalList.get(i), action.get(i)));
-		}
+		// for (int i = 0; i < originalList.size() && i < action.size(); i++) {
+		// 	weightedFlows.add(new MessageFlowWithWeight(originalList.get(i), action.get(i)));
+		// }
 		
 		// 根据权重排序（从大到小）
 		Collections.sort(weightedFlows, (a, b) -> Double.compare(b.weight, a.weight));
@@ -77,30 +79,41 @@ public class MyJavaRLAlgorithm {
 		}
 		
 		// 更新MessageList
-		currentSolution_ForSchedule.MessageList = sortedFlows;
-		System.out.println("Weight MessageList:" + sortedFlows);
+		// currentSolution_ForSchedule.MessageList = sortedFlows;
+		if(ENABLE_AGENT_OUTPUT)System.out.println("Weight MessageList:" + sortedFlows);
 		int PreDictTime = ScheduleMain(PBFTBLOCKINTERVAL, true);
-		currentState[1] = PreDictTime;
-		if(PreDictTime < currentState[1]){//更新最优解
+		if(currentState[1] == 0){
+			currentState[1] = PreDictTime;
+		}
+		if(PreDictTime + CYCLE < currentState[1]){//更新最优解
+			BestTryCount = stepCount;
 			currentState[2] = currentState[1];
 			currentState[1] = PreDictTime;
-			reward = 1.0;
+			currentState[3] = 0;
+			reward = 5.0;
 		}else{
 			reward = -0.1;
 			currentState[3] ++;
 		}
 
-		if (currentState[2] > 50) {// 局部最优
-			reward = 10.0;
+		if (currentState[3] > 50) {// 局部最优
+			reward = 20.0;
 			done = true;
+			System.out.println("BestTryCount: " + BestTryCount);
 		}
 
 		if (stepCount++ >= MAX_STEPS) {
+			BestTryCount = MAX_STEPS;
 			done = true;
-			reward = -5.0;
+			reward = -10.0;
+			System.out.println("BestTryCount: " + BestTryCount);
 		}
+		currentState[0] = currentState[0]/100;
+		currentState[1] = currentState[0]/100000;
+		currentState[2] = currentState[0]/100000;
+		currentState[3] = currentState[0]/100;
 
-		System.out.println("  [Algorithm] New state: " + Arrays.toString(currentState) + ", Reward: " + reward + ", Done: " + done);
+		if(ENABLE_AGENT_OUTPUT)System.out.println("  [Algorithm] New state: " + Arrays.toString(currentState) + ", Reward: " + reward + ", Done: " + done);
 		return new StepResult(currentState, reward, done);
 	}
 

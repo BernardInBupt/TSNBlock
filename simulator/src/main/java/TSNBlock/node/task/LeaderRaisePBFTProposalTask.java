@@ -1,0 +1,80 @@
+/*
+ * Copyright 2019 Distributed Systems Group
+ *
+ * <p>Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * <p>http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * <p>Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package TSNBlock.node.task;
+
+import TSNBlock.network.protocol.MPTCP;
+import TSNBlock.node.node.*;
+import TSNBlock.node.routing.EndRoutingTable;
+import TSNBlock.network.protocol.TCP;
+import TSNBlock.node.routing.SPLabel;
+
+
+import java.util.Set;
+import java.util.TreeSet;
+
+import static TSNBlock.settings.SimulationConfiguration.*;
+import static TSNBlock.simulator.Timer.*;
+
+/**
+ * The type Abstract message task.
+ */
+public class LeaderRaisePBFTProposalTask extends AbstractScheduledTask {
+  public static int  Height = -1;
+  public static final long  PBFTBlockInterval = PBFTBLOCKINTERVAL;
+  public final long  LeaderRaiseTime;
+  /**
+   * Instantiates a new Abstract message task.
+   *
+   * @param scheduledNode ; 被安排的节点
+   */
+  public LeaderRaisePBFTProposalTask(Node scheduledNode, long LeaderRaiseTime) {
+    super(scheduledNode, 0, getCurrentTime());
+    this.LeaderRaiseTime = LeaderRaiseTime;
+  }
+
+  public void run(){
+    if(((End)this.scheduledNode).getBlock().getHeight() < END_BLOCK_HEIGHT){
+      	((ElectEnd)this.scheduledNode).nextBlock();
+		if(Block_Consensus_Mode != "BEST_EFFORT"){
+		  if(true){
+			long LeaderRaiseTime = (getCurrentTime()+PBFTBlockInterval) + (CYCLE-((getCurrentTime()+PBFTBlockInterval)%CYCLE));
+			putTaskAbsoluteTime(new LeaderRaisePBFTProposalTask(this.getScheduledNode(),   LeaderRaiseTime), LeaderRaiseTime);
+			if((LeaderRaiseTime)%CYCLE != 0){
+			  System.out.println("CYCLE ERROR");
+			}
+		  }else{
+			long LeaderRaiseTime = getCurrentTime()+PBFTBlockInterval;
+			putTaskAbsoluteTime(new LeaderRaisePBFTProposalTask(this.getScheduledNode(),   LeaderRaiseTime),LeaderRaiseTime);
+		  }
+		}
+    }
+  }
+
+  /**
+   * 将一个 Set 的元素按顺序打印
+   * @param set 要打印的 Set
+   */
+  public static void printSortedSet(Set<Integer> set) {
+    // 将 HashSet 的元素添加到 TreeSet，TreeSet 会自动排序
+    TreeSet<Integer> sortedSet = new TreeSet<>(set);
+
+    // 遍历排序后的 TreeSet 并打印
+    for (Integer element : sortedSet) {
+      System.out.println(element);
+    }
+  }
+}

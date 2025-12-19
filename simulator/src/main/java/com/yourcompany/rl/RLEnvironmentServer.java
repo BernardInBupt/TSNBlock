@@ -21,7 +21,7 @@ public class RLEnvironmentServer {
 				.build();
 	}
 
-	public void start() throws IOException {
+	public void start() throws IOException{
 		server.start();
 		System.out.println("Java gRPC Server started, listening on " + port);
 		Runtime.getRuntime().addShutdownHook(new Thread() {

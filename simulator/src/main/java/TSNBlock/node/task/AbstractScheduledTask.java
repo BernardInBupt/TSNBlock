@@ -37,8 +37,9 @@ public abstract class AbstractScheduledTask extends Task {
 
   /**
    * Instantiates a new Abstract message task.
-   *
-   * @param scheduledNode ; 被安排的节点
+   * @param scheduledNode  被安排的节点
+   * @param Duration 任务的消耗时间
+   * @param scheduledTime 安排任务的时间，属于任务的发布时间不是执行时间
    */
   public AbstractScheduledTask(Node scheduledNode, Integer Duration, long scheduledTime) {
     super(scheduledNode);

@@ -226,7 +226,14 @@ public abstract class End extends Node {
 				EndAvailableTransmissionTime.put(Priority, EndAvailableTransmissionTime.get(Priority) + EndMTUTransmissionDelay);// 先占有再发送
                 sendTCPMessageTask((TCPMessageTask) messageTaskFragment, TransmissionDelay, AllocatedTime, false);
             }else{
-                //CWND不足不继续拥堵
+                //CWND推迟发送
+				if(SendingQueue.containsKey(TheSPLabel)){
+					SendingQueue.get(TheSPLabel).add((TCPMessageTask) messageTaskFragment);
+				}else{
+					Queue<TCPMessageTask> NewQueue = new LinkedList<>();
+					SendingQueue.put(TheSPLabel, NewQueue);
+					SendingQueue.get(TheSPLabel).add((TCPMessageTask) messageTaskFragment);
+				}
             }
         }
 		if(SendFlag == false){
@@ -496,14 +503,8 @@ public abstract class End extends Node {
 				EndAvailableTransmissionTime.put(Priority, AllocatedTime + EndMTUTransmissionDelay);// 先占有再发送
 				sendTCPMessageTask(ReTransMes, EndMTUTransmissionDelay, AllocatedTime, true);
 			}else{
-				//CWND不足推迟发送
-				if(SendingQueue.containsKey(TheSPLabel)){
-					SendingQueue.get(TheSPLabel).add(ReTransMes);
-				}else{
-					Queue<TCPMessageTask> NewQueue = new LinkedList<>();
-					SendingQueue.put(TheSPLabel, NewQueue);
-					SendingQueue.get(TheSPLabel).add(ReTransMes);
-				}
+				//CWND不足加剧拥堵
+
 			}
 
         }

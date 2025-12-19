@@ -98,13 +98,13 @@ public class ElectEnd extends End {
             long LeaderRaiseTime = getCurrentTime()+PBFTBlockInterval;
             if(MESSAGESCHEDULEDMODE){
                 LeaderRaiseTime = (getCurrentTime()+PBFTBlockInterval) + (CYCLE-((getCurrentTime()+PBFTBlockInterval)%CYCLE));
-                 putTaskAbsoluteTime(new LeaderRaisePBFTProposalTask(this, 0, getCurrentTime(), LeaderRaiseTime), LeaderRaiseTime);
+                 putTaskAbsoluteTime(new LeaderRaisePBFTProposalTask(this,   LeaderRaiseTime), LeaderRaiseTime);
                 if((LeaderRaiseTime)%CYCLE != 0){
                     System.out.println("CYCLE ERROR");
                 }
                 // System.out.println("LeaderRaiseTime:" + (((getCurrentTime()-getCurrentTime()%PBFTBlockInterval+PBFTBlockInterval) + (CYCLE-((getCurrentTime()+PBFTBlockInterval)%CYCLE)))));
             }else{
-                putTaskAbsoluteTime(new LeaderRaisePBFTProposalTask(this, 0, getCurrentTime(), LeaderRaiseTime),LeaderRaiseTime);
+                putTaskAbsoluteTime(new LeaderRaisePBFTProposalTask(this,   LeaderRaiseTime),LeaderRaiseTime);
             }
         }
     }
@@ -389,7 +389,7 @@ public class ElectEnd extends End {
                 if(ENABLE_SCHEDULED_PHASE_Debugger)DEBUGGER_TEXT_FILE.println("Simulation TO:"+this.nodeID+"phase3 end Time :" + (getCurrentTime()-Vote.RaiseTime));
                 if(Block_Consensus_Mode == "BEST_EFFORT"){
                     if(this.nodeID == L){
-                        nextBlock();
+						putTaskAbsoluteTime(new LeaderRaisePBFTProposalTask(this,(getCurrentTime()/2000+1)*2000),(getCurrentTime()/2000+1)*2000);
                     }
                 }
                 // 区块共识时间(全网区块达成最终一致性的时间)
@@ -566,24 +566,6 @@ public class ElectEnd extends End {
      */
     public void doSchedule(AbstractScheduledTask task) {
         super.doSchedule(task);
-        // if(task instanceof LeaderRaisePBFTProposalTask){// 改用nextBlock
-        //     LeaderRaiseTime = getCurrentTime();
-        //     if(Block_Consensus_Mode == "FIXED_INTERVAL"){
-        //         if(LeaderRaiseTime%CYCLE != 0){
-        //             System.out.println("CYCLE ERROR");
-        //         }
-        //     }
-        //     // if(LeaderRaiseTime % PBFTBLOCKINTERVAL!= 0 && MESSAGESCHEDULEDMODE){
-        //     //     System.out.println("Error LeaderRaiseTime:"+LeaderRaiseTime+" WARN :LeaderRaiseTime exceed");
-        //     //     SMR3Scheduling.main((int) PBFTBLOCKINTERVAL);
-        //     // }
-        //     PBFTBlock createdBlock = new PBFTBlock((PBFTBlock) this.block, this, getCurrentTime(), 160L, this.TxnPool);
-        //     if(createdBlock.getHeight()%100 == 0){
-        //         System.out.println("Simulation Height:" + createdBlock.getHeight());
-        //     }
-        //     this.raiseProposal(createdBlock);
-        //     this.TxnPool.clear();
-        // }
     }
 
     public static void AddOverTimeTimes(){

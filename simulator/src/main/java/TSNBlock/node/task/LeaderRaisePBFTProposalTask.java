@@ -41,24 +41,26 @@ public class LeaderRaisePBFTProposalTask extends AbstractScheduledTask {
    *
    * @param scheduledNode ; 被安排的节点
    */
-  public LeaderRaisePBFTProposalTask(Node scheduledNode, Integer Duration, long scheduledTime, long LeaderRaiseTime) {
-    super(scheduledNode, Duration, scheduledTime);
+  public LeaderRaisePBFTProposalTask(Node scheduledNode, long LeaderRaiseTime) {
+    super(scheduledNode, 0, getCurrentTime());
     this.LeaderRaiseTime = LeaderRaiseTime;
   }
 
   public void run(){
     if(((End)this.scheduledNode).getBlock().getHeight() < END_BLOCK_HEIGHT){
-      ((ElectEnd)this.scheduledNode).nextBlock();
-      if(DNNETDEV == "TSNBlock.node.node.DNNetDev"){
-        long LeaderRaiseTime = (getCurrentTime()+PBFTBlockInterval) + (CYCLE-((getCurrentTime()+PBFTBlockInterval)%CYCLE));
-        putTaskAbsoluteTime(new LeaderRaisePBFTProposalTask(this.getScheduledNode(), 0, getCurrentTime(), LeaderRaiseTime), LeaderRaiseTime);
-        if((LeaderRaiseTime)%CYCLE != 0){
-          System.out.println("CYCLE ERROR");
-        }
-      }else{
-        long LeaderRaiseTime = getCurrentTime()+PBFTBlockInterval;
-        putTaskAbsoluteTime(new LeaderRaisePBFTProposalTask(this.getScheduledNode(), 0, getCurrentTime(), LeaderRaiseTime),LeaderRaiseTime);
-      }
+      	((ElectEnd)this.scheduledNode).nextBlock();
+		if(Block_Consensus_Mode != "BEST_EFFORT"){
+		  if(true){
+			long LeaderRaiseTime = (getCurrentTime()+PBFTBlockInterval) + (CYCLE-((getCurrentTime()+PBFTBlockInterval)%CYCLE));
+			putTaskAbsoluteTime(new LeaderRaisePBFTProposalTask(this.getScheduledNode(),   LeaderRaiseTime), LeaderRaiseTime);
+			if((LeaderRaiseTime)%CYCLE != 0){
+			  System.out.println("CYCLE ERROR");
+			}
+		  }else{
+			long LeaderRaiseTime = getCurrentTime()+PBFTBlockInterval;
+			putTaskAbsoluteTime(new LeaderRaisePBFTProposalTask(this.getScheduledNode(),   LeaderRaiseTime),LeaderRaiseTime);
+		  }
+		}
     }
   }
 

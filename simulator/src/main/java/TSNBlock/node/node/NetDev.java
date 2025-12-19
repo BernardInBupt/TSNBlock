@@ -75,13 +75,7 @@ public abstract class NetDev extends Node {
         long ScheduleTime = getCurrentTime();
         int PortID = ((NetDevCoreTable)this.routingTable).nodeMacPortMap.get(nextNodeID).get(1).InterfaceOut;
         SerialStatus.remove(PortID);
-		// 发送时间合法
-        if(NetDevAvailableTransmissionTime.get(PortID) > ScheduleTime){
-            ScheduleTime = NetDevAvailableTransmissionTime.get(PortID);
-            NetDevAvailableTransmissionTime.put(PortID, NetDevAvailableTransmissionTime.get(PortID) + TransmissionDelay);
-        }else{
-            NetDevAvailableTransmissionTime.put(PortID, ScheduleTime  + TransmissionDelay);
-        }
+		SendMessageTimelegal(PortID, ScheduleTime,TransmissionDelay);
         if(ENABLE_HOP_MEASURE&&MESSAGESCHEDULEDMODE)if(message instanceof PBFTVoteBlockTask){
             if(message.FragmentNo == message.TotalFragment){
                 int scheduletime = messageScheduled.get(((PBFTVoteBlockTask) message).getPhase()).get(message.getFrom().getNodeID()).get(message.getTo().getNodeID()).
@@ -94,4 +88,13 @@ public abstract class NetDev extends Node {
         message.goToNextRouteNode();// 转发
         putScheduledMesTask(message, ScheduleTime, TransmissionDelay);// 第N个分片
     }
+	public void SendMessageTimelegal(int PortID, long ScheduleTime, int TransmissionDelay){
+		// 发送时间合法
+		if(NetDevAvailableTransmissionTime.get(PortID) > ScheduleTime){
+			ScheduleTime = NetDevAvailableTransmissionTime.get(PortID);
+			NetDevAvailableTransmissionTime.put(PortID, NetDevAvailableTransmissionTime.get(PortID) + TransmissionDelay);
+		}else{
+			NetDevAvailableTransmissionTime.put(PortID, ScheduleTime  + TransmissionDelay);
+		}
+	}
 }

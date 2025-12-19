@@ -31,6 +31,9 @@ import TSNBlock.node.node.End;
 import TSNBlock.node.node.Node;
 import TSNBlock.node.routing.SP;
 
+import java.util.HashMap;
+import java.util.Map;
+
 /**
  * The type Abstract message task.
  */
@@ -52,6 +55,12 @@ public abstract class AbstractMessageTask extends Task implements Cloneable {
    * The Start Time.开始在消息队列的开始时间
    */
   public long StartTime;
+	/**
+	 *
+	 */
+	public Map<Node, Long> LeaveNodeTime = new HashMap<Node, Long>();
+	public Map<Node, Long> ArriveNodeTime = new HashMap<Node, Long>();
+
 
   /**
    * SwitchPath 指定SP的消息不回按照传统路由传输
@@ -208,7 +217,7 @@ public abstract class AbstractMessageTask extends Task implements Cloneable {
     }else{
       this.selfNode.receiveMessage(this);
     }
-
+ 	ArriveNodeTime.put(this.selfNode, getCurrentTime());
     // if(ENABLE_RUNTASK_DEBUGGERLOG)System.out.println("Running:"+getCurrentTime()+"Message:"+this.hashCode());
     // }
     // else{
@@ -230,6 +239,8 @@ public abstract class AbstractMessageTask extends Task implements Cloneable {
       // System.out.println("MessageSP.SwitchingPath:" + MessageSP.SwitchingPath + "Code:"+MessageSP);
       this.selfNode = NODE_MAP.get(MessageSP.SwitchingPath.remove());
     }
+	// TODO冒险语句安排的时间不是当前时间
+	LeaveNodeTime.put(this.sendNode, getCurrentTime());
     if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("GotoSend message:" + this.getClass() + ":" + this + "current time:" + getCurrentTime() + "sendNode:" + this.sendNode.getNodeID() + "selfNode:" + this.selfNode.getNodeID());
   }
   public void EndSendMessage(long AllocatedTime, int TransmissionDelay){

@@ -49,7 +49,7 @@ public class LeaderRaisePBFTProposalTask extends AbstractScheduledTask {
   public void run(){
     if(((End)this.scheduledNode).getBlock().getHeight() < END_BLOCK_HEIGHT){
       ((ElectEnd)this.scheduledNode).nextBlock();
-      if(NETDEV == "TSNBlock.node.node.DNNetDev"){
+      if(DNNETDEV == "TSNBlock.node.node.DNNetDev"){
         long LeaderRaiseTime = (getCurrentTime()+PBFTBlockInterval) + (CYCLE-((getCurrentTime()+PBFTBlockInterval)%CYCLE));
         putTaskAbsoluteTime(new LeaderRaisePBFTProposalTask(this.getScheduledNode(), 0, getCurrentTime(), LeaderRaiseTime), LeaderRaiseTime);
         if((LeaderRaiseTime)%CYCLE != 0){

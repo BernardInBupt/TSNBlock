@@ -515,6 +515,7 @@ public class DNNetDev extends BENetDev {
         }
         return scheduleMessage;
     }
+	public static long ConsumeTime = 0;
     /**
      * 调度抢占 Preempting
      *
@@ -565,6 +566,7 @@ public class DNNetDev extends BENetDev {
         }
         // 再出正常流
         Set<AbstractMessageTask> DeQueueMessages = new HashSet<>();
+		long StartTime = System.currentTimeMillis();
         for(AbstractMessageTask scheduleMessage:LogicQueue){
             int nextNodeID = getNextRouteNodeID(this.nodeID, scheduleMessage.to.nodeID);
             int PortID= ((NetDevCoreTable)this.routingTable).nodeMacPortMap.get(nextNodeID).get(1).InterfaceOut;
@@ -584,6 +586,7 @@ public class DNNetDev extends BENetDev {
                         ScheduleTime);
                 DeQueueMessages.add(scheduleMessage);
             }
+
             // 端口连接数
             Set<ID_IDInterface> InterfacesUsed = new HashSet<>(((NetDevCoreTable)this.routingTable).ID_IDInterface2SimplexLink.keySet());
             // 所有端口都在发送，不需要再检查
@@ -591,6 +594,9 @@ public class DNNetDev extends BENetDev {
                 break;
             }
         }
+		long EndTime = System.currentTimeMillis();
+		ConsumeTime+=EndTime-StartTime;
+
         for(AbstractMessageTask DeQueueMessage:DeQueueMessages){
             LogicQueue.remove(DeQueueMessage);
         }
@@ -656,12 +662,7 @@ public class DNNetDev extends BENetDev {
             SerialStatusOdd.remove(PortID);
         }
         if(ENABLE_CQF_QUEUE_DEBUGGERLOG)System.out.println("Sending PortID:" + PortID + " At " + getCurrentTime());
-        if(NetDevAvailableTransmissionTime.get(PortID) > ScheduleTime){
-            ScheduleTime = NetDevAvailableTransmissionTime.get(PortID);
-            NetDevAvailableTransmissionTime.put(PortID, NetDevAvailableTransmissionTime.get(PortID) + TransmissionDelay);
-        }else{
-            NetDevAvailableTransmissionTime.put(PortID, ScheduleTime  + TransmissionDelay);
-        }
+		SendMessageTimelegal(PortID, ScheduleTime, TransmissionDelay);
         if(ENABLE_HOP_MEASURE&&MESSAGESCHEDULEDMODE)if(message instanceof PBFTVoteBlockTask){
             if(message.FragmentNo == message.TotalFragment){
                 int scheduletime = messageScheduled.get(((PBFTVoteBlockTask) message).getPhase()).get(message.getFrom().getNodeID()).get(message.getTo().getNodeID()).

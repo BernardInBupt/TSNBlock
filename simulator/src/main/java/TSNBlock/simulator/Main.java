@@ -33,6 +33,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.*;
 import static TSNBlock.network.protocol.MPLS.*;
+import static TSNBlock.node.node.DNNetDev.ConsumeTime;
 import static TSNBlock.node.node.ElectEnd.*;
 import static TSNBlock.node.node.End.messageScheduled;
 import static TSNBlock.node.node.Node.NODE_MAP;
@@ -85,7 +86,7 @@ public class Main {
     /**
      * The initial simulation time.
      */
-    public static final long TotalSimulationEpoch = 1;
+    public static final long TotalSimulationEpoch = 2;
     /**
      * The initial simulation time.
      */
@@ -161,6 +162,7 @@ public class Main {
      * 调度信息
      */
     public static PrintWriter CONSENSUS_PRE_TEXT_FILE = null;
+	public static final long STARTTIME = System.currentTimeMillis();
 
 
     // Initial block height, we stop at END_BLOCK_HEIGHT
@@ -210,7 +212,7 @@ public class Main {
                         new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./BlockConsensus%d.txt",SimulationEpoch))))));
                 RETRANSMISSION_TEXT_FILE = new PrintWriter(
                         new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./Retransmission%d.txt",SimulationEpoch))))));
-                if(NETDEV == "TSNBlock.node.node.DNNetDev"||MESSAGESCHEDULEDMODE){
+                if(MESSAGESCHEDULEDMODE){
                     CONSENSUS_PRE_TEXT_FILE = new PrintWriter(
                             new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./ConsensusPRE%d.txt",SimulationEpoch))))));
                 }
@@ -296,35 +298,25 @@ public class Main {
                 //************************************//
                 // 运行模拟退火算法
                 if(QSIMULATEDANNEALINGMODE){
-                    if(MESSAGESCHEDULEDMODE && NETDEV == "TSNBlock.node.node.DNNetDev"){
-                        RealTimeLossLineChart AnnealExample = new RealTimeLossLineChart();
-                        AnnealExample.setSize(800, 600);
-                        AnnealExample.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
-                        AnnealExample.setVisible(true);
-						RealTimeCwndChart CWNDExample = new RealTimeCwndChart();
-						CWNDExample.setSize(800, 600);
-						CWNDExample.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
-						CWNDExample.setVisible(true);
-						AnnealExample.Annealing();
-                    }else{
-                        System.out.println("Error Wrong QUEUEPREDICTMODE Setting NETDEV " + NETDEV);
-                    }
-                    // currentSolution_ForSchedule = bestSolution;// 输出迭代最优解
-                    // scheduleProcess(true);
-                    // MESSAGEQUEUETIME_reset();// 初始化仿真排队时间Map
-                    // PropagationMain();
-                    // Loss = QueueTimeLoss(QUEUEMESSAGESCHEDULED, MESSAGEQUEUETIME);
-                    // System.out.println("BestLoss: " + Loss);
+					RealTimeLossLineChart AnnealExample = new RealTimeLossLineChart();
+					AnnealExample.setSize(800, 600);
+					AnnealExample.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+					AnnealExample.setVisible(true);
+					RealTimeCwndChart CWNDExample = new RealTimeCwndChart();
+					CWNDExample.setSize(800, 600);
+					CWNDExample.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+					CWNDExample.setVisible(true);
+					AnnealExample.Annealing();
                 }
                 else{
                     RealTimeCwndChart CWNDExample = new RealTimeCwndChart();
                     CWNDExample.setSize(800, 600);
                     CWNDExample.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
                     CWNDExample.setVisible(true);
-                    // TODO 当前写法必须要调度，否则传播过程的排队时间寄存器会因为未初始化报错
                     scheduleProcess(false);
                     PropagationMain();
                 }
+
 
                 //-       PoW统计值        汇总        -//
                 if(BitcoinMode) {
@@ -428,10 +420,9 @@ public class Main {
         int regionID = 1;
         NetDev newNetDev = null;
         try {
-            System.out.println("NETDEV " + NETDEV + " ,NETDEVTABLE:"+NETDEVTABLE);
-            newNetDev = (NetDev) Class.forName(NETDEV).getConstructor(
+            newNetDev = (NetDev) Class.forName(DNNETDEV).getConstructor(
                     int.class, int.class, String.class, int.class).newInstance(
-                            numNodes + regionID, regionID , NETDEVTABLE, regionSizeList.get(0));
+                            numNodes + regionID, regionID , DNNETDEVTABLE, regionSizeList.get(0));
             print_rout_add(newNetDev, regionID);
         } catch (Exception e) {
             e.printStackTrace();
@@ -465,9 +456,9 @@ public class Main {
                 if(!regionSizeList.isEmpty()){
                     regionID++;
                     try {
-                        newNetDev = (NetDev) Class.forName(NETDEV).getConstructor(
+                        newNetDev = (NetDev) Class.forName(BENETDEV).getConstructor(
                                 int.class, int.class, String.class, int.class).newInstance(
-                                numNodes + regionID, regionID , NETDEVTABLE, regionSizeList.get(0));
+                                numNodes + regionID, regionID , BENETDEVTABLE, regionSizeList.get(0));
                         print_rout_add(newNetDev, regionID);
                     } catch (Exception e) {
                         e.printStackTrace();
@@ -638,7 +629,7 @@ public class Main {
             System.out.println("1Total SMR3Scheduling time taken: " + (endSchedulingTime - startSchduTime));
 
         }else{
-            if(NETDEV == "TSNBlock.node.node.DNNetDev"){// 现在可能仅支持CQF网络
+            if(BENETDEV == "TSNBlock.node.node.DNNetDev"){// 现在可能仅支持CQF网络
                 long startSchduTime = System.currentTimeMillis();
                 SMR3SchedulingNoQueue.ScheduleMain((int) PBFTBLOCKINTERVAL, false);
                 long endSchedulingTime = System.currentTimeMillis();
@@ -651,25 +642,25 @@ public class Main {
     public static void MPLS_Net_init(int numNodes, int regionID){
         try {
             // MPLS Initial
-            NetDev MPLS_Core_NetDev = (NetDev) Class.forName(NETDEV).getConstructor(
+            NetDev MPLS_Core_NetDev = (NetDev) Class.forName(BENETDEV).getConstructor(
                     int.class, int.class, String.class, int.class).newInstance(
-                    numNodes + regionID + 1, 0 , NETDEVTABLE, 0);
+                    numNodes + regionID + 1, 0 , BENETDEVTABLE, 0);
             // 候选主网
-            NetDev MPLS_Candidate_NetDev = (NetDev) Class.forName(NETDEV).getConstructor(
+            NetDev MPLS_Candidate_NetDev = (NetDev) Class.forName(BENETDEV).getConstructor(
                     int.class, int.class, String.class, int.class).newInstance(
-                    numNodes + regionID + 2, 0 , NETDEVTABLE, 0);
+                    numNodes + regionID + 2, 0 , BENETDEVTABLE, 0);
             // 园区内网
-            NetDev MPLS_Internetwork_NetDev = (NetDev) Class.forName(NETDEV).getConstructor(
+            NetDev MPLS_Internetwork_NetDev = (NetDev) Class.forName(BENETDEV).getConstructor(
                     int.class, int.class, String.class, int.class).newInstance(
-                    numNodes + regionID + 3, 0 , NETDEVTABLE, 0);
+                    numNodes + regionID + 3, 0 , BENETDEVTABLE, 0);
             // 园区外网
-            NetDev MPLS_InterNet_NetDev = (NetDev) Class.forName(NETDEV).getConstructor(
+            NetDev MPLS_InterNet_NetDev = (NetDev) Class.forName(BENETDEV).getConstructor(
                     int.class, int.class, String.class, int.class).newInstance(
-                    numNodes + regionID + 4, 0 , NETDEVTABLE, 0);
+                    numNodes + regionID + 4, 0 , BENETDEVTABLE, 0);
             // 互联内网 非MPLS
-            NetDev InternNet_NetDev = (NetDev) Class.forName(NETDEV).getConstructor(
+            NetDev InternNet_NetDev = (NetDev) Class.forName(BENETDEV).getConstructor(
                     int.class, int.class, String.class, int.class).newInstance(
-                    numNodes + regionID + 5, 0 , NETDEVTABLE, 0);
+                    numNodes + regionID + 5, 0 , BENETDEVTABLE, 0);
             ROUTING_TEXT_FILE.print("{");
             ROUTING_TEXT_FILE.print("\"kind\":\"" + MPLS_Core_NetDev.identify() + "\",");
             ROUTING_TEXT_FILE.print("\"node-id\":" + MPLS_Core_NetDev.getNodeID() + ",");

@@ -377,8 +377,6 @@ public class Simulator {
     STATIC_JSON_FILE.print("\"ALGO\":" + ALGO + ",\n");
     STATIC_JSON_FILE.print("\"TABLE\":" + TABLE + ",\n");
     // NETDEV
-    STATIC_JSON_FILE.print("\"NETDEV\":" + NETDEV + ",\n");
-    STATIC_JSON_FILE.print("\"NETDEVTABLE\":" + NETDEVTABLE + ",\n");
     STATIC_JSON_FILE.print("\"BANDWIDTH\":" + BANDWIDTH + ",\n");
     STATIC_JSON_FILE.print("\"PORTQUEUESIZE\":" + PORTQUEUESIZE + ",\n");
     STATIC_JSON_FILE.print("\"PORTQUEUELENGTHLIMIT\":" + PORTQUEUELENGTHLIMIT + ",\n");

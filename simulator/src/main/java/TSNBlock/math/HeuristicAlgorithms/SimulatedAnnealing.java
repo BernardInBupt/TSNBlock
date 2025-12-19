@@ -5,6 +5,7 @@ import TSNBlock.math.RealTimeLossLineChart;
 import java.util.*;
 
 import static TSNBlock.math.ScheduleAlgorithms.SMR3SchedulingNoQueue.PreDictTime;
+import static TSNBlock.node.node.DNNetDev.ConsumeTime;
 import static TSNBlock.node.node.ElectEnd.BlockConsensus;
 import static TSNBlock.node.task.Scheduled_End_RTT_ReTrans_Detect.RetransRate;
 import static TSNBlock.simulator.Main.*;
@@ -45,6 +46,7 @@ public class SimulatedAnnealing {
 
 		currentSolution_ForSchedule = iterativeSolution;
 		for (int i = 0; i < maxIterations; i++) {
+			long STARTTIME = System.currentTimeMillis();
 			scheduleProcess(false);
 			PropagationMain();// 仿真
 			PBFTLog();// 打印
@@ -90,6 +92,10 @@ public class SimulatedAnnealing {
 			}
 			currentSolution_ForSchedule = iterativeSolution.nextSolution();// 下一轮迭代重启 当前解等于局部最优解的打乱
 			HotResetSimulator();// 必须向next solution,因为重启需要solution来初始化MessageScheduled重启
+			long EndTime = System.currentTimeMillis();
+			long EpochTime = EndTime-STARTTIME;
+
+			System.out.println("EpochTime:"+EpochTime+ " ConsumeTime:"+ConsumeTime + " "+(double)ConsumeTime/EpochTime);
 		}
 
         return bestSolution;

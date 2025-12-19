@@ -41,9 +41,8 @@ public class SimulationConfiguration {
     public static final double ToleranceProcessFactor = 0.5;//调度是处理余量
     public static final int INF = 999999 * TIMECONSTANT;// 无穷的常数
     public static int CYCLE = 150;// CQF Cycle
-    public static int QueueProcessGuardTime_S = 0;//4 * NETDEVPROCESSDURATION;// 调度中处理时延的保护时间 平均值加上标准差NETDEVPROCESSDURATION
+    public static int QueueProcessGuardTime_S = 40;//4 * NETDEVPROCESSDURATION;// 调度中处理时延的保护时间 平均值加上标准差NETDEVPROCESSDURATION
     public static final int RTT = CYCLE * 10;// 拥塞重传时间 应当是3条X2=6CYCLE，但是由于排队延长设为10个
-    public static final double CD_FACTOR = 1;// CD系数 CD loss 会乘以这个值
     public static final double RTT_SAMPLE_NUM = 100;// CD系数 CD loss 会乘以这个值
 
     /**
@@ -57,12 +56,10 @@ public class SimulationConfiguration {
     /**
      * MESSAGESCHEDULEDMODE     MESSAGESCHEDULEDMODE = true 代表启动应用层调度。
      */
-    public static final boolean MESSAGESCHEDULEDMODE = true;// 启动后，广播前会执行STA调度算法 当前版本下如果需要改动该值为false请联系黄文伟
+    public static final boolean MESSAGESCHEDULEDMODE = true;//  弃用  启动后，广播前会执行STA调度算法 当前版本下如果需要改动该值为false请联系黄文伟
     public static final boolean QUEUEPREDICTMODE = false;// 弃用 启动后，执行STA调度算法前会预测排队时间分布，并基于该时间分布进行调度
-	public static final boolean QSIMULATEDANNEALINGMODE = false;// 弃用 启动后，会执行模拟退火算法
+	public static final boolean QSIMULATEDANNEALINGMODE = true;//启动后，会执行模拟退火算法
     public static final boolean PRIORITY_MODE = true;// 启动后，调度会使用优先级排序
-    public static final boolean KNOWNDNNETDEVMODE = false;// 启动后，DNNETDEV会根据下一个节点是否有队列发送数据包。 已经搁置
-    public static final boolean TORRENTNETDEVMODE = false;// 启动后，DNNETDEV会根据发送量决定输出队列延迟时间。不过输出队列的延迟时间并不符合实际。相当于模拟门控电路的最小时隙。仅在处理时延大于传输时延时有用
     public static final String QUEUENETDEVMODE = "SINGLE";// 网络设备队列模式，"SINGLE"单队列，所有端口共用一个队列"PRIVATE"端口配备私有的队列
     public static final String MULTIQUEUENETDEV_SCHDECULE_MODE = "POLL";// 网络设备队列调度模式，"POLL"
 
@@ -191,25 +188,20 @@ public class SimulationConfiguration {
      * The kind of routing table.
      */
     // public static final String HOPTABLE;//为什么TABLE变量可以这么使用？
-    public static String NETDEVTABLE;// 别再配置文档外修改！
     public static final boolean PeerMPTCPMode = true;// 是否升级MPTCP
     public static final int Basic_LSP_ReceiverPort = 8080;// Best Effort路径
     public static final int TS_LSP_ReceiverPort = 8081;// 低时延路径的接收端口过滤规则
     public static final int HBW_LSP_ReceiverPort = 8082;// 高带宽路径的接收端口过滤规则
-    public static final int CWND_DEFAULT = 100;// 高带宽路径的接收端口过滤规则
+    public static final int CWND_DEFAULT = 200;// 高带宽路径的接收端口过滤规则
     // public static final String Network_Topology = "Dense";// 网络拓扑模式 普通 和 MPLS
     public static final String Network_Topology = "MPLS";// 网络拓扑模式 普通 和 MPLS
     public static final int MPTCP_Start_Port = 8080;// 8080-1 8081-2 Port-Priority
 
-    public static final String NETDEV = "TSNBlock.node.node.BENetDev";// DNNetDev
-    static {
-        if(NETDEV.equals("TSNBlock.node.node.BENetDev")) {
-             NETDEVTABLE = "TSNBlock.node.routing.BENetDevCoreTable";
-        }
-        else if (NETDEV.equals("TSNBlock.node.node.DNNetDev")){
-             NETDEVTABLE = "TSNBlock.node.routing.DNNetDevCoreTable";
-        }
-    }
+    public static final String DNNETDEV = "TSNBlock.node.node.DNNetDev";// DNNetDev
+	public static final String BENETDEV = "TSNBlock.node.node.BENetDev";// DNNetDev
+	public static final String DNNETDEVTABLE = "TSNBlock.node.routing.DNNetDevCoreTable";// 别再配置文档外修改！
+	public static final String BENETDEVTABLE = "TSNBlock.node.routing.BENetDevCoreTable";// 别再配置文档外修改！
+
     public static final int BANDWIDTH = 1000 * 1000000 / 8;//千兆带宽 最小帧长度64字节
     public static final int SENDVOTEBANDWIDTH = 1000 * 1000000 / 8;// 终端发送带宽
     public static final int PORTQUEUESIZE = 16;// 参考H3C H3C IE4320-10S L2工业以太网交换机主机 8
@@ -226,7 +218,7 @@ public class SimulationConfiguration {
     public static final int MTU_TRANSMISSION_10Gpbs = 2;// 1.2
     public static final int MTU_TRANSMISSION_40Gpbs = 1;// 0.3
     public static final int MTU_TRANSMISSION_100Gpbs = 0;// 0.12
-    public static final int RTO_RTTFactor = 5;// Should Be 3
+    public static final int RTO_RTTFactor = 5;// Should Be 30
     // public static final String Block_Consensus_Mode = "FIXED_INTERVAL";// 周期出块
     // public static final String Block_Consensus_Mode = "FIXED_SIZE";// TODO累积大小出块
     public static final String Block_Consensus_Mode = "BEST_EFFORT";// 达成共识就进行下一轮出块

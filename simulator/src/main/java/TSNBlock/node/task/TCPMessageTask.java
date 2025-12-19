@@ -27,11 +27,12 @@ public class TCPMessageTask extends AbstractMessageTask{
 		this.connection = connection;
 		this.AllocatedSPLabel = AllocatedSPLabel;
 	}
-	public void EndSendMessage(long AllocatedTime, int TransmissionDelay){
+	public void EndSendMessage(long AllocatedTime, int TransmissionDelay, boolean RTOFlag){
 		this.StartTime = AllocatedTime;
 		// System.out.println("Message:"+this+"AllocatedTime:"+AllocatedTime);
 		putScheduledMesTask(this, AllocatedTime, TransmissionDelay);// 第一个分片
-		Make_RTO_Scheduled(AllocatedTime);
+		// 重传不设置触发器
+		if(RTOFlag)Make_RTO_Scheduled(AllocatedTime);
 	}
 	public void Make_RTO_Scheduled(long MesScheduleTime){
 		Scheduled_End_RTT_ReTrans_Detect The_RTO_Scheduled = RTO_Scheduled(this, MesScheduleTime);

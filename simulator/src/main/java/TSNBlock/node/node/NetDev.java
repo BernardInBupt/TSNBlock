@@ -9,6 +9,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
+import static TSNBlock.node.node.BENetDev.getFromToQueueIndex;
 import static TSNBlock.node.node.End.messageScheduled;
 import static TSNBlock.node.task.AbstractMessageTask.getNextRouteNodeID;
 import static TSNBlock.settings.SimulationConfiguration.*;
@@ -73,7 +74,7 @@ public abstract class NetDev extends Node {
             }
         }
         long ScheduleTime = getCurrentTime();
-        int PortID = ((NetDevCoreTable)this.routingTable).nodeMacPortMap.get(nextNodeID).get(1).InterfaceOut;
+        int PortID = getFromToQueueIndex(this, nextNodeID);
         SerialStatus.remove(PortID);
 		ScheduleTime = SendMessageTimelegal(PortID, ScheduleTime,TransmissionDelay);
         if(ENABLE_HOP_MEASURE&&MESSAGESCHEDULEDMODE)if(message instanceof PBFTVoteBlockTask){

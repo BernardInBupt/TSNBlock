@@ -325,25 +325,26 @@ public class ElectEnd extends End {
 					messageTask.StartTime = ScheduledTime + SendShift;
 
 					if(!sendDataFragment(ThePeerTCP, AllocatedSPLabel, messageTask, ScheduledTime + SendShift, false)){
+						if(this.getNodeID() == L && messageTask.getTo().getNodeID() == DetectNodeID){
+							End LeaderEnd = (End)this;
+							TCP End2TCP = ((EndRoutingTable)LeaderEnd.getRoutingTable()).TCPs.get(DetectNodeID);
+							MPTCP End2MPTCP = ((MPTCP)End2TCP);
+							Map<Integer, SPLabel> RPort2SPLabel1 = End2MPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port);
+							Map<Integer, SPLabel> RPort2SPLabel2 = End2MPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port + 1);
+							SPLabel BE_SPLabel = RPort2SPLabel1.get(Basic_LSP_ReceiverPort);
+							SPLabel TS_SPLabel = RPort2SPLabel1.get(TS_LSP_ReceiverPort);
+							SPLabel HBW_SPLabel = RPort2SPLabel1.get(HBW_LSP_ReceiverPort);
+							double TS_CWND = End2MPTCP.TheCCA.subflows.get(TS_SPLabel).cwnd;
+							double HBW_CWND = End2MPTCP.TheCCA.subflows.get(HBW_SPLabel).cwnd;
+							double TS_RWND = End2MPTCP.MPTCP_BytesInFlight.get(TS_SPLabel);
+							double HBW_RWND = End2MPTCP.MPTCP_BytesInFlight.get(HBW_SPLabel);
+							System.out.println("HBW CWND:" + HBW_CWND + " TS_CWND:" + TS_CWND );
+							System.out.println("HBW RWND:" + HBW_RWND + " TS_RWND:" + TS_RWND );
+							System.out.println("ReChange" );
+						}
 						AllocatedSPLabel = ThePeerMPTCP.SPort_RPort2SPLabel.get(SendPort).get(HBW_LSP_ReceiverPort);
 						if(ThePeerMPTCP.SPUnits.get(AllocatedSPLabel) != null){//再走HBW
-							if(this.getNodeID() == L && messageTask.getTo().getNodeID() == DetectNodeID){
-								End LeaderEnd = (End)this;
-								TCP End2TCP = ((EndRoutingTable)LeaderEnd.getRoutingTable()).TCPs.get(DetectNodeID);
-								MPTCP End2MPTCP = ((MPTCP)End2TCP);
-								Map<Integer, SPLabel> RPort2SPLabel1 = End2MPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port);
-								Map<Integer, SPLabel> RPort2SPLabel2 = End2MPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port + 1);
-								SPLabel BE_SPLabel = RPort2SPLabel1.get(Basic_LSP_ReceiverPort);
-								SPLabel TS_SPLabel = RPort2SPLabel1.get(TS_LSP_ReceiverPort);
-								SPLabel HBW_SPLabel = RPort2SPLabel1.get(HBW_LSP_ReceiverPort);
-								double TS_CWND = End2MPTCP.TheCCA.subflows.get(TS_SPLabel).cwnd;
-								double HBW_CWND = End2MPTCP.TheCCA.subflows.get(HBW_SPLabel).cwnd;
-								double TS_RWND = End2MPTCP.MPTCP_BytesInFlight.get(TS_SPLabel);
-								double HBW_RWND = End2MPTCP.MPTCP_BytesInFlight.get(HBW_SPLabel);
-								System.out.println("HBW CWND:" + HBW_CWND + " TS_CWND:" + TS_CWND );
-								System.out.println("HBW RWND:" + HBW_RWND + " TS_RWND:" + TS_RWND );
-								System.out.println("ReChange" );
-							}
+
 							messageTask.AllocatedSPLabel = AllocatedSPLabel;
 							messageTask.MessageSP = ThePeerMPTCP.SPUnits.get(AllocatedSPLabel).clone();
 							if(!sendDataFragment(ThePeerTCP, AllocatedSPLabel, messageTask, ScheduledTime + SendShift, false)){

@@ -69,7 +69,7 @@ public class wVegasMPTCPCCA{
 
 		public void updateWeightedParams() {
 			double alpha_r = this.weight * this.totalAlpha_r;
-			this.alpha_r = Math.max(2, alpha_r);
+			this.alpha_r = Math.max(10, alpha_r);
 		}
 	}
 	public final Map<SPLabel, SubflowState> subflows = new ConcurrentHashMap<>();
@@ -130,7 +130,7 @@ public class wVegasMPTCPCCA{
 			state.cwnd *= BackOff_Factor;
 			state.queue_delay = 0;
 		}
-		state.cwnd = Math.max(2 * MSS, state.cwnd);
+		state.cwnd = Math.max(20 * MSS, state.cwnd);
 		// if(DebuggerLogFlag) System.out.printf("CWND -> %.2f B, Weight=%.3f, SPLabel=%s%n", state.cwnd, state.weight,subflowId.toString());
 	}
 	// MD (拥塞)

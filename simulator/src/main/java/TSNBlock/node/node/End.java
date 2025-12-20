@@ -32,7 +32,7 @@ public abstract class End extends Node {
     public final Map<Integer, Long> EndAvailableTransmissionTime = new HashMap<Integer, Long>();// Priority
     public final Map<Integer, SimplexLinkLabel> EndSimplexLinkLabel = new HashMap<Integer, SimplexLinkLabel>();// InterfaceNum-SimplexLinkLabel
     public static Set<AbstractMessageTask> SendedMessages = new HashSet<>();
-    public final Map<SPLabel,Queue<TCPMessageTask>> SendingQueue = new HashMap<>();
+    public final Map<SPLabel,Queue<TCPMessageTask>> SendingQackQueue = new HashMap<>();
 	public final Set<AbstractMessageTask> ReceivedTaskSet = new HashSet<>();
 
     // /**
@@ -197,12 +197,12 @@ public abstract class End extends Node {
 			if(insistFlag){
 				SendFlag = true;
 				//CWND不足推迟发送
-				if(SendingQueue.containsKey(TheSPLabel)){
-					SendingQueue.get(TheSPLabel).add((TCPMessageTask)messageTask);
+				if(SendingQackQueue.containsKey(TheSPLabel)){
+					SendingQackQueue.get(TheSPLabel).add((TCPMessageTask)messageTask);
 				}else{
 					Queue<TCPMessageTask> NewQueue = new LinkedList<>();
-					SendingQueue.put(TheSPLabel, NewQueue);
-					SendingQueue.get(TheSPLabel).add((TCPMessageTask)messageTask);
+					SendingQackQueue.put(TheSPLabel, NewQueue);
+					SendingQackQueue.get(TheSPLabel).add((TCPMessageTask)messageTask);
 				}
 			}else{
 				return false;
@@ -228,12 +228,12 @@ public abstract class End extends Node {
                 sendTCPMessageTask((TCPMessageTask) messageTaskFragment, TransmissionDelay, AllocatedTime, false);
             }else{
                 //CWND推迟发送
-				if(SendingQueue.containsKey(TheSPLabel)){
-					SendingQueue.get(TheSPLabel).add((TCPMessageTask) messageTaskFragment);
+				if(SendingQackQueue.containsKey(TheSPLabel)){
+					SendingQackQueue.get(TheSPLabel).add((TCPMessageTask) messageTaskFragment);
 				}else{
 					Queue<TCPMessageTask> NewQueue = new LinkedList<>();
-					SendingQueue.put(TheSPLabel, NewQueue);
-					SendingQueue.get(TheSPLabel).add((TCPMessageTask) messageTaskFragment);
+					SendingQackQueue.put(TheSPLabel, NewQueue);
+					SendingQackQueue.get(TheSPLabel).add((TCPMessageTask) messageTaskFragment);
 				}
             }
         }
@@ -338,7 +338,7 @@ public abstract class End extends Node {
             // }else{
             //     TheTCPToACK.TheCCA.onAckEvent(TheMessageToACK.AllocatedSPLabel, MeasureRRT);
             // }
-            if(this.getNodeID() == L && TheMessageToACK.getTo().getNodeID() == DetectNodeID){
+            if(this.getNodeID() == L && TheMessageToACK.getTo().getNodeID() == DetectNodeID && AllocatedSPLabel.RecieverPort == TS_LSP_ReceiverPort){
                 TheTCPToACK.TheCCA.onAckEvent(TheMessageToACK.AllocatedSPLabel, MeasureRRT,true);
             }else{
                 TheTCPToACK.TheCCA.onAckEvent(TheMessageToACK.AllocatedSPLabel, MeasureRRT,false);
@@ -348,8 +348,8 @@ public abstract class End extends Node {
 
 
             TheTCPToACK.ACK_BytesInFlightAdapt(AllocatedSPLabel, TheMessageToACK.Payload, TheMessageToACK);
-            if(SendingQueue.containsKey(AllocatedSPLabel)&&!SendingQueue.get(AllocatedSPLabel).isEmpty()){
-                TCPMessageTask TheMessageToSend = SendingQueue.get(AllocatedSPLabel).peek();
+            if(SendingQackQueue.containsKey(AllocatedSPLabel)&&!SendingQackQueue.get(AllocatedSPLabel).isEmpty()){
+                TCPMessageTask TheMessageToSend = SendingQackQueue.get(AllocatedSPLabel).peek();
                 MPTCP TheTCP = (MPTCP)TheMessageToSend.connection;
                 if(TheTCP.SEND_BytesInFlightAdapt(AllocatedSPLabel, TheMessageToSend.Payload, TheMessageToSend)){
                     //顺利发送
@@ -357,7 +357,7 @@ public abstract class End extends Node {
 					long AllocatedTime = Math.max(EndAvailableTransmissionTime.get(Priority),getCurrentTime());
 					EndAvailableTransmissionTime.put(Priority, AllocatedTime + EndMTUTransmissionDelay);// 先占有再发送
                     sendTCPMessageTask(TheMessageToSend, EndMTUTransmissionDelay, AllocatedTime, true);
-					SendingQueue.get(AllocatedSPLabel).remove(TheMessageToSend);
+					SendingQackQueue.get(AllocatedSPLabel).remove(TheMessageToSend);
                 }else{
                     //CWND不足推迟发送
                     //PASS

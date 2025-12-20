@@ -4,6 +4,7 @@ import TSNBlock.math.HeuristicAlgorithms.messageFlow;
 import TSNBlock.math.HeuristicAlgorithms.solution;
 import TSNBlock.network.protocol.MPTCP;
 import TSNBlock.network.protocol.TCP;
+import TSNBlock.node.node.ElectEnd;
 import TSNBlock.node.node.End;
 import TSNBlock.node.node.NetDev;
 import TSNBlock.node.routing.EndRoutingTable;
@@ -66,7 +67,7 @@ public class SMR3SchedulingNoQueue {
 
 	private static final Queue<Request> ScheduledRequestQueue = new LinkedList<>();
 	private static final Set<Request> OverTimeRequests = new HashSet<>();// 记录time shift过长的节点
-
+	public static int DetectNodeID = -1;//用于测试窗口的节点
 	// public static int InputQueueDelay = 500;// (弃用)QUEUESHIFTLIMIT 2000 + QueLen 500
 	// public static int InputQueuePreDict = -1;// 预测算法的排队时间预测
 	// TODO
@@ -1051,6 +1052,9 @@ public class SMR3SchedulingNoQueue {
 	public static void EndGreedyRPP(int SendNodeID, int Priority){
 		if(!GreedyToSendList.isEmpty()) {
 			int NodeID = GreedyToSendList.remove(0);
+			if(SendNodeID == L && DetectNodeID == -1 && !((ElectEnd) NODE_MAP.get(NodeID)).CandidateFlag){//选中节点
+				DetectNodeID = NodeID;
+			}
 			int priority = currentSolution_ForSchedule.MessageList.get(SendNodeID).indexOf(NodeID);
 			int startTime = EndTransmissionStatus.get(SendNodeID).get(Priority);
 			Request NewToSendREQUEST = new Request(((End) NODE_MAP.get(SendNodeID)), ((End) NODE_MAP.get(NodeID)), 1, DATA_SIZE_PP, startTime, -1, getDistance(SendNodeID, NodeID),

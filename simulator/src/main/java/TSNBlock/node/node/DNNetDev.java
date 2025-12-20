@@ -227,136 +227,8 @@ public class DNNetDev extends BENetDev {
 
     // do_S_de_CQF 其实是空函数
     public void doScheduledNetDevdeCQFQueueTask(Scheduled_NetDev_de_CQF_QueueTask task){
-        // int QueueIntoPortDelay = 0; // 假设CQF队列就是Output队列
-        // putTask((new Scheduled_NetDev_de_Output_QueueTask(this, TransmissionDelay, scheduledTime, message)))
         doScheduledNetDevdeOutputQueueTask(task);
         // TODO  Private Mode
-        // boolean oddCycleStatus = ((getCurrentTime()/CYCLE)%2 == 0);
-        // AbstractMessageTask message = ((Scheduled_NetDev_de_Output_QueueTask) task).messageTask;
-        // if(QUEUENETDEVMODE == "PRIVATE"){
-        //     int QueueIndex;
-        //     int length = message.getLength();
-        //     int TransmissionDelay = (int) Math.round((double) length / BandWidth * TIMECONSTANT + 1);
-        //     if(TransmissionDelay < NETDEVOUTPUTDELAY){
-        //         TransmissionDelay = NETDEVOUTPUTDELAY;
-        //     }
-        //     if(TransmissionDelay < NETDEVOUTPUTDELAY){
-        //         if(TORRENTNETDEVMODE){
-        //             if(getCurrentTime()%CYCLE <=100){
-        //                 TransmissionDelay = 3*NETDEVPROCESSDURATION;
-        //             }
-        //             else{
-        //                 if(getCurrentTime()%CYCLE <=300){
-        //                     TransmissionDelay = 3*NETDEVPROCESSDURATION;
-        //                 }
-        //                 else{
-        //                     if(getCurrentTime()%CYCLE <1000){
-        //                         TransmissionDelay = 2*NETDEVPROCESSDURATION;
-        //                     }
-        //                     else{
-        //                         if(getCurrentTime()%CYCLE <2000){
-        //                             TransmissionDelay = (int) (1.5*NETDEVPROCESSDURATION);
-        //                         }
-        //                         else{
-        //                             TransmissionDelay = NETDEVPROCESSDURATION;
-        //                         }
-        //                     }
-        //                 }
-        //             }
-        //             if(NUM_OF_NODES < 40){
-        //                 TransmissionDelay = NETDEVPROCESSDURATION;
-        //             }
-        //         }
-        //     }
-        //
-        //     if(getCurrentTime()%CYCLE > MAXOutputQueueTime){
-        //         MAXOutputQueueTime = (int) (getCurrentTime()%CYCLE);
-        //     }
-        //     QueueIndex = ((NetDevCoreTable)this.routingTable).nodeMacPortMap.get(message.sendNode.getNodeID());// 先记录上游节点的转发端口，再发送
-        //     if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("Node:" + this.nodeID + "QueueIndex:" + QueueIndex + "message DeOutputQueue:"+ message + "CurrentTime:" + getCurrentTime());
-        //     super.sendMessage(message, TransmissionDelay);
-        //     AbstractMessageTask removeMessage;
-        //     if(CQFOutputStatus.get(QueueIndex)==true&&(!oddCycleStatus)){
-        //         System.out.println("DeOutPut:" + Arrays.toString(this.outputPortQueue));
-        //         System.out.println("CurrentTime:" + getCurrentTime());
-        //         if(ENABLE_CQF_DEBUGGERLOG)DEBUGGER_TEXT_FILE.println("DEoutputPortQueue:" + outputPortQueue[QueueIndex] + "Queue Index:" + QueueIndex);
-        //         removeMessage = outputPortQueue[QueueIndex].poll();
-        //         if(removeMessage != message){
-        //             DEBUGGER_TEXT_FILE.println("Error：dequeueMessage disorder:" + message + " Remove Message:" + removeMessage );
-        //         }
-        //         if(outputPortQueue[QueueIndex].isEmpty()==false) {
-        //             AbstractMessageTask NextDequeueMessage = outputPortQueue[QueueIndex].peek();
-        //             if(ENABLE_CQF_DEBUGGERLOG)DEBUGGER_TEXT_FILE.println("intend to remove outputPortQueue:" + outputPortQueue[QueueIndex] + "Queue Index:" + QueueIndex +" dequeueMessage:"+NextDequeueMessage );
-        //             putTask(new Scheduled_NetDev_de_Output_QueueTask(this, TransmissionDelay, TransmissionDelay + getCurrentTime(), NextDequeueMessage));
-        //         }
-        //         else{
-        //             setCQFOutputStatus(QueueIndex, false);
-        //         }
-        //     }else if(CQFOutputStatusTwin.get(QueueIndex)==true&&(oddCycleStatus)){
-        //         System.out.println("doScheduledNetDevdeOutputQueueTask:" + Arrays.toString(this.outputPortQueueTwin));
-        //         if(ENABLE_CQF_DEBUGGERLOG)DEBUGGER_TEXT_FILE.println("DEoutputPortQueueTwin:" + outputPortQueueTwin[QueueIndex] + "Queue Index:" + QueueIndex );
-        //         removeMessage = outputPortQueueTwin[QueueIndex].poll();
-        //         if(removeMessage != message){
-        //             DEBUGGER_TEXT_FILE.println("Error：dequeueMessageTwin disorder:" + message + " Remove Message:" + removeMessage);
-        //         }
-        //         if(outputPortQueueTwin[QueueIndex].isEmpty()==false) {
-        //             AbstractMessageTask NextDequeueMessage = outputPortQueueTwin[QueueIndex].peek();
-        //             if(ENABLE_CQF_DEBUGGERLOG)DEBUGGER_TEXT_FILE.println("intend to remove outputPortQueueTwin:" + outputPortQueueTwin[QueueIndex] + "Queue Index:" + QueueIndex +" dequeueMessage:"+NextDequeueMessage );
-        //             putTask(new Scheduled_NetDev_de_Output_QueueTask(this, TransmissionDelay, TransmissionDelay + getCurrentTime(), NextDequeueMessage));
-        //         }
-        //         else{
-        //             setCQFOutputStatusTwin(QueueIndex, false);// 可能发生冒险了
-        //         }
-        //     }else{
-        //         DEBUGGER_TEXT_FILE.println("Error: QueueIndex:" + QueueIndex + " not in CQFOutput");
-        //     }
-        // }
-        // else if(QUEUENETDEVMODE == "SINGLE"){
-        //     int length = message.getLength();
-        //     int TransmissionDelay = (int) Math.round((double) length / BandWidth * TIMECONSTANT + 1);
-        //     if(TransmissionDelay < NETDEVOUTPUTDELAY){
-        //         TransmissionDelay = NETDEVOUTPUTDELAY;
-        //     }
-        //
-        //     if(getCurrentTime()%CYCLE > MAXOutputQueueTime){
-        //         MAXOutputQueueTime = (int) (getCurrentTime()%CYCLE);
-        //     }
-        //     if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("Node:" + this.nodeID +  + "message DeOutputQueue:"+ message + "CurrentTime:" + getCurrentTime());
-        //     if(CQFOutputStatus.get(0)==true&&(!oddCycleStatus)){
-        //         System.out.println("DeOutPut:" + Arrays.toString(this.outputPortQueue));
-        //         System.out.println("CurrentTime:" + getCurrentTime());
-        //         if(ENABLE_CQF_DEBUGGERLOG)DEBUGGER_TEXT_FILE.println("DEoutputPortQueue:" + outputPortQueue[QueueIndex] + "Queue Index:" + QueueIndex);
-        //         removeMessage = outputPortQueue[QueueIndex].poll();
-        //         if(removeMessage != message){
-        //             DEBUGGER_TEXT_FILE.println("Error：dequeueMessage disorder:" + message + " Remove Message:" + removeMessage );
-        //         }
-        //         if(outputPortQueue[QueueIndex].isEmpty()==false) {
-        //             AbstractMessageTask NextDequeueMessage = outputPortQueue[QueueIndex].peek();
-        //             if(ENABLE_CQF_DEBUGGERLOG)DEBUGGER_TEXT_FILE.println("intend to remove outputPortQueue:" + outputPortQueue[QueueIndex] + "Queue Index:" + QueueIndex +" dequeueMessage:"+NextDequeueMessage );
-        //             putTask(new Scheduled_NetDev_de_Output_QueueTask(this, TransmissionDelay, TransmissionDelay + getCurrentTime(), NextDequeueMessage));
-        //         }
-        //         else{
-        //             setCQFOutputStatus(QueueIndex, false);
-        //         }
-        //     }else if(CQFOutputStatusTwin.get(QueueIndex)==true&&(oddCycleStatus)){
-        //         System.out.println("doScheduledNetDevdeOutputQueueTask:" + Arrays.toString(this.outputPortQueueTwin));
-        //         if(ENABLE_CQF_DEBUGGERLOG)DEBUGGER_TEXT_FILE.println("DEoutputPortQueueTwin:" + outputPortQueueTwin[QueueIndex] + "Queue Index:" + QueueIndex );
-        //         removeMessage = outputPortQueueTwin[QueueIndex].poll();
-        //         if(removeMessage != message){
-        //             DEBUGGER_TEXT_FILE.println("Error：dequeueMessageTwin disorder:" + message + " Remove Message:" + removeMessage);
-        //         }
-        //         if(outputPortQueueTwin[QueueIndex].isEmpty()==false) {
-        //             AbstractMessageTask NextDequeueMessage = outputPortQueueTwin[QueueIndex].peek();
-        //             if(ENABLE_CQF_DEBUGGERLOG)DEBUGGER_TEXT_FILE.println("intend to remove outputPortQueueTwin:" + outputPortQueueTwin[QueueIndex] + "Queue Index:" + QueueIndex +" dequeueMessage:"+NextDequeueMessage );
-        //             putTask(new Scheduled_NetDev_de_Output_QueueTask(this, TransmissionDelay, TransmissionDelay + getCurrentTime(), NextDequeueMessage));
-        //         }
-        //         else{
-        //             setCQFOutputStatusTwin(QueueIndex, false);// 可能发生冒险了
-        //         }
-        //     }else{
-        //         DEBUGGER_TEXT_FILE.println("Error: QueueIndex:" + QueueIndex + " not in CQFOutput");
-        //     }
-        // }
 
     }
     // do_S_de_Output
@@ -376,12 +248,6 @@ public class DNNetDev extends BENetDev {
         }
         if(ENABLE_DEBBUGER_LOG)if(message.from.getNodeID()==2&&message.to.getNodeID()==1) {
             DEBUGGER_TEXT_FILE.println("selfNode:" + message.getSelfNode().getNodeID() + "next ID:" + (next[message.getSelfNode().getNodeID() - 1][message.to.getNodeID() - 1]+1));
-        }
-        int TransmissionDelay;
-        if(NODE_MAP.get(getNextRouteNodeID(message.getSelfNode().getNodeID(), message.to.getNodeID())).identify() == "End"){
-            TransmissionDelay = EndMTUTransmissionDelay;
-        }else{
-            TransmissionDelay = NetDevMTUTransmissionDelay;
         }
         // if ( ((Scheduled_NetDev_de_CQF_QueueTask) task).PreemtingFlag == true){
         //     System.out.println("StopCongestion:" + task.scheduledTime);
@@ -536,7 +402,7 @@ public class DNNetDev extends BENetDev {
         for(Scheduled_NetDev_de_CQF_QueueTask scheduleTask:congestionQueue){
             AbstractMessageTask scheduleMessage = scheduleTask.messageTask;
             int nextNodeID = getNextRouteNodeID(this.nodeID, scheduleMessage.to.nodeID);
-            int PortID= ((NetDevCoreTable)this.routingTable).nodeMacPortMap.get(nextNodeID).get(1).InterfaceOut;
+            int PortID= getFromToQueueIndex(this, nextNodeID);
             if(!SerialStatus.contains(PortID)){// 阻塞状态值，只要该端口可用就放行
                 // 移除PortID后，AvailableTransmissionTime就更新了 见SendMessage
                 SerialStatus.add(PortID);
@@ -569,7 +435,7 @@ public class DNNetDev extends BENetDev {
 		long StartTime = System.currentTimeMillis();
         for(AbstractMessageTask scheduleMessage:LogicQueue){
             int nextNodeID = getNextRouteNodeID(this.nodeID, scheduleMessage.to.nodeID);
-            int PortID= ((NetDevCoreTable)this.routingTable).nodeMacPortMap.get(nextNodeID).get(1).InterfaceOut;
+            int PortID= getFromToQueueIndex(this, nextNodeID);
             if(!SerialStatus.contains(PortID)){// 阻塞状态值，只要该端口可用就放行
                 // 移除PortID后，AvailableTransmissionTime就更新了 见sendMessage
                 SerialStatus.add(PortID);
@@ -655,14 +521,14 @@ public class DNNetDev extends BENetDev {
             }
         }
         long ScheduleTime = getCurrentTime();
-        int PortID = ((NetDevCoreTable)this.routingTable).nodeMacPortMap.get(nextNodeID).get(1).InterfaceOut;
+        int PortID = getFromToQueueIndex(this, nextNodeID);
         if(oddCycleStatus){
             SerialStatusEven.remove(PortID);
         }else{
             SerialStatusOdd.remove(PortID);
         }
         if(ENABLE_CQF_QUEUE_DEBUGGERLOG)System.out.println("Sending PortID:" + PortID + " At " + getCurrentTime());
-		SendMessageTimelegal(PortID, ScheduleTime, TransmissionDelay);
+		ScheduleTime = SendMessageTimelegal(PortID, ScheduleTime, TransmissionDelay);
         if(ENABLE_HOP_MEASURE&&MESSAGESCHEDULEDMODE)if(message instanceof PBFTVoteBlockTask){
             if(message.FragmentNo == message.TotalFragment){
                 int scheduletime = messageScheduled.get(((PBFTVoteBlockTask) message).getPhase()).get(message.getFrom().getNodeID()).get(message.getTo().getNodeID()).

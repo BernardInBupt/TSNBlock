@@ -155,16 +155,13 @@ public abstract class End extends Node {
      * 按MTU发送数据
      * TODO Delay
      */
-    public boolean sendDataFragment(TCP TheTCP, SPLabel TheSPLabel, AbstractMessageTask messageTask, long ScheduleTime, boolean insistFlag) {
+    public void sendDataFragment(TCP TheTCP, SPLabel TheSPLabel, AbstractMessageTask messageTask, long ScheduleTime, int SendPort) {
         //Fragment Data
-		boolean SendFlag = false;// 是否排上队列
         int originPayload = messageTask.Payload;
         messageTask.FragmentFlag = true;
         messageTask.TotalFragment = (int) Math.ceil((double) messageTask.Payload / MSS);
-        int TransmissionDelay = EndMTUTransmissionDelay;
         long AllocatedTime = ScheduleTime;
         // 如果安排时间不能传输，则修改调度时间
-        int Priority = TheSPLabel.SenderInterface;
 
         // TODO Payload改为final
         if(originPayload > MSS){
@@ -175,39 +172,7 @@ public abstract class End extends Node {
             originPayload = 0;
         }
         // 记录发送量
-        if(((MPTCP)TheTCP).SEND_BytesInFlightAdapt(TheSPLabel, messageTask.Payload, (TCPMessageTask) messageTask)){
-            //顺利发送
-			if(EndAvailableTransmissionTime.get(Priority) > AllocatedTime){
-				if(((PBFTVoteBlockTask) messageTask).getPhase()!=1){
-					if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("Warn Time-OverTime Phase:"+ ((PBFTVoteBlockTask) messageTask).getPhase() + "Node:" + this.nodeID + "EndSend  PBFTVoteBlockTask at" + AllocatedTime + "\tCurrentTime:" + getCurrentTime() + "\tMessage:"+messageTask);
-					AddOverTimeTimes() ;
-					DEBUGGER_TEXT_FILE.flush();
-					if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.flush();
-					// scheduleProcess(false);
-				}
-				AllocatedTime = EndAvailableTransmissionTime.get(Priority);
-				EndAvailableTransmissionTime.put(Priority, EndAvailableTransmissionTime.get(Priority) + EndMTUTransmissionDelay);
-			}else{
-				EndAvailableTransmissionTime.put(Priority, AllocatedTime);
-			}
-            sendTCPMessageTask((TCPMessageTask) messageTask, TransmissionDelay, AllocatedTime, true);
-			SendFlag = true;
-        }else{
-            //CWND不足排队失败
-			if(insistFlag){
-				SendFlag = true;
-				//CWND不足推迟发送
-				if(SendingQackQueue.containsKey(TheSPLabel)){
-					SendingQackQueue.get(TheSPLabel).add((TCPMessageTask)messageTask);
-				}else{
-					Queue<TCPMessageTask> NewQueue = new LinkedList<>();
-					SendingQackQueue.put(TheSPLabel, NewQueue);
-					SendingQackQueue.get(TheSPLabel).add((TCPMessageTask)messageTask);
-				}
-			}else{
-				return false;
-			}
-        }
+		SendFragmentByOrder(messageTask, TheTCP, TheSPLabel, AllocatedTime, SendPort);
         AbstractMessageTask OriginMessageTask = messageTask.clone();
         for(int i = 2; i <= messageTask.TotalFragment; i++) {
             AbstractMessageTask messageTaskFragment = OriginMessageTask.clone();
@@ -220,28 +185,104 @@ public abstract class End extends Node {
                 messageTaskFragment.Payload = originPayload;
                 originPayload = 0;
             }
-            // 记录发送量
-            if(((MPTCP)TheTCP).SEND_BytesInFlightAdapt(TheSPLabel, messageTaskFragment.Payload, (TCPMessageTask) messageTaskFragment)){
-                //顺利发送
-				AllocatedTime = EndAvailableTransmissionTime.get(Priority);
-				EndAvailableTransmissionTime.put(Priority, EndAvailableTransmissionTime.get(Priority) + EndMTUTransmissionDelay);// 先占有再发送
-                sendTCPMessageTask((TCPMessageTask) messageTaskFragment, TransmissionDelay, AllocatedTime, false);
-            }else{
-                //CWND推迟发送
-				if(SendingQackQueue.containsKey(TheSPLabel)){
-					SendingQackQueue.get(TheSPLabel).add((TCPMessageTask) messageTaskFragment);
-				}else{
-					Queue<TCPMessageTask> NewQueue = new LinkedList<>();
-					SendingQackQueue.put(TheSPLabel, NewQueue);
-					SendingQackQueue.get(TheSPLabel).add((TCPMessageTask) messageTaskFragment);
-				}
-            }
+			SendFragmentByOrder(messageTaskFragment, TheTCP, TheSPLabel, AllocatedTime, SendPort);
         }
-		if(SendFlag == false){
-			System.out.println("PAUSE");
-		}
-		return SendFlag;
     }
+	public void insistQueueSend(TCPMessageTask messageTask,SPLabel InsistSPLabel){
+		if(SendingQackQueue.containsKey(InsistSPLabel)){
+			SendingQackQueue.get(InsistSPLabel).add(messageTask);
+		}else{
+			Queue<TCPMessageTask> NewQueue = new LinkedList<>();
+			SendingQackQueue.put(InsistSPLabel, NewQueue);
+			SendingQackQueue.get(InsistSPLabel).add(messageTask);
+		}
+	}
+	public void OccupyEndAvailableTransmissionTime(long AllocatedTime, int Priority, AbstractMessageTask messageTask){
+		//顺利发送
+		if(EndAvailableTransmissionTime.get(Priority) > AllocatedTime){
+			if(((PBFTVoteBlockTask) messageTask).getPhase()!=1){
+				if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("Warn Time-OverTime Phase:"+ ((PBFTVoteBlockTask) messageTask).getPhase() + "Node:" + this.nodeID + "EndSend  PBFTVoteBlockTask at" + AllocatedTime + "\tCurrentTime:" + getCurrentTime() + "\tMessage:"+messageTask);
+				if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.flush();
+				if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.flush();
+			}
+			AllocatedTime = EndAvailableTransmissionTime.get(Priority);
+			EndAvailableTransmissionTime.put(Priority, EndAvailableTransmissionTime.get(Priority) + EndMTUTransmissionDelay);
+		}else{
+			EndAvailableTransmissionTime.put(Priority, AllocatedTime);
+		}
+	}
+	public void SendFragmentByOrder(AbstractMessageTask messageTask,TCP TheTCP, SPLabel TheSPLabel, long AllocatedTime, int SendPort){
+		int Priority = TheSPLabel.SenderInterface;
+		int TransmissionDelay = EndMTUTransmissionDelay;
+		if(((MPTCP)TheTCP).SEND_BytesInFlightAdapt(TheSPLabel, messageTask.Payload, (TCPMessageTask) messageTask)){
+			OccupyEndAvailableTransmissionTime(AllocatedTime, Priority, messageTask);
+			sendTCPMessageTask((TCPMessageTask) messageTask, TransmissionDelay, AllocatedTime, true);
+		}else{
+			if(this.getNodeID() == L && messageTask.getTo().getNodeID() == DetectNodeID){
+				End LeaderEnd = (End)this;
+				TCP End2TCP = ((EndRoutingTable)LeaderEnd.getRoutingTable()).TCPs.get(DetectNodeID);
+				MPTCP End2MPTCP = ((MPTCP)End2TCP);
+				Map<Integer, SPLabel> RPort2SPLabel1 = End2MPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port);
+				Map<Integer, SPLabel> RPort2SPLabel2 = End2MPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port + 1);
+				SPLabel BE_SPLabel = RPort2SPLabel1.get(Basic_LSP_ReceiverPort);
+				SPLabel TS_SPLabel = RPort2SPLabel1.get(TS_LSP_ReceiverPort);
+				SPLabel HBW_SPLabel = RPort2SPLabel1.get(HBW_LSP_ReceiverPort);
+				double TS_CWND = End2MPTCP.TheCCA.subflows.get(TS_SPLabel).cwnd;
+				double HBW_CWND = End2MPTCP.TheCCA.subflows.get(HBW_SPLabel).cwnd;
+				double TS_RWND = End2MPTCP.MPTCP_BytesInFlight.get(TS_SPLabel);
+				double HBW_RWND = End2MPTCP.MPTCP_BytesInFlight.get(HBW_SPLabel);
+				System.out.println("HBW CWND:" + HBW_CWND + " TS_CWND:" + TS_CWND );
+				System.out.println("HBW RWND:" + HBW_RWND + " TS_RWND:" + TS_RWND );
+				System.out.println("ReChange" );
+			}
+
+			SPLabel AllocatedSPLabel = ((MPTCP) TheTCP).SPort_RPort2SPLabel.get(SendPort).get(HBW_LSP_ReceiverPort);
+			if(((MPTCP) TheTCP).SPUnits.get(AllocatedSPLabel) != null){//再走HBW
+				((TCPMessageTask) messageTask).AllocatedSPLabel = AllocatedSPLabel;
+				messageTask.MessageSP = ((MPTCP) TheTCP).SPUnits.get(AllocatedSPLabel).clone();
+				if(((MPTCP)TheTCP).SEND_BytesInFlightAdapt(AllocatedSPLabel, messageTask.Payload, (TCPMessageTask) messageTask)){
+					OccupyEndAvailableTransmissionTime(AllocatedTime, Priority, messageTask);
+					sendTCPMessageTask((TCPMessageTask) messageTask, TransmissionDelay, AllocatedTime, true);
+				}else{
+					//最后走Basic
+					AllocatedSPLabel = ((MPTCP) TheTCP).SPort_RPort2SPLabel.get(SendPort).get(Basic_LSP_ReceiverPort);
+					((TCPMessageTask) messageTask).AllocatedSPLabel = AllocatedSPLabel;
+					messageTask.MessageSP = null;
+					if(((MPTCP)TheTCP).SEND_BytesInFlightAdapt(AllocatedSPLabel, messageTask.Payload, (TCPMessageTask) messageTask)) {
+						OccupyEndAvailableTransmissionTime(AllocatedTime, Priority, messageTask);
+						sendTCPMessageTask((TCPMessageTask) messageTask, TransmissionDelay, AllocatedTime, true);
+					}else{
+						AllocatedSPLabel = ((MPTCP) TheTCP).SPort_RPort2SPLabel.get(SendPort).get(TS_LSP_ReceiverPort);
+						((TCPMessageTask) messageTask).AllocatedSPLabel = AllocatedSPLabel;
+						messageTask.MessageSP = ((MPTCP) TheTCP).SPUnits.get(AllocatedSPLabel).clone();
+						insistQueueSend((TCPMessageTask) messageTask, AllocatedSPLabel);
+					}
+				}
+			}else{
+				//最后走Basic
+				AllocatedSPLabel = ((MPTCP) TheTCP).SPort_RPort2SPLabel.get(SendPort).get(Basic_LSP_ReceiverPort);
+				((TCPMessageTask) messageTask).AllocatedSPLabel = AllocatedSPLabel;
+				messageTask.MessageSP = null;
+				if(((MPTCP)TheTCP).SEND_BytesInFlightAdapt(AllocatedSPLabel, messageTask.Payload, (TCPMessageTask) messageTask)) {
+					OccupyEndAvailableTransmissionTime(AllocatedTime, Priority, messageTask);
+					sendTCPMessageTask((TCPMessageTask) messageTask, TransmissionDelay, AllocatedTime, true);
+				}else{
+					AllocatedSPLabel = ((MPTCP) TheTCP).SPort_RPort2SPLabel.get(SendPort).get(TS_LSP_ReceiverPort);
+					if(((MPTCP) TheTCP).SPUnits.get(AllocatedSPLabel) != null) {//有TS
+						((TCPMessageTask) messageTask).AllocatedSPLabel = AllocatedSPLabel;
+						messageTask.MessageSP = ((MPTCP) TheTCP).SPUnits.get(AllocatedSPLabel).clone();
+					}else{
+						AllocatedSPLabel = ((MPTCP) TheTCP).SPort_RPort2SPLabel.get(SendPort).get(Basic_LSP_ReceiverPort);
+						((TCPMessageTask) messageTask).AllocatedSPLabel = AllocatedSPLabel;
+						messageTask.MessageSP = null;
+					}
+
+					insistQueueSend((TCPMessageTask) messageTask, AllocatedSPLabel);
+				}
+			}
+		}
+
+	}
     // 发送TCP消息
     public void sendTCPMessageTask(TCPMessageTask messageTask, int TransmissionDelay, long AllocatedTime, boolean RTOFlag){
 		if(this.getNodeID() == L && messageTask.getTo().getNodeID() == DetectNodeID){

@@ -16,11 +16,11 @@ import static TSNBlock.math.RealTimeCwndChart.updateChart;
 import static TSNBlock.math.ScheduleAlgorithms.SMR3SchedulingNoQueue.BlockPreTime;
 import static TSNBlock.math.ScheduleAlgorithms.SMR3SchedulingNoQueue.DetectNodeID;
 import static TSNBlock.node.routing.AbstractRoutingTable.getDistance;
+import static TSNBlock.node.task.LeaderRaisePBFTProposalTask.Height;
 import static TSNBlock.node.task.LeaderRaisePBFTProposalTask.PBFTBlockInterval;
 import static TSNBlock.settings.SimulationConfiguration.*;
-import static TSNBlock.simulator.Main.DebugSetMap;
+import static TSNBlock.simulator.Main.*;
 import static TSNBlock.simulator.Timer.*;
-import static TSNBlock.simulator.Main.DEBUGGER_TEXT_FILE;
 
 // 流程
 // genesisBlock 创世块
@@ -219,163 +219,112 @@ public class ElectEnd extends End {
         List<End> endList = new ArrayList<>(getPeers());
         Collections.sort(endList);
         // System.out.println(endList);
-        int SendShift = 0;
         long EarliestStartTime = getCurrentTime() + ProcessVoteTradeOff;
         // Set<Long> AssignedEndTimeSlot = new HashSet<>();
         Map<Integer, Integer> TimeMap = new TreeMap<>();// 调度时间的键值对 时间对ID 修改调度顺序
-        if(MESSAGESCHEDULEDMODE){// 调度模式
-			if(phase==1){
-				for (End electNode:endList) {
-					if(messageScheduled.get(phase).get(this.nodeID).containsKey(electNode.getNodeID())){
+        if(MESSAGESCHEDULEDMODE) {// 调度模式
+			if (phase == 1) {
+				for (End electNode : endList) {
+					if (messageScheduled.get(phase).get(this.nodeID).containsKey(electNode.getNodeID())) {
 						// System.out.println("thisnode:" + this.nodeID+ " To:"+electNode.getNodeID()+"Phase:"+phase);
 						// System.out.println("phase:" + phase + "this.nodeID:" + this.nodeID + "electNode:"+electNode.getNodeID());
 						// System.out.println("messageScheduled:" + messageScheduled.get(phase).get(this.nodeID).get(electNode.getNodeID()));
-						if(messageScheduled.get(phase).get(this.nodeID).get(electNode.getNodeID()).containsKey(this.nodeID)){
+						if (messageScheduled.get(phase).get(this.nodeID).get(electNode.getNodeID()).containsKey(this.nodeID)) {
 							int time = messageScheduled.get(phase).get(this.nodeID).get(electNode.getNodeID()).get(this.nodeID);
 							TimeMap.put(electNode.getNodeID(), time);
 						}
 					}
 				}
-			}else{
-				for (End electNode:endList) {
-					TimeMap.put(electNode.getNodeID(), (int) (getCurrentTime()-RaiseTime));
+			}else {
+				for (End electNode : endList) {
+					TimeMap.put(electNode.getNodeID(), (int) (getCurrentTime() - RaiseTime));
+				}
+			}
+		}else{
+			for (End electNode : endList) {
+				TimeMap.put(electNode.getNodeID(), (int) (getCurrentTime() - RaiseTime));
+			}
+		}
+		// 将 TreeMap 的 entrySet 转换为 List
+		List<Map.Entry<Integer, Integer>> sortedTimeMapEntries = new ArrayList<>(TimeMap.entrySet());
+		// 使用 Comparator 按值（时间）升序排序 List
+		sortedTimeMapEntries.sort(Comparator.comparingInt(Map.Entry::getValue));
+		// 遍历排序后的 List
+		for (Map.Entry<Integer, Integer> entry : sortedTimeMapEntries) {
+			int ToNodeID = entry.getKey(); // ToNodeID 实际上是 electNodeID
+			int OriginScheduledTime = entry.getValue(); // 这是预计发送的时间值
+			// System.out.println("ElectNodeID: " + ToNodeID + ", Time: " + time);
+			long ScheduledTime = RaiseTime + OriginScheduledTime;
+			if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("From:" + nodeID + " To:"+ToNodeID + " ScheduledTime:"+OriginScheduledTime+" CurrentScheduledTime:"+ScheduledTime);
+			if(ScheduledTime < EarliestStartTime){
+				if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("Warn Time-OverTime SendToNode:" + ToNodeID + "\tscheduledTime:" + ScheduledTime + "\tCurrentTime:" + getCurrentTime() + "\tMessage:" + message);
+				AddOverTimeTimes() ;
+				if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.flush();
+				ScheduledTime = EarliestStartTime;
+			}
+			SendPBFTMessageTS(ToNodeID, phase, ScheduledTime, dataBlock, RaiseTime);
+		}
+		if(nodeID==L)System.out.println("Leader BrocastFinished!");
+        // if(ENABLE_DEBBUGER_LOG)if(phase==1)DEBUGGER_TEXT_FILE.println("NodeFrom:"+this.nodeID+" NodeTo:"+electNode.getNodeID()+" Phase:"+phase+" Duration:"+getDistance(this,electNode));
+    }
+
+	private void SendPBFTMessageTS(int ToNodeID, int phase, long ScheduledTime, DataBlock dataBlock, long RaiseTime){
+		TCP ThePeerTCP = ((EndRoutingTable)this.getRoutingTable()).TCPs.get(ToNodeID);
+		SP ThePeerSP = null;
+		SPLabel AllocatedSPLabel = null;
+		if(PeerMPTCPMode){
+			MPTCP ThePeerMPTCP = ((MPTCP)ThePeerTCP);
+			int Priority;
+			if (EndAvailableTransmissionTime == null || EndAvailableTransmissionTime.isEmpty()) {
+				throw new RuntimeException("EndAvailableTransmissionTime is null or empty");
+			}
+			{
+				// 1. 找出 Map 中的最小值
+				// minTime 会是一个 Optional<Long>
+				Long minTime = EndAvailableTransmissionTime.values().stream()
+						.min(Long::compare)
+						.get(); // 因为 Map 不为空，所以可以直接 get()
+				// 2. 筛选出所有等于最小值的 Key
+				List<Integer> minKeys = EndAvailableTransmissionTime.entrySet().stream()
+						.filter(TimeEntry -> TimeEntry.getValue() < minTime + 10)
+						.map(Map.Entry::getKey)
+						.toList();
+
+				// 3. 从这个 Key 列表中随机选择一个
+				if (minKeys.size() == 1) {
+					Priority = minKeys.get(0);
+				} else {
+					// 当有多个最小值 Key 时，随机选择一个
+					int randomIndex = (int) (Math.random() * minKeys.size());
+					Priority = minKeys.get(randomIndex);
 				}
 			}
 
-            // 将 TreeMap 的 entrySet 转换为 List
-            List<Map.Entry<Integer, Integer>> sortedTimeMapEntries = new ArrayList<>(TimeMap.entrySet());
-            // 使用 Comparator 按值（时间）升序排序 List
-            sortedTimeMapEntries.sort(Comparator.comparingInt(Map.Entry::getValue));
-            // 遍历排序后的 List
-            for (Map.Entry<Integer, Integer> entry : sortedTimeMapEntries) {
-                int ToNodeID = entry.getKey(); // ToNodeID 实际上是 electNodeID
-                int OriginScheduledTime = entry.getValue(); // 这是预计发送的时间值
-                // System.out.println("ElectNodeID: " + ToNodeID + ", Time: " + time);
-                long ScheduledTime = RaiseTime + OriginScheduledTime;
-                if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("From:" + nodeID + " To:"+ToNodeID + " ScheduledTime:"+OriginScheduledTime+" CurrentScheduledTime:"+ScheduledTime);
-                if(ScheduledTime < EarliestStartTime){
-                    if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("Warn Time-OverTime SendToNode:" + ToNodeID + "\tscheduledTime:" + ScheduledTime + "\tCurrentTime:" + getCurrentTime() + "\tMessage:" + message);
-                    AddOverTimeTimes() ;
-                    if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.flush();
-                    ScheduledTime = EarliestStartTime;
-                }
-                // while(AssignedEndTimeSlot.contains(ScheduledTime + SendShift)){
-                //     SendShift++;//1微秒的发送处理延迟
-                // }
-                TCP ThePeerTCP = ((EndRoutingTable)this.getRoutingTable()).TCPs.get(ToNodeID);
-                SP ThePeerSP = null;
-                SPLabel AllocatedSPLabel = null;
-                // if(this.getNodeID() == 2){
-                //     SPLabel AllocatedSPLabel2 = null;
-                // }
-                if(PeerMPTCPMode){
-                    MPTCP ThePeerMPTCP = ((MPTCP)ThePeerTCP);
-                    int Priority;
-                    if (EndAvailableTransmissionTime == null || EndAvailableTransmissionTime.isEmpty()) {
-                        throw new RuntimeException("EndAvailableTransmissionTime is null or empty");
-                    }
-					{
-                        // 1. 找出 Map 中的最小值
-                        // minTime 会是一个 Optional<Long>
-                        Long minTime = EndAvailableTransmissionTime.values().stream()
-                                .min(Long::compare)
-                                .get(); // 因为 Map 不为空，所以可以直接 get()
-                        // 2. 筛选出所有等于最小值的 Key
-                        List<Integer> minKeys = EndAvailableTransmissionTime.entrySet().stream()
-                                .filter(TimeEntry -> TimeEntry.getValue() < minTime + 10)
-                                .map(Map.Entry::getKey)
-                                .toList();
-
-                        // 3. 从这个 Key 列表中随机选择一个
-                        if (minKeys.size() == 1) {
-                            Priority = minKeys.get(0);
-                        } else {
-                            // 当有多个最小值 Key 时，随机选择一个
-                            int randomIndex = (int) (Math.random() * minKeys.size());
-                            Priority = minKeys.get(randomIndex);
-                        }
-                        // if(this.getNodeID() == 1 && ToNodeID == 9){
-                        //     System.out.println("Priority:" + Priority);
-                        // }
-                    }
-
-
-					// TODO 现在必须使用MPTCP
-					int Payload;
-
-					if (phase == 1) {
-						Payload = DATA_SIZE_PP;
-					} else if (phase == 2) {
-						Payload = DATA_SIZE_P;
-					} else if (phase == 3) {
-						Payload = DATA_SIZE_C;
-					}else {
-						throw new IllegalArgumentException("phase 非法 phase：" + phase);
-					}
-					int SendPort = Priority + MPTCP_Start_Port -1;
-					//TS->HBW->Basic
-					AllocatedSPLabel = ThePeerMPTCP.SPort_RPort2SPLabel.get(SendPort).get(TS_LSP_ReceiverPort);
-					if(ThePeerMPTCP.SPUnits.get(AllocatedSPLabel) != null){//有TS走TS
-						ThePeerSP = ThePeerMPTCP.SPUnits.get(AllocatedSPLabel).clone();
-					}else{
-						AllocatedSPLabel = ThePeerMPTCP.SPort_RPort2SPLabel.get(SendPort).get(Basic_LSP_ReceiverPort);
-						ThePeerSP = null;
-					}
-					PBFTVoteBlockTask messageTask = new PBFTVoteBlockTask(this, (ElectEnd) NODE_MAP.get(ToNodeID), Payload, ((Block)dataBlock), makeVoteProcessDuration, phase, RaiseTime, ThePeerSP, AllocatedSPLabel);
-					messageTask.StartTime = ScheduledTime + SendShift;
-
-					if(!sendDataFragment(ThePeerTCP, AllocatedSPLabel, messageTask, ScheduledTime + SendShift, false)){
-						if(this.getNodeID() == L && messageTask.getTo().getNodeID() == DetectNodeID){
-							End LeaderEnd = (End)this;
-							TCP End2TCP = ((EndRoutingTable)LeaderEnd.getRoutingTable()).TCPs.get(DetectNodeID);
-							MPTCP End2MPTCP = ((MPTCP)End2TCP);
-							Map<Integer, SPLabel> RPort2SPLabel1 = End2MPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port);
-							Map<Integer, SPLabel> RPort2SPLabel2 = End2MPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port + 1);
-							SPLabel BE_SPLabel = RPort2SPLabel1.get(Basic_LSP_ReceiverPort);
-							SPLabel TS_SPLabel = RPort2SPLabel1.get(TS_LSP_ReceiverPort);
-							SPLabel HBW_SPLabel = RPort2SPLabel1.get(HBW_LSP_ReceiverPort);
-							double TS_CWND = End2MPTCP.TheCCA.subflows.get(TS_SPLabel).cwnd;
-							double HBW_CWND = End2MPTCP.TheCCA.subflows.get(HBW_SPLabel).cwnd;
-							double TS_RWND = End2MPTCP.MPTCP_BytesInFlight.get(TS_SPLabel);
-							double HBW_RWND = End2MPTCP.MPTCP_BytesInFlight.get(HBW_SPLabel);
-							System.out.println("HBW CWND:" + HBW_CWND + " TS_CWND:" + TS_CWND );
-							System.out.println("HBW RWND:" + HBW_RWND + " TS_RWND:" + TS_RWND );
-							System.out.println("ReChange" );
-						}
-						AllocatedSPLabel = ThePeerMPTCP.SPort_RPort2SPLabel.get(SendPort).get(HBW_LSP_ReceiverPort);
-						if(ThePeerMPTCP.SPUnits.get(AllocatedSPLabel) != null){//再走HBW
-
-							messageTask.AllocatedSPLabel = AllocatedSPLabel;
-							messageTask.MessageSP = ThePeerMPTCP.SPUnits.get(AllocatedSPLabel).clone();
-							if(!sendDataFragment(ThePeerTCP, AllocatedSPLabel, messageTask, ScheduledTime + SendShift, false)){
-								//最后走Basic
-								AllocatedSPLabel = ThePeerMPTCP.SPort_RPort2SPLabel.get(SendPort).get(Basic_LSP_ReceiverPort);
-								messageTask.AllocatedSPLabel = AllocatedSPLabel;
-								messageTask.MessageSP = null;
-								if(!sendDataFragment(ThePeerTCP, AllocatedSPLabel, messageTask, ScheduledTime + SendShift, false)){
-									//失败回TS排队
-									AllocatedSPLabel = ThePeerMPTCP.SPort_RPort2SPLabel.get(SendPort).get(TS_LSP_ReceiverPort);
-									messageTask.AllocatedSPLabel = AllocatedSPLabel;
-									messageTask.MessageSP = ThePeerMPTCP.SPUnits.get(AllocatedSPLabel).clone();
-									sendDataFragment(ThePeerTCP, AllocatedSPLabel, messageTask, ScheduledTime + SendShift, true);
-								}
-							}
-
-
-						}else{
-							AllocatedSPLabel = ThePeerMPTCP.SPort_RPort2SPLabel.get(SendPort).get(Basic_LSP_ReceiverPort);
-							messageTask.AllocatedSPLabel = AllocatedSPLabel;
-							messageTask.MessageSP = null;
-							sendDataFragment(ThePeerTCP, AllocatedSPLabel, messageTask, ScheduledTime + SendShift, true);
-						}
-					}
-				}
-
-            }
-            if(nodeID==L)System.out.println("Leader BrocastFinished!");
-        }
-        // if(ENABLE_DEBBUGER_LOG)if(phase==1)DEBUGGER_TEXT_FILE.println("NodeFrom:"+this.nodeID+" NodeTo:"+electNode.getNodeID()+" Phase:"+phase+" Duration:"+getDistance(this,electNode));
-    }
+			// TODO 现在必须使用MPTCP
+			int Payload;
+			if (phase == 1) {
+				Payload = DATA_SIZE_PP;
+			} else if (phase == 2) {
+				Payload = DATA_SIZE_P;
+			} else if (phase == 3) {
+				Payload = DATA_SIZE_C;
+			}else {
+				throw new IllegalArgumentException("phase 非法 phase：" + phase);
+			}
+			int SendPort = Priority + MPTCP_Start_Port -1;
+			//TS->HBW->Basic
+			AllocatedSPLabel = ThePeerMPTCP.SPort_RPort2SPLabel.get(SendPort).get(TS_LSP_ReceiverPort);
+			if(ThePeerMPTCP.SPUnits.get(AllocatedSPLabel) != null){//有TS走TS,没有用Basic
+				ThePeerSP = ThePeerMPTCP.SPUnits.get(AllocatedSPLabel).clone();
+			}else{
+				AllocatedSPLabel = ThePeerMPTCP.SPort_RPort2SPLabel.get(SendPort).get(Basic_LSP_ReceiverPort);
+				ThePeerSP = null;
+			}
+			PBFTVoteBlockTask messageTask = new PBFTVoteBlockTask(this, (ElectEnd) NODE_MAP.get(ToNodeID), Payload, ((Block)dataBlock), makeVoteProcessDuration, phase, RaiseTime, ThePeerSP, AllocatedSPLabel);
+			messageTask.StartTime = ScheduledTime;
+			sendDataFragment(ThePeerTCP, AllocatedSPLabel, messageTask, ScheduledTime, SendPort);
+		}
+	}
     /**
      * countTheVote
      * @param Vote the Vote from peer
@@ -400,7 +349,9 @@ public class ElectEnd extends End {
         if(phase==3){//2
             // System.out.println("Consensus NodeID:" + nodeID + " Time:" + getCurrentTime());
             if(this.theVoteCount.get(Vote.getBlock()).get(phase)==((int)Math.floor(((NUM_OF_NODES-1)/3.0))*2)){//theVoteCount足够票数后BlockConsensus计票，BlockConsensus足够后BlockConsensus计时
-                receiveBlock((Block)Vote.getBlock());
+				// System.out.println("Consensus NodeID:" + nodeID + " Time:" + getCurrentTime());
+
+				receiveBlock((Block)Vote.getBlock());
                 // BLOCK_CONSENSUS_TEXT_FILE.println("共识完成 节点"+this.nodeID+"完成时间："+getCurrentTime()%PBFTBLOCKINTERVAL);
                 if(ENABLE_DEBBUGER_LOG)DEBUGGER_TEXT_FILE.println("共识完成 节点"+this.nodeID+"完成时间："+getCurrentTime());
                 // 节点共识时间(一个节点完成共识的时间)
@@ -409,7 +360,10 @@ public class ElectEnd extends End {
                 if(Block_Consensus_Mode == "BEST_EFFORT"){
                     if(this.nodeID == L){
 						putTaskAbsoluteTime(new LeaderRaisePBFTProposalTask(this,(getCurrentTime()/2000+1)*2000),(getCurrentTime()/2000+1)*2000);
-                    }
+						// int ConsensusTime = Math.toIntExact((getCurrentTime() - Vote.RaiseTime));
+						// System.out.println("ConsensusTime:" + ConsensusTime);
+						// BlockConsensus.put((Block) Vote.getBlock(), ConsensusTime);
+					}
                 }
                 // 区块共识时间(全网区块达成最终一致性的时间)
                 // 全局函数 // TODO 待重构
@@ -417,21 +371,6 @@ public class ElectEnd extends End {
                     BlockConsensus.put((Block)Vote.getBlock() , (BlockConsensus.get((Block)Vote.getBlock())+1));// 计数
                 }else {
                     if (BlockConsensus.get((Block) Vote.getBlock()) == ((int) Math.floor(((NUM_OF_NODES - 1) / 3.0)) + 1) - 1) {// -1是因为后加。记录
-                        // 检查调度是否准确
-                        if (ENABLE_SCHEDULED_PHASE_Debugger) {
-                            // Experiment the effect of input  and output Queue Delay
-                            if (BlockPreTime - (getCurrentTime() - Vote.RaiseTime) > 5 * 1000) {
-                                System.out.println("BlockPreTime:" + BlockPreTime + "(getCurrentTime() - LeaderRaiseTime)" + (getCurrentTime() - Vote.RaiseTime));
-                                System.out.println("OVERTIME");
-                                BlockPreTime = -1;
-                                SMR3SchedulingNoQueue.ScheduleMain((int) PBFTBLOCKINTERVAL, false);
-                            }
-                            if (BlockPreTime - (getCurrentTime() - Vote.RaiseTime) < 0) {
-                                System.out.println("BlockPreTime:" + BlockPreTime + "(getCurrentTime() - LeaderRaiseTime)" + (getCurrentTime() - Vote.RaiseTime));
-                                BlockPreTime = -1;
-                                SMR3SchedulingNoQueue.ScheduleMain((int) PBFTBLOCKINTERVAL, false);
-                            }
-                        }
                         int ConsensusTime = Math.toIntExact((getCurrentTime() - Vote.RaiseTime));
                         System.out.println("ConsensusTime:" + ConsensusTime);
                         BlockConsensus.put((Block) Vote.getBlock(), ConsensusTime);
@@ -466,6 +405,13 @@ public class ElectEnd extends End {
                 }
             }
         }
+		if(((End)this).getBlock().getHeight()%100==0){
+			BLOCK_CONSENSUS_TEXT_FILE.println("SimulatedSendMes NodeNumber: " + NUM_OF_NODES + "Epoch: " + SimulationEpoch );
+			for (Map.Entry<Block, Integer> BlockEntry : BlockConsensus.entrySet()) {
+				BLOCK_CONSENSUS_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES +  " Height: " + BlockEntry.getKey().getHeight() + "Block Consensus Time: " + BlockEntry.getValue() );
+			}
+			BLOCK_CONSENSUS_TEXT_FILE.flush();
+		}
         // // 计算对称差集
         // Set<Integer> symmetricDifference = new HashSet<>(DebugSet1);
         // symmetricDifference.addAll(DebugSet1);      // 先合并A和B
@@ -525,7 +471,7 @@ public class ElectEnd extends End {
         if (message instanceof PBFTVoteTask) {// 接收节点收到新选票
             DataBlock dataBlock = ((PBFTVoteTask) message).getBlock();
             if(message instanceof PBFTVoteBlockTask){
-                if(!(receivedBlock.contains(dataBlock))&&((PBFTVoteBlockTask) message).getPhase()==1){// 首次收到区块
+                if(!(receivedBlock.contains(dataBlock))&&((PBFTVoteBlockTask) message).getPhase()==1){// 首次通过pp收到区块
                     receivedBlock.add((Block) dataBlock);
                     // DEBUGGER_TEXT_FILE.println("This.ID:"+this.nodeID+" dataBlock:"+dataBlock);
                     Map<Integer, Integer> tempPhase = new HashMap<>();
@@ -536,7 +482,7 @@ public class ElectEnd extends End {
                     if (this.consensusAlgo.isReceivedBlockValid((Block) dataBlock, this.block)) {// 合法块
                         if(ENABLE_SCHEDULED_PHASE_Debugger)DEBUGGER_TEXT_FILE.println("Simulation TO:"+this.nodeID+"phase1 end Time :" + (getCurrentTime()-((PBFTVoteBlockTask) message).RaiseTime));
                         makeFastPath(((PBFTVoteBlockTask) message).getBlock(),2, (PBFTVoteBlockTask)message);
-						if(QSIMULATEDANNEALINGMODE){
+						if(MESSAGESCHEDULEDMODE&&RPP){
 							if(messageScheduled.get(1).containsKey(this.nodeID)){
 								makeFastPath(((PBFTVoteBlockTask) message).getBlock(),1, (PBFTVoteBlockTask)message);
 							}
@@ -552,16 +498,16 @@ public class ElectEnd extends End {
                             theVoteBlockTasksWAITingPrimary.clear();
                         }
                         return;
-                    }else{// 应该没有合法块
+                    }else{// 应该没有 非法块
                         theVoteCount.remove(dataBlock);
                         DEBUGGER_TEXT_FILE.println("ERROR出现非法块" + dataBlock);
                         return;
                     }
                 }
-                if ((receivedBlock.contains(dataBlock))) {// 合法块
+                if ((receivedBlock.contains(dataBlock))) {// 收到p,c合法块
 					countTheVote((PBFTVoteTask)message, ((PBFTVoteTask)message).getPhase());
-                }else{// 应该没有合法块
-                    if(this.consensusAlgo.isReceivedBlockValid((Block) dataBlock, this.block)){
+                }else{// 应该没有 非法块
+                    if(this.consensusAlgo.isReceivedBlockValid((Block) dataBlock, this.block)){//合法但是还没收到pp,无法确认
                         // DEBUGGER_TEXT_FILE.println("WARN出现未注册非法块:NodeFrom:"+from.nodeID+" NodeTo:"+this.nodeID+" Phase:"+((PBFTVoteBlockTask) message).getPhase()+" Duration:"+((PBFTVoteBlockTask) message).getDuration()+"Recieved");
                         // DEBUGGER_TEXT_FILE.println("WARN出现未注册非法块:" + dataBlock);
                         // DEBUGGER_TEXT_FILE.println("WARN出现未注册非法块:" + receivedBlock);

@@ -76,7 +76,7 @@ public class wVegasMPTCPCCA{
 	private wVegasMode currentMode; // 模式选择标识符
 
 	private static final int DATA_PACKET_SIZE = MSS; // MSS (Bytes)
-	private static final double WVEGAS_TOTAL_ALPHA = 200;
+	private static final double WVEGAS_TOTAL_ALPHA = 100;
 	private static final double WVEGAS_TOTAL_BETA = 10;// Alpha_s
 
 	public wVegasMPTCPCCA(wVegasMode mode) {

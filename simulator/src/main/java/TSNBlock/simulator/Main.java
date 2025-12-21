@@ -313,7 +313,9 @@ public class Main {
                     CWNDExample.setSize(800, 600);
                     CWNDExample.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
                     CWNDExample.setVisible(true);
-                    scheduleProcess(false);
+					if(MESSAGESCHEDULEDMODE){
+						scheduleProcess(false);
+					}
                     PropagationMain();
                 }
 
@@ -615,27 +617,16 @@ public class Main {
      *
      */
     public static void scheduleProcess(boolean StableFlag){
-
-        if(MESSAGESCHEDULEDMODE){// 调度的嵌套矩阵初始化
-            long startSchduTime = System.currentTimeMillis();
-            if(StableFlag){// 是否使用文档版本的调度
-                // SMR3SchedulingStable.ScheduleMain((int) PBFTBLOCKINTERVAL, true);// 带有调度算法的共识时间预测
-            }
-            else{
-                SMR3SchedulingNoQueue.ScheduleMain((int) PBFTBLOCKINTERVAL, true);// 带有调度算法的共识时间预测
-            }
-            SMR3SchedulingNoQueue.FirstFlag = false;// 启动时为真，之后不断赋值为false 首次保护
-            long endSchedulingTime = System.currentTimeMillis();
-            System.out.println("1Total SMR3Scheduling time taken: " + (endSchedulingTime - startSchduTime));
-
-        }else{
-            if(BENETDEV == "TSNBlock.node.node.DNNetDev"){// 现在可能仅支持CQF网络
-                long startSchduTime = System.currentTimeMillis();
-                SMR3SchedulingNoQueue.ScheduleMain((int) PBFTBLOCKINTERVAL, false);
-                long endSchedulingTime = System.currentTimeMillis();
-                System.out.println("Total SMR3Scheduling time taken: " + (endSchedulingTime - startSchduTime));
-            }
-        }
+		long startSchduTime = System.currentTimeMillis();
+		if(StableFlag){// 是否使用文档版本的调度
+			// SMR3SchedulingStable.ScheduleMain((int) PBFTBLOCKINTERVAL, true);// 带有调度算法的共识时间预测
+		}
+		else{
+			SMR3SchedulingNoQueue.ScheduleMain((int) PBFTBLOCKINTERVAL, true);// 带有调度算法的共识时间预测
+		}
+		SMR3SchedulingNoQueue.FirstFlag = false;// 启动时为真，之后不断赋值为false 首次保护
+		long endSchedulingTime = System.currentTimeMillis();
+		System.out.println("1Total SMR3Scheduling time taken: " + (endSchedulingTime - startSchduTime));
         // Designates a random node (nodes in list are randomized) to mint the genesis block
     }
     // 构建网络拓扑平替Dense Net连接，由MPLS分层结构建立网络

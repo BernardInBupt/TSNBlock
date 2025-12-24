@@ -38,28 +38,29 @@ import java.util.Map;
  * The type Abstract message task.
  */
 public abstract class AbstractMessageTask extends Task implements Cloneable {
-  /**
-   * The sending entity.
-   */
-  public Node sendNode;
-  /**
-   * The sending entity.
-   */
-  public final End from;
-  /**
-   * The receiving entity.
-   */
-  public final End to;
+	/**
+	* The sending entity.
+	*/
+	public Node sendNode;
+	/**
+	* The sending entity.
+	*/
+	public final End from;
+	/**
+	* The receiving entity.
+	*/
+	public final End to;
 
-  /**
-   * The Start Time.开始在消息队列的开始时间
-   */
-  public long StartTime;
+	/**
+	* The Start Time.开始在消息队列的开始时间
+	*/
+	public long StartTime;
 	/**
 	 *
 	 */
 	public Map<Node, Long> LeaveNodeTime = new HashMap<Node, Long>();
 	public Map<Node, Long> ArriveNodeTime = new HashMap<Node, Long>();
+	public boolean ReSendFlag = false;
 
 
   /**

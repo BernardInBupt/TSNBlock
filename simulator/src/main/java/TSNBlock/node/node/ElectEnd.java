@@ -18,6 +18,7 @@ import static TSNBlock.math.ScheduleAlgorithms.SMR3SchedulingNoQueue.DetectNodeI
 import static TSNBlock.node.routing.AbstractRoutingTable.getDistance;
 import static TSNBlock.node.task.LeaderRaisePBFTProposalTask.Height;
 import static TSNBlock.node.task.LeaderRaisePBFTProposalTask.PBFTBlockInterval;
+import static TSNBlock.node.task.Scheduled_End_RTT_ReTrans_Detect.RetransRate;
 import static TSNBlock.settings.SimulationConfiguration.*;
 import static TSNBlock.simulator.Main.*;
 import static TSNBlock.simulator.Timer.*;
@@ -219,7 +220,7 @@ public class ElectEnd extends End {
         List<End> endList = new ArrayList<>(getPeers());
         Collections.sort(endList);
         // System.out.println(endList);
-        long EarliestStartTime = getCurrentTime() + ProcessVoteTradeOff;
+        long EarliestStartTime = getCurrentTime();
         // Set<Long> AssignedEndTimeSlot = new HashSet<>();
         Map<Integer, Integer> TimeMap = new TreeMap<>();// 调度时间的键值对 时间对ID 修改调度顺序
         if(MESSAGESCHEDULEDMODE) {// 调度模式
@@ -255,6 +256,7 @@ public class ElectEnd extends End {
 			int OriginScheduledTime = entry.getValue(); // 这是预计发送的时间值
 			// System.out.println("ElectNodeID: " + ToNodeID + ", Time: " + time);
 			long ScheduledTime = RaiseTime + OriginScheduledTime;
+			// if (phase == 1)System.out.println("From:" + nodeID + " To:"+ToNodeID + " ScheduledTime:"+OriginScheduledTime+" CurrentScheduledTime:"+ScheduledTime);
 			if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("From:" + nodeID + " To:"+ToNodeID + " ScheduledTime:"+OriginScheduledTime+" CurrentScheduledTime:"+ScheduledTime);
 			if(ScheduledTime < EarliestStartTime){
 				if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("Warn Time-OverTime SendToNode:" + ToNodeID + "\tscheduledTime:" + ScheduledTime + "\tCurrentTime:" + getCurrentTime() + "\tMessage:" + message);
@@ -359,7 +361,8 @@ public class ElectEnd extends End {
                 if(ENABLE_SCHEDULED_PHASE_Debugger)DEBUGGER_TEXT_FILE.println("Simulation TO:"+this.nodeID+"phase3 end Time :" + (getCurrentTime()-Vote.RaiseTime));
                 if(Block_Consensus_Mode == "BEST_EFFORT"){
                     if(this.nodeID == L){
-						putTaskAbsoluteTime(new LeaderRaisePBFTProposalTask(this,(getCurrentTime()/2000+1)*2000),(getCurrentTime()/2000+1)*2000);
+						long leaderRaiseTime = Math.max((getCurrentTime()/2000+1)*2000,EndAvailableTransmissionTime.get(1));
+						putTaskAbsoluteTime(new LeaderRaisePBFTProposalTask(this,leaderRaiseTime),leaderRaiseTime);
 						// int ConsensusTime = Math.toIntExact((getCurrentTime() - Vote.RaiseTime));
 						// System.out.println("ConsensusTime:" + ConsensusTime);
 						// BlockConsensus.put((Block) Vote.getBlock(), ConsensusTime);
@@ -405,13 +408,13 @@ public class ElectEnd extends End {
                 }
             }
         }
-		if(((End)this).getBlock().getHeight()%100==0){
-			BLOCK_CONSENSUS_TEXT_FILE.println("SimulatedSendMes NodeNumber: " + NUM_OF_NODES + "Epoch: " + SimulationEpoch );
-			for (Map.Entry<Block, Integer> BlockEntry : BlockConsensus.entrySet()) {
-				BLOCK_CONSENSUS_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES +  " Height: " + BlockEntry.getKey().getHeight() + "Block Consensus Time: " + BlockEntry.getValue() );
-			}
-			BLOCK_CONSENSUS_TEXT_FILE.flush();
-		}
+		// if(((End)this).getBlock().getHeight()%100==0){
+		// 	BLOCK_CONSENSUS_TEXT_FILE.println("SimulatedSendMes NodeNumber: " + NUM_OF_NODES + "Epoch: " + SimulationEpoch );
+		// 	for (Map.Entry<Block, Integer> BlockEntry : BlockConsensus.entrySet()) {
+		// 		BLOCK_CONSENSUS_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES +  " Height: " + BlockEntry.getKey().getHeight() + "Block Consensus Time: " + BlockEntry.getValue() );
+		// 	}
+		// 	BLOCK_CONSENSUS_TEXT_FILE.flush();
+		// }
         // // 计算对称差集
         // Set<Integer> symmetricDifference = new HashSet<>(DebugSet1);
         // symmetricDifference.addAll(DebugSet1);      // 先合并A和B
@@ -481,12 +484,12 @@ public class ElectEnd extends End {
                     // System.out.println("Vote.GetBlock():"+dataBlock);
                     if (this.consensusAlgo.isReceivedBlockValid((Block) dataBlock, this.block)) {// 合法块
                         if(ENABLE_SCHEDULED_PHASE_Debugger)DEBUGGER_TEXT_FILE.println("Simulation TO:"+this.nodeID+"phase1 end Time :" + (getCurrentTime()-((PBFTVoteBlockTask) message).RaiseTime));
-                        makeFastPath(((PBFTVoteBlockTask) message).getBlock(),2, (PBFTVoteBlockTask)message);
-						if(MESSAGESCHEDULEDMODE&&RPP){
+						if(RPP){
 							if(messageScheduled.get(1).containsKey(this.nodeID)){
 								makeFastPath(((PBFTVoteBlockTask) message).getBlock(),1, (PBFTVoteBlockTask)message);
 							}
 						}
+						makeFastPath(((PBFTVoteBlockTask) message).getBlock(),2, (PBFTVoteBlockTask)message);
                         // 释放提前收到的投票
                         if(!theVoteBlockTasksWAITingPrimary.isEmpty()){
                             for(PBFTVoteTask messageWAITing:theVoteBlockTasksWAITingPrimary){

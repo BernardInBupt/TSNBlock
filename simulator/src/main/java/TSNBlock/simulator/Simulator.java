@@ -360,7 +360,7 @@ public class Simulator {
    * Prints the currently active regions to outfile.
    */
   //TODO
-  public static void printNetProtocolSetting() {
+  public static void  printNetProtocolSetting() {
     STATIC_JSON_FILE.print("{\"NetProtocolSetting\":[");
     STATIC_JSON_FILE.print("{");
     // 时间

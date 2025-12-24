@@ -12,9 +12,13 @@ import TSNBlock.math.HeuristicAlgorithms.solution;
 
 import javax.swing.*;
 import java.awt.*;
+import java.io.FileWriter;
+import java.io.IOException;
+import java.io.PrintWriter;
 
 import static TSNBlock.math.HeuristicAlgorithms.SimulatedAnnealing.simulatedAnnealing;
 import static TSNBlock.settings.SimulationConfiguration.SET_MAXITERATION;
+import static TSNBlock.simulator.Main.SIMULATED_ANNEALING_FILE;
 // import static TSNBlock.math.HeuristicAlgorithms.SimulatedAnnealing.simulatedAnnealing;
 
 public class RealTimeLossLineChart extends JFrame {
@@ -88,47 +92,33 @@ public class RealTimeLossLineChart extends JFrame {
         iteration++;
     }
 
-    // // 模拟机器学习迭代
-    // public void simulateTraining() {
-    //     Random random = new Random();
-    //
-    //     // 模拟多轮机器学习迭代
-    //     while (iteration <= MAXITERATION) {
-    //         try {
-    //             // 假设每轮机器学习迭代大约需要100ms
-    //             Thread.sleep(100);
-    //
-    //             // 生成模拟的损失值
-    //             double loss = 100 / (iteration + 1.0) + random.nextDouble();
-    //
-    //             // 更新图表
-    //             updateChart(loss);
-    //
-    //         } catch (InterruptedException e) {
-    //             e.printStackTrace();
-    //         }
-    //     }
-    // }
-    // 模拟机器学习迭代
+	public static void exportToCSV(PrintWriter writer) {
+			// 1. 写入表头
+			writer.println("Iteration,NewLoss,BestLoss,Temperature,ExpLoss");
+
+			// 2. 遍历数据点（假设四条线长度一致，以 series1 为准）
+			int count = series1.getItemCount();
+			for (int i = 0; i < count; i++) {
+				double iter = series1.getX(i).doubleValue();
+				double newLoss = series1.getY(i).doubleValue();
+				double bestLoss = series2.getY(i).doubleValue();
+				double temp = series3.getY(i).doubleValue();
+				double expLoss = series4.getY(i).doubleValue();
+
+				// 格式化写入一行
+				writer.printf("%.0f,%.6f,%.6f,%.6f,%.6f%n", iter, newLoss, bestLoss, temp, expLoss);
+			}
+			writer.flush();
+			System.out.println("数据已成功导出至");
+	}
+    // 模拟迭代
     public solution Annealing() {
         double initialTemperature = 1000;    // 初始温度
         double coolingRate = 0.98;            // 降温速率
         int maxIterations = MAXITERATION;             // 最大迭代次数
         // TODO 迭代
         solution bestSolution = simulatedAnnealing(initialTemperature, coolingRate, maxIterations);
+		exportToCSV(SIMULATED_ANNEALING_FILE);
         return bestSolution;
     }
-
-    // // 每次机器学习迭代后，折线图即时更新，固定横轴范围为最近 100 次迭代，纵轴自动调整，实时展示损失值变化，刷新平滑流畅。
-    // public static void main(String[] args) {
-    //     SwingUtilities.invokeLater(() -> {
-    //         RealTimeLineChart example = new RealTimeLineChart("Real-Time Line Chart Example");
-    //         example.setSize(800, 600);
-    //         example.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
-    //         example.setVisible(true);
-    //
-    //         // 开始模拟训练和实时图表更新
-    //         new Thread(example::simulateTraining).start();
-    //     });
-    // }
 }

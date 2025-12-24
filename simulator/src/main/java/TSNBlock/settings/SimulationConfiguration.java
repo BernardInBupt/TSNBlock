@@ -41,10 +41,10 @@ public class SimulationConfiguration {
     public static final double ToleranceProcessFactor = 0.5;//调度是处理余量
     public static final int INF = 999999 * TIMECONSTANT;// 无穷的常数
     public static int CYCLE = 150;// CQF Cycle
-    public static int QueueProcessGuardTime_S = 40;//4 * NETDEVPROCESSDURATION;// 调度中处理时延的保护时间 平均值加上标准差NETDEVPROCESSDURATION
+    public static int QueueProcessGuardTime_S = 0;//4 * NETDEVPROCESSDURATION;// 调度中处理时延的保护时间 平均值加上标准差NETDEVPROCESSDURATION
     public static final int RTT = CYCLE * 10;// 拥塞重传时间 应当是3条X2=6CYCLE，但是由于排队延长设为10个
     public static final double RTT_SAMPLE_NUM = 100;// CD系数 CD loss 会乘以这个值
-	public static final int RTO_RTTFactor = 30;// Should Be 3
+	public static int RTO_RTTFactor = 5;// Should Be 3
 
     /**
      * The expected value of block generation interval. The difficulty of mining is automatically
@@ -57,15 +57,22 @@ public class SimulationConfiguration {
     /**
      * MESSAGESCHEDULEDMODE     MESSAGESCHEDULEDMODE = true 代表启动应用层调度。
      */
-    public static final boolean MESSAGESCHEDULEDMODE = false;//  启动后，广播前会执行STA调度算法
+    public static boolean MESSAGESCHEDULEDMODE = false;//  启动后，广播前会执行STA调度算法
     public static final boolean QUEUEPREDICTMODE = false;// 弃用 启动后，执行STA调度算法前会预测排队时间分布，并基于该时间分布进行调度
-	public static final boolean QSIMULATEDANNEALINGMODE = false;//启动后，会执行模拟退火算法
-	public static final boolean RPP = true;//启动后，会执行RPP-PBFT算法
-	public static final boolean SH_IteraTimeAssignMode = true;//启动后，会执行模拟退火算法
-    public static final boolean PRIORITY_MODE = true;// 启动后，调度会使用优先级排序
+	public static boolean QSIMULATEDANNEALINGMODE = false;//启动后，会执行模拟退火算法
+	public static boolean RPP = false;//启动后，会执行RPP-PBFT算法
+	public static boolean SH_IteraTimeAssignMode = false;//启动后，采用单跳预测
     public static final String QUEUENETDEVMODE = "SINGLE";// 网络设备队列模式，"SINGLE"单队列，所有端口共用一个队列"PRIVATE"端口配备私有的队列
     public static final String MULTIQUEUENETDEV_SCHDECULE_MODE = "POLL";// 网络设备队列调度模式，"POLL"
-
+	public static boolean ROUTING_TEXT_FILE_FLAG = false;
+	public static boolean DEBUGGER_TEXT_FILE_FLAG = false;
+	public static boolean NODE_CONSENSUS_TEXT_FILE_FLAG = false;
+	public static boolean BLOCK_CONSENSUS_TEXT_FILE_FLAG = false;
+	public static boolean RETRANSMISSION_TEXT_FILE_FLAG = false;
+	public static boolean CONSENSUS_PRE_TEXT_FILE_FLAG = false;
+	public static boolean OUT_JSON_FILE_FLAG = false;
+	public static boolean STATIC_JSON_FILE_FLAG = false;
+	public static boolean AGENT_TEXT_FILE_FLAG = false;
 
     /** 以下为PoW部分 暂时没用
      * PRINTOUT       Maybe flow-block
@@ -95,7 +102,8 @@ public class SimulationConfiguration {
     /** 以下调试信息打印情况，设为true则打印信息
      *
      */
-    public static final boolean ENABLE_DEBBUGER_LOG = true;//DEBBUGER_LOG 全局 debbuger日志
+    public static final boolean ENABLE_DEBBUGER_LOG = false;//DEBBUGER_LOG 全局 debbuger日志
+	public static final boolean ENABLE_CRWND_LOG = false;//停止CRWND更新
     public static boolean ENABLE_CONGESTION_WARNING = false;// 拥塞警告
     public static boolean ENABLE_RUNTASK_DEBUGGERLOG = false;// 执行任务
     public static boolean ENABLE_PUTTASK_DEBUGGERLOG = false;// 提起任务
@@ -235,7 +243,7 @@ public class SimulationConfiguration {
      * The number of nodes participating in the blockchain network.
      */
     //TODO revert
-    public static int NUM_OF_NODES = 30;//00;//600;//800;//6000;
+    public static int NUM_OF_NODES = 10;//00;//600;//800;//6000;
     public static int L = 1;//主节点序号
     public static int NUM_OF_CANDIDATE = 8;//候选节点数
     public static int NUM_OF_MPLS_DEV = 4;//3LER+1CORE
@@ -244,7 +252,7 @@ public class SimulationConfiguration {
      * The block height when a simulation ends.
      */
     //TODO revert
-    public static final int END_BLOCK_HEIGHT = 1000;//00;
+    public static int END_BLOCK_HEIGHT = 1000;//00;
     //10k 10000
 
     /**

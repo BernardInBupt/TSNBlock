@@ -38,6 +38,7 @@ import static TSNBlock.node.node.ElectEnd.*;
 import static TSNBlock.node.node.End.messageScheduled;
 import static TSNBlock.node.node.Node.NODE_MAP;
 import static TSNBlock.node.routing.AbstractRoutingTable.*;
+import static TSNBlock.node.task.Scheduled_End_RTT_ReTrans_Detect.*;
 import static TSNBlock.settings.NetworkConfiguration.*;
 import static TSNBlock.settings.SimulationConfiguration.*;
 import static TSNBlock.settings.BlockConfiguration.genesisSizeConf;
@@ -227,17 +228,69 @@ public class Main {
             e.printStackTrace();
         }
         printNetProtocolSetting();
-        setTargetInterval(INTERVAL);
-
-        //start json format
-        OUT_JSON_FILE.print("[");
-        OUT_JSON_FILE.flush();
-
-        // Log regions
-        printRegion();
+		ROUTING_TEXT_FILE_FLAG = true;
+		DEBUGGER_TEXT_FILE_FLAG = true;
+		NODE_CONSENSUS_TEXT_FILE_FLAG = true;
+		BLOCK_CONSENSUS_TEXT_FILE_FLAG = true;
+		RETRANSMISSION_TEXT_FILE_FLAG = true;
+		CONSENSUS_PRE_TEXT_FILE_FLAG = true;
+		OUT_JSON_FILE_FLAG = true;
+		STATIC_JSON_FILE_FLAG = true;
+		AGENT_TEXT_FILE_FLAG = true;
     }
 
+	public static void OutFileInitialOne(){
+		try {
+			ROUTING_TEXT_FILE = new PrintWriter(
+					new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./ROUTING%d.txt",SimulationEpoch))))));
+			DEBUGGER_TEXT_FILE = new PrintWriter(
+					new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./DEBUGGER%d.txt",SimulationEpoch))))));
+			BLOCK_CONSENSUS_TEXT_FILE = new PrintWriter(
+					new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./BlockConsensus%d.txt",SimulationEpoch))))));
+			CONSENSUS_PRE_TEXT_FILE = new PrintWriter(
+						new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./ConsensusPRE%d.txt",SimulationEpoch))))));
+			STATIC_JSON_FILE = new PrintWriter(
+					new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./static%d.json",SimulationEpoch))))));
+		} catch (IOException e) {
+			e.printStackTrace();
+		}
+		printNetProtocolSetting();
+		ROUTING_TEXT_FILE_FLAG = true;
+		DEBUGGER_TEXT_FILE_FLAG = true;
+		NODE_CONSENSUS_TEXT_FILE_FLAG = false;
+		BLOCK_CONSENSUS_TEXT_FILE_FLAG = true;
+		RETRANSMISSION_TEXT_FILE_FLAG = false;
+		CONSENSUS_PRE_TEXT_FILE_FLAG = true;
+		OUT_JSON_FILE_FLAG = false;
+		STATIC_JSON_FILE_FLAG = true;
+		AGENT_TEXT_FILE_FLAG = false;
+	}
+	public static void OutFileInitialTwo(){
+		OutFileInitialOne();
+	}
+	public static void OutFileInitialThree(){
+		OutFileInitialOne();
+		try {
+			RETRANSMISSION_TEXT_FILE = new PrintWriter(
+					new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve("./Retransmission.csv")))));
+		} catch (IOException e) {
+			throw new RuntimeException(e);
+		}
 
+	}
+	/**
+	 * The constant ROUTING_TEXT_FILE.路由邻接表
+	 */
+	public static PrintWriter SIMULATED_ANNEALING_FILE;
+	public static void OutFileInitialFour(){
+		OutFileInitialOne();
+		try {
+			SIMULATED_ANNEALING_FILE = new PrintWriter(
+					new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve("./SIMULATED_ANNEALING.csv")))));
+		} catch (IOException e) {
+			e.printStackTrace();
+		}
+	}
 
 
 
@@ -245,114 +298,12 @@ public class Main {
      * The entry point.
      */
     public static void main(String[] args) throws IOException, InterruptedException {
-        // Initial DebugSetMap
-        DebugSetMap.put(1,new HashMap<Integer,Set<Integer>>());
-        DebugSetMap.put(2,new HashMap<Integer,Set<Integer>>());
-        DebugSetMap.put(3,new HashMap<Integer,Set<Integer>>());
-        DebugSetMap.put(4,new HashMap<Integer,Set<Integer>>());
-        DebugSetMap.put(5,new HashMap<Integer,Set<Integer>>());
-        for(int i=1;i<=5;i++){
-            for(int j=1;j<=NUM_OF_NODES;j++){
-                DebugSetMap.get(i).put(j, new HashSet<>());
-            }
-        }
+        // ExperimentZero();
+		// ExperimentOne(30);
+		// ExperimentTwo(50);
+		ExperimentThree(50);
+		// ExperimentFour(30);
 
-        int port = 50051; // 定义服务器监听端口
-        RLEnvironmentServer server = null;
-        OutFileInitial(BitcoinMode);// 是否采用非确定性共识，仿真生成的文件不一样
-        boolean OnceFlag = true;// 一次性标签
-        while(OnceFlag && NUM_OF_NODES<=100){// 从最小个节点数模拟到最大个节点数
-            OnceFlag = false;
-            SimulationEpoch = 1;
-            while(SimulationEpoch <= TotalSimulationEpoch){
-                long start = System.currentTimeMillis();
-                System.out.println("NodeNumber: " + NUM_OF_NODES + "Epoch: " + SimulationEpoch + "  start,start timestamp:"+start);
-                DEBUGGER_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start,start timestamp:"+start);
-                ROUTING_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start");
-                ROUTING_TEXT_FILE.println("{");
-                ROUTING_TEXT_FILE.println("\"NodeNumber: " + NUM_OF_NODES + "Epoch: " + SimulationEpoch +"\":[");
-                if(MESSAGESCHEDULEDMODE){
-                    CONSENSUS_PRE_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start");
-                }
-				constructPBFTNetworkWithAllNodes(NUM_OF_NODES);
-				SMR3SchedulingNoQueue.FirstFlag = true;// 第一次预测前 QUEUEMESSAGESCHEDULED为空，要做保护处理
-                // Setup network
-				// MESSAGEQUEUETIME_reset();// 初始化仿真排队时间Map
-                // SERVER
-                // server = new RLEnvironmentServer(port);
-                // server.start();
-                // sleep(3000);
-                // File agentOutputFile = new File(OUT_FILE_URI.resolve(String.format("./Agent%d.txt", SimulationEpoch)).getPath());
-                // ProcessBuilder trainProcessBuilder = new ProcessBuilder("python-rl-agent/venv/Scripts/python", "python-rl-agent/train_agent.py");
-                // trainProcessBuilder.redirectOutput(agentOutputFile);
-                // trainProcessBuilder.redirectError(agentOutputFile);
-                // Process trainProcess = trainProcessBuilder.start();
-                // server.blockUntilShutdown();
-                // 完成训练会退出服务器
-                long scheduleStart = System.currentTimeMillis();
-                long End = System.currentTimeMillis();
-                System.out.println("NodeNumber: " + NUM_OF_NODES + "The " + SimulationEpoch + " Epoch schedule finished,End timestamp:"+ End + " cost:" + (End-scheduleStart));
-                // initNodeMap();
-                //************************************//
-                //-       PropagationMain主函数       -//
-                //************************************//
-                // 运行模拟退火算法
-                if(QSIMULATEDANNEALINGMODE){
-					RealTimeLossLineChart AnnealExample = new RealTimeLossLineChart();
-					AnnealExample.setSize(800, 600);
-					AnnealExample.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
-					AnnealExample.setVisible(true);
-					RealTimeCwndChart CWNDExample = new RealTimeCwndChart();
-					CWNDExample.setSize(800, 600);
-					CWNDExample.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
-					CWNDExample.setVisible(true);
-					AnnealExample.Annealing();
-                }
-                else{
-                    RealTimeCwndChart CWNDExample = new RealTimeCwndChart();
-                    CWNDExample.setSize(800, 600);
-                    CWNDExample.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
-                    CWNDExample.setVisible(true);
-					if(MESSAGESCHEDULEDMODE){
-						scheduleProcess(false);
-					}
-                    PropagationMain();
-                }
-
-
-                //-       PoW统计值        汇总        -//
-                if(BitcoinMode) {
-                    BitcoinLog(start, getCurrentTime());
-                }
-                //-       PBFT统计值        汇总       -//
-                else if(PBFTMode){
-                    PBFTLog();
-                }
-                //For multiEpoch
-                ResetSimulator();
-                End = System.currentTimeMillis();
-                System.out.println("NodeNumber: " + NUM_OF_NODES + "The " + SimulationEpoch + " Epoch finished,End timestamp:"+ End + " cost:" + (End-start));
-                DEBUGGER_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + " Epoch finished,End timestamp:"+ End + " cost:" + (End-start));
-                SimulationEpoch ++;
-            }
-            NUM_OF_NODES ++;
-            break;
-        }
-        DEBUGGER_TEXT_FILE.println("SimulationFinished");
-        OUT_JSON_FILE.print("]");
-        OUT_JSON_FILE.flush();
-        NODE_CONSENSUS_TEXT_FILE.close();
-        BLOCK_CONSENSUS_TEXT_FILE.close();
-        RETRANSMISSION_TEXT_FILE.close();
-        DEBUGGER_TEXT_FILE.close();
-        ROUTING_TEXT_FILE.close();
-        AGENT_TEXT_FILE.close();
-        if(MESSAGESCHEDULEDMODE){
-            CONSENSUS_PRE_TEXT_FILE.close();
-        }
-		if (server != null) {
-			server.stop();
-		}
 	}
 
 
@@ -527,7 +478,9 @@ public class Main {
         resetSimulatedSendMesTimes();// 发送计数器
         resetSimulatedResendMesTimes();// 发送计数器
 		messageScheduled_reset(messageScheduled);
-		System.gc();
+		SendTimes = 0;//发送次数
+		ReTransTimes = 0;//发送次数
+		System.gc();// 该行耗时过长
     }
     /**
      * 重置仿真器环境并重置网络
@@ -537,23 +490,322 @@ public class Main {
 		HotResetSimulator();
         clearNode();
         NetDevPairMap.clear();
+		System.gc();// 该行耗时过长
     }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     //* 分函数 *//
+	/**
+	 * 老实验，测试用的
+	 *
+	 */
+	public static void ExperimentZero() throws InterruptedException {
+		// Initial DebugSetMap
+		DebugSetMap.put(1,new HashMap<Integer,Set<Integer>>());
+		DebugSetMap.put(2,new HashMap<Integer,Set<Integer>>());
+		DebugSetMap.put(3,new HashMap<Integer,Set<Integer>>());
+		DebugSetMap.put(4,new HashMap<Integer,Set<Integer>>());
+		DebugSetMap.put(5,new HashMap<Integer,Set<Integer>>());
+		for(int i=1;i<=5;i++){
+			for(int j=1;j<=NUM_OF_NODES;j++){
+				DebugSetMap.get(i).put(j, new HashSet<>());
+			}
+		}
+
+		int port = 50051; // 定义服务器监听端口
+		RLEnvironmentServer server = null;
+		OutFileInitial(BitcoinMode);// 是否采用非确定性共识，仿真生成的文件不一样
+		boolean OnceFlag = true;// 一次性标签
+		while(OnceFlag && NUM_OF_NODES<=100){// 从最小个节点数模拟到最大个节点数
+			OnceFlag = false;
+			SimulationEpoch = 1;
+			while(SimulationEpoch <= TotalSimulationEpoch){
+				long start = System.currentTimeMillis();
+				System.out.println("NodeNumber: " + NUM_OF_NODES + "Epoch: " + SimulationEpoch + "  start,start timestamp:"+start);
+				DEBUGGER_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start,start timestamp:"+start);
+				ROUTING_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start");
+				ROUTING_TEXT_FILE.println("{");
+				ROUTING_TEXT_FILE.println("\"NodeNumber: " + NUM_OF_NODES + "Epoch: " + SimulationEpoch +"\":[");
+				if(MESSAGESCHEDULEDMODE){
+					CONSENSUS_PRE_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start");
+				}
+				constructPBFTNetworkWithAllNodes(NUM_OF_NODES);
+				// Setup network
+				// MESSAGEQUEUETIME_reset();// 初始化仿真排队时间Map
+				// SERVER
+				// server = new RLEnvironmentServer(port);
+				// server.start();
+				// sleep(3000);
+				// File agentOutputFile = new File(OUT_FILE_URI.resolve(String.format("./Agent%d.txt", SimulationEpoch)).getPath());
+				// ProcessBuilder trainProcessBuilder = new ProcessBuilder("python-rl-agent/venv/Scripts/python", "python-rl-agent/train_agent.py");
+				// trainProcessBuilder.redirectOutput(agentOutputFile);
+				// trainProcessBuilder.redirectError(agentOutputFile);
+				// Process trainProcess = trainProcessBuilder.start();
+				// server.blockUntilShutdown();
+				// 完成训练会退出服务器
+				long scheduleStart = System.currentTimeMillis();
+				long End = System.currentTimeMillis();
+				System.out.println("NodeNumber: " + NUM_OF_NODES + "The " + SimulationEpoch + " Epoch schedule finished,End timestamp:"+ End + " cost:" + (End-scheduleStart));
+				// initNodeMap();
+				//************************************//
+				//-       PropagationMain主函数       -//
+				//************************************//
+				// 运行模拟退火算法
+				if(QSIMULATEDANNEALINGMODE){
+					RealTimeLossLineChart AnnealExample = new RealTimeLossLineChart();
+					AnnealExample.setSize(800, 600);
+					AnnealExample.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+					AnnealExample.setVisible(true);
+					RealTimeCwndChart CWNDExample = new RealTimeCwndChart();
+					CWNDExample.setSize(800, 600);
+					CWNDExample.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+					CWNDExample.setVisible(true);
+					AnnealExample.Annealing();
+				}
+				else{
+					RealTimeCwndChart CWNDExample = new RealTimeCwndChart();
+					CWNDExample.setSize(800, 600);
+					CWNDExample.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+					CWNDExample.setVisible(true);
+					if(MESSAGESCHEDULEDMODE){
+						scheduleProcess(false);
+					}
+					PropagationMain();
+				}
+
+
+				//-       PoW统计值        汇总        -//
+				if(BitcoinMode) {
+					BitcoinLog(start, getCurrentTime());
+				}
+				//-       PBFT统计值        汇总       -//
+				else if(PBFTMode){
+					PBFTLog();
+				}
+				//For multiEpoch
+				ResetSimulator();
+				End = System.currentTimeMillis();
+				System.out.println("NodeNumber: " + NUM_OF_NODES + "The " + SimulationEpoch + " Epoch finished,End timestamp:"+ End + " cost:" + (End-start));
+				DEBUGGER_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + " Epoch finished,End timestamp:"+ End + " cost:" + (End-start));
+				SimulationEpoch ++;
+			}
+			NUM_OF_NODES ++;
+			break;
+		}
+		DEBUGGER_TEXT_FILE.println("SimulationFinished");
+		OUT_JSON_FILE.print("]");
+		OUT_JSON_FILE.flush();
+		NODE_CONSENSUS_TEXT_FILE.close();
+		BLOCK_CONSENSUS_TEXT_FILE.close();
+		RETRANSMISSION_TEXT_FILE.close();
+		DEBUGGER_TEXT_FILE.close();
+		ROUTING_TEXT_FILE.close();
+		AGENT_TEXT_FILE.close();
+		if(MESSAGESCHEDULEDMODE){
+			CONSENSUS_PRE_TEXT_FILE.close();
+		}
+		if (server != null) {
+			server.stop();
+		}
+	}
+	/**
+	 * 实验一 30个节点下 四种模式在相同网络下 共识时间的分布与预测时间对比
+	 * 1000高度
+	 *
+	 * @param numNodes the num nodes const=30
+	 */
+	public static void ExperimentOne(int numNodes){
+		END_BLOCK_HEIGHT = 1000;
+		NUM_OF_NODES = numNodes;
+		OutFileInitialOne();
+		DEBUGGER_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start");
+		ROUTING_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start");
+		ROUTING_TEXT_FILE.println("{");
+		ROUTING_TEXT_FILE.println("\"NodeNumber: " + NUM_OF_NODES + "Epoch: " + SimulationEpoch +"\":[");
+
+		//************************************//
+		//-       PropagationMain主函数       -//
+		//************************************//
+		// 运行模拟退火算法
+		MESSAGESCHEDULEDMODE = false;
+		SH_IteraTimeAssignMode = false;
+		RPP = false;
+		constructPBFTNetworkWithAllNodes(NUM_OF_NODES);
+		PropagationMain();// 蒙特卡洛实验
+		PBFTLog();// 打印实验信息
+
+		MESSAGESCHEDULEDMODE = true;
+		SH_IteraTimeAssignMode = true;
+		RPP = false;
+		HotResetSimulator();// 不刷新网络实验
+		CONSENSUS_PRE_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start");
+		scheduleProcess(false);
+		PropagationMain();// 蒙特卡洛实验
+		PBFTLog();// 打印实验信息
+
+		MESSAGESCHEDULEDMODE = true;
+		SH_IteraTimeAssignMode = false;
+		RPP = true;
+		HotResetSimulator();// 不刷新网络实验
+		CONSENSUS_PRE_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start");
+		scheduleProcess(false);
+		PropagationMain();// 蒙特卡洛实验
+		PBFTLog();// 打印实验信息
+
+		MESSAGESCHEDULEDMODE = true;
+		SH_IteraTimeAssignMode = true;
+		RPP = true;
+		HotResetSimulator();// 不刷新网络实验
+		CONSENSUS_PRE_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start");
+		scheduleProcess(false);
+		PropagationMain();// 蒙特卡洛实验
+		PBFTLog();// 打印实验信息
+
+		DEBUGGER_TEXT_FILE.println("SimulationFinished");
+	}
+	/**
+	 * 实验二 随节点增加 有单跳调度比无单跳调度的RRP模式更能保持预测有效性
+	 * 100高度
+	 *
+	 * @param EpochNodes 从10到该目标节点数
+	 */
+	public static void ExperimentTwo(int EpochNodes){
+		END_BLOCK_HEIGHT = 100;
+		OutFileInitialTwo();
+		DEBUGGER_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start");
+		ROUTING_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start");
+		ROUTING_TEXT_FILE.println("{");
+		ROUTING_TEXT_FILE.println("\"NodeNumber: " + NUM_OF_NODES + "Epoch: " + SimulationEpoch +"\":[");
+
+		//************************************//
+		//-       PropagationMain主函数       -//
+		//************************************//
+		for(int numNodes = 10;numNodes<=EpochNodes;numNodes++){
+			NUM_OF_NODES = numNodes;
+			MESSAGESCHEDULEDMODE = true;
+			SH_IteraTimeAssignMode = false;
+			RPP = true;
+			constructPBFTNetworkWithAllNodes(NUM_OF_NODES);
+			CONSENSUS_PRE_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start");
+			scheduleProcess(false);
+			PropagationMain();// 蒙特卡洛实验
+			PBFTLog();// 打印实验信息
+
+			MESSAGESCHEDULEDMODE = true;
+			SH_IteraTimeAssignMode = true;
+			RPP = true;
+			HotResetSimulator();// 不刷新网络实验
+			CONSENSUS_PRE_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start");
+			scheduleProcess(false);
+			PropagationMain();// 蒙特卡洛实验
+			PBFTLog();// 打印实验信息
+
+			ResetSimulator();// 刷新网络实验
+		}
+		DEBUGGER_TEXT_FILE.println("SimulationFinished");
+	}
+	public static double Mode1ReTrans = 0;
+	public static double Mode2ReTrans = 0;
+	public static double Mode3ReTrans = 0;
+	public static double Mode4ReTrans = 0;
+	/**
+	 * 实验三 随节点增加 四种模式的重传率对比
+	 * 100高度
+	 *
+	 * @param EpochNodes 从10到该目标节点数
+	 */
+	public static void ExperimentThree(int EpochNodes){
+		END_BLOCK_HEIGHT = 100;
+		OutFileInitialThree();
+		DEBUGGER_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start");
+		ROUTING_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start");
+		ROUTING_TEXT_FILE.println("{");
+		ROUTING_TEXT_FILE.println("\"NodeNumber: " + NUM_OF_NODES + "Epoch: " + SimulationEpoch +"\":[");
+
+		//************************************//
+		//-       PropagationMain主函数       -//
+		//************************************//
+		RETRANSMISSION_TEXT_FILE.println("numNodes,Mode1,Mode2,Mode3,Mode4");
+		for(int numNodes = 33;numNodes<=EpochNodes;numNodes++){
+			NUM_OF_NODES = numNodes;
+			RTO_RTTFactor = 4;
+			MESSAGESCHEDULEDMODE = false;
+			SH_IteraTimeAssignMode = false;
+			RPP = false;
+			constructPBFTNetworkWithAllNodes(NUM_OF_NODES);
+			PropagationMain();// 蒙特卡洛实验
+			PBFTLog();// 打印实验信息
+			Mode1ReTrans = RetransRate();
+
+			MESSAGESCHEDULEDMODE = true;
+			SH_IteraTimeAssignMode = true;
+			RPP = false;
+			HotResetSimulator();// 不刷新网络实验
+			CONSENSUS_PRE_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start");
+			scheduleProcess(false);
+			PropagationMain();// 蒙特卡洛实验
+			PBFTLog();// 打印实验信息
+			Mode2ReTrans = RetransRate();
+
+			MESSAGESCHEDULEDMODE = true;
+			SH_IteraTimeAssignMode = false;
+			RPP = true;
+			HotResetSimulator();// 不刷新网络实验
+			CONSENSUS_PRE_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start");
+			scheduleProcess(false);
+			PropagationMain();// 蒙特卡洛实验
+			PBFTLog();// 打印实验信息
+			Mode3ReTrans = RetransRate();
+
+			RTO_RTTFactor = 6;
+			MESSAGESCHEDULEDMODE = true;
+			SH_IteraTimeAssignMode = true;
+			RPP = true;
+			HotResetSimulator();// 不刷新网络实验
+			CONSENSUS_PRE_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start");
+			scheduleProcess(false);
+			PropagationMain();// 蒙特卡洛实验
+			PBFTLog();// 打印实验信息
+			Mode4ReTrans = RetransRate();
+
+			RETRANSMISSION_TEXT_FILE.printf("%d,%.6f,%.6f,%.6f,%.6f%n", NUM_OF_NODES, Mode1ReTrans, Mode2ReTrans, Mode3ReTrans, Mode4ReTrans);
+			RETRANSMISSION_TEXT_FILE.flush();
+
+			ResetSimulator();// 刷新网络实验
+		}
+		DEBUGGER_TEXT_FILE.println("SimulationFinished");
+	}
+	/**
+	 * 实验四 30个节点下 贪婪闭式解比模拟退火算法的效果整体更优
+	 * 1000次迭代
+	 *
+	 * @param numNodes the num nodes
+	 */
+	public static void ExperimentFour(int numNodes){
+		END_BLOCK_HEIGHT = 10;
+		NUM_OF_NODES = numNodes;
+		OutFileInitialFour();
+		DEBUGGER_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start");
+		ROUTING_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start");
+		ROUTING_TEXT_FILE.println("{");
+		ROUTING_TEXT_FILE.println("\"NodeNumber: " + NUM_OF_NODES + "Epoch: " + SimulationEpoch +"\":[");
+
+		//************************************//
+		//-       PropagationMain主函数       -//
+		//************************************//
+		// 运行模拟退火算法
+		MESSAGESCHEDULEDMODE = true;
+		SH_IteraTimeAssignMode = true;
+		RPP = true;
+		QSIMULATEDANNEALINGMODE = true;
+		constructPBFTNetworkWithAllNodes(NUM_OF_NODES);
+		CONSENSUS_PRE_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start");
+		RealTimeLossLineChart AnnealExample = new RealTimeLossLineChart();
+		AnnealExample.setSize(800, 600);
+		AnnealExample.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+		AnnealExample.setVisible(true);
+		AnnealExample.Annealing();
+
+		DEBUGGER_TEXT_FILE.println("SimulationFinished");
+	}
     /**
      * Construct network with the provided number of nodes. PoW版本
      *
@@ -624,9 +876,8 @@ public class Main {
 		else{
 			SMR3SchedulingNoQueue.ScheduleMain((int) PBFTBLOCKINTERVAL, true);// 带有调度算法的共识时间预测
 		}
-		SMR3SchedulingNoQueue.FirstFlag = false;// 启动时为真，之后不断赋值为false 首次保护
 		long endSchedulingTime = System.currentTimeMillis();
-		System.out.println("1Total SMR3Scheduling time taken: " + (endSchedulingTime - startSchduTime));
+		System.out.println("Total SMR3Scheduling time taken: " + (endSchedulingTime - startSchduTime));
         // Designates a random node (nodes in list are randomized) to mint the genesis block
     }
     // 构建网络拓扑平替Dense Net连接，由MPLS分层结构建立网络
@@ -836,7 +1087,7 @@ public class Main {
         THEmessageScheduled.put(2,hafromMap);
         hafromMap = new HashMap<Integer, Map<Integer, Map<Integer, Integer>>>();
         THEmessageScheduled.put(3,hafromMap);
-		if(QSIMULATEDANNEALINGMODE){
+		if(QSIMULATEDANNEALINGMODE||RPP){
 			// for (Map.Entry<Integer, List<Integer>> TheEntry : currentSolution_ForSchedule.MessageList.entrySet()) {
 			// 	int key = TheEntry.getKey();
 			// 	Map<Integer, Map<Integer, Integer>> timeMap = new HashMap<Integer, Map<Integer, Integer>>();
@@ -1235,29 +1486,33 @@ public class Main {
      *
      */
     public static void PBFTLog(){
-        NODE_CONSENSUS_TEXT_FILE.println("SimulatedSendMes NodeNumber: " + NUM_OF_NODES);
-        for (Map.Entry<Block, Map<ElectEnd, Long>> BlockEntry : NodeConsensus.entrySet()) {
-            for (Map.Entry<ElectEnd, Long> NodeEntry : BlockEntry.getValue().entrySet()) {
-                // DEBUGGER_TEXT_FILE.println("Block: " + BlockEntry.getKey() + "\t, Consensus Node Num: " + BlockEntry.getValue().size());
-                NODE_CONSENSUS_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES +  "Epoch: " + SimulationEpoch + "Consensus Time: " + NodeEntry.getValue() );
-            }
-        }
-        NODE_CONSENSUS_TEXT_FILE.flush();
+		if(NODE_CONSENSUS_TEXT_FILE_FLAG){
+			NODE_CONSENSUS_TEXT_FILE.println("SimulatedSendMes NodeNumber: " + NUM_OF_NODES);
+			for (Map.Entry<Block, Map<ElectEnd, Long>> BlockEntry : NodeConsensus.entrySet()) {
+				for (Map.Entry<ElectEnd, Long> NodeEntry : BlockEntry.getValue().entrySet()) {
+					// DEBUGGER_TEXT_FILE.println("Block: " + BlockEntry.getKey() + "\t, Consensus Node Num: " + BlockEntry.getValue().size());
+					NODE_CONSENSUS_TEXT_FILE.println("NodeID: " + NodeEntry.getKey() +  " Epoch: " + SimulationEpoch + "Consensus Time: " + NodeEntry.getValue() );
+				}
+			}
+			NODE_CONSENSUS_TEXT_FILE.flush();
+		}
         BLOCK_CONSENSUS_TEXT_FILE.println("SimulatedSendMes NodeNumber: " + NUM_OF_NODES);
         for (Map.Entry<Block, Integer> BlockEntry : BlockConsensus.entrySet()) {
             BLOCK_CONSENSUS_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES + "Epoch: " + SimulationEpoch + " Height: " + BlockEntry.getKey().getHeight() + "Block Consensus Time: " + BlockEntry.getValue() );
         }
         BLOCK_CONSENSUS_TEXT_FILE.flush();
-        RETRANSMISSION_TEXT_FILE.println("SimulatedSendMes NodeNumber: " + NUM_OF_NODES);
-        RETRANSMISSION_TEXT_FILE.println("SimulatedSendMes Times: " + getSimulatedSendMesTimes() );
-        RETRANSMISSION_TEXT_FILE.println("SimulatedResendMes Times: " + getSimulatedResendMesTimes() );
-        RETRANSMISSION_TEXT_FILE.println("ReSend Rate: " + (double)getSimulatedResendMesTimes()/getSimulatedSendMesTimes() );
-        RETRANSMISSION_TEXT_FILE.println("OverTimeTimes:" + OverTimeTimes);
-        RETRANSMISSION_TEXT_FILE.println("MAXCQFQueueLength:" + DNNetDev.MAXCQFQueueLength);
-        RETRANSMISSION_TEXT_FILE.println("MAXOutputQueueTime:" + DNNetDev.MAXOutputQueueTime);
-        RETRANSMISSION_TEXT_FILE.println("MAXInputQueueDelay:" + BENetDev.MAXInputQueueDelay);
-        RETRANSMISSION_TEXT_FILE.println("CYCLE:" + CYCLE);
-        RETRANSMISSION_TEXT_FILE.flush();
+		if(RETRANSMISSION_TEXT_FILE_FLAG) {
+			RETRANSMISSION_TEXT_FILE.println("SimulatedSendMes NodeNumber: " + NUM_OF_NODES);
+			RETRANSMISSION_TEXT_FILE.println("SimulatedSendMes Times: " + getSimulatedSendMesTimes());
+			RETRANSMISSION_TEXT_FILE.println("SimulatedResendMes Times: " + getSimulatedResendMesTimes());
+			RETRANSMISSION_TEXT_FILE.println("ReSend Rate: " + (double) getSimulatedResendMesTimes() / getSimulatedSendMesTimes());
+			RETRANSMISSION_TEXT_FILE.println("OverTimeTimes:" + OverTimeTimes);
+			RETRANSMISSION_TEXT_FILE.println("MAXCQFQueueLength:" + DNNetDev.MAXCQFQueueLength);
+			RETRANSMISSION_TEXT_FILE.println("MAXOutputQueueTime:" + DNNetDev.MAXOutputQueueTime);
+			RETRANSMISSION_TEXT_FILE.println("MAXInputQueueDelay:" + BENetDev.MAXInputQueueDelay);
+			RETRANSMISSION_TEXT_FILE.println("CYCLE:" + CYCLE);
+			RETRANSMISSION_TEXT_FILE.flush();
+		}
     }
     public static void print_rout_add(Node newDev,int regionID){
         ROUTING_TEXT_FILE.print("{");

@@ -35,7 +35,7 @@ public class wVegasMPTCPCCA{
 		public SubflowState(SPLabel id, double initialCwnd, int baseRTT, double totalAlpha_r, double totalAlpha_w, double initialWeight) {
 			this.subflowId = id;
 			this.cwnd = initialCwnd;
-			this.baseRTT = baseRTT;// TODO 待初始化
+			this.baseRTT = baseRTT;
 			this.currentRTT = 0;
 			this.totalAlpha_r = totalAlpha_r;
 			this.totalAlpha_w = totalAlpha_w;
@@ -76,7 +76,7 @@ public class wVegasMPTCPCCA{
 	private wVegasMode currentMode; // 模式选择标识符
 
 	private static final int DATA_PACKET_SIZE = MSS; // MSS (Bytes)
-	private static final double WVEGAS_TOTAL_ALPHA = 100;
+	private static final double WVEGAS_TOTAL_ALPHA = 200;
 	private static final double WVEGAS_TOTAL_BETA = 10;// Alpha_s
 
 	public wVegasMPTCPCCA(wVegasMode mode) {
@@ -130,7 +130,7 @@ public class wVegasMPTCPCCA{
 			state.cwnd *= BackOff_Factor;
 			state.queue_delay = 0;
 		}
-		state.cwnd = Math.max(20 * MSS, state.cwnd);
+		state.cwnd = Math.max(35 * MSS, state.cwnd);
 		// if(DebuggerLogFlag) System.out.printf("CWND -> %.2f B, Weight=%.3f, SPLabel=%s%n", state.cwnd, state.weight,subflowId.toString());
 	}
 	// MD (拥塞)

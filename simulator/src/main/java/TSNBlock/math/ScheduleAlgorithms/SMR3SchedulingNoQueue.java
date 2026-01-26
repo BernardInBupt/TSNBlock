@@ -274,6 +274,9 @@ public class SMR3SchedulingNoQueue {
 					OutputQueueTime = CYCLE;
 				}
 				QueueProcessGuardTime_S = 10;
+				if(SH_IteraTimeAssignMode==true && RPP==false){
+					QueueProcessGuardTime_S = 50;
+				}
 			}else{
 				QueueProcessGuardTime_S = 10;
 			}
@@ -943,10 +946,6 @@ public class SMR3SchedulingNoQueue {
 									if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("From:" + sr.request.from.getNodeID() + "To:" + sr.request.to.getNodeID() + "prevNextDevID: "+ prevNextDevID+ "occupationCycle:"+occupationCycle  + " No:" + sr.request.FragmentNo);
 									theCycleArrival = getProcessCycle(sr.TimePoint);
 									sr.theCycleArrivalMap.put(sr.thisNodeID, theCycleArrival);
-
-									// ReAssign(LeastTime) 折返重定向sr
-									sr = getRequestByPriority(sr, false);
-									// *关键语句*
 								}
 							}
 						}
@@ -1071,7 +1070,6 @@ public class SMR3SchedulingNoQueue {
 												PreDictTime = BlockPreTime;
 												CONSENSUS_PRE_TEXT_FILE.flush();
 											}
-
 										}
 									}
 								}

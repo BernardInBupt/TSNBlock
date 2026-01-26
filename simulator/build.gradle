@@ -79,7 +79,10 @@ dependencies {
     implementation 'org.jfree:jfreechart:1.5.5'
     // 如果 lib 目录下有额外的 jar 包，请保留这行
     implementation fileTree(dir: 'lib', include: ['*.jar'])
-
+    // 测试内存
+    implementation 'org.openjdk.jol:jol-core:0.16'
+    // 添加这个库用于扫描包
+    implementation 'org.reflections:reflections:0.10.2'
     // gRPC 和 Protobuf 核心依赖
     // 建议使用 shaded 版本以避免依赖冲突
     implementation "io.grpc:grpc-netty-shaded:${grpcVersion}"

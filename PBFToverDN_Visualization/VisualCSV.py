@@ -2,7 +2,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 
 # 1. 读取数据
-df = pd.read_csv('sa_results.csv')
+df = pd.read_csv('data/E4/SIMULATED_ANNEALING.csv')
 
 # 2. 创建画布
 fig, ax1 = plt.subplots(figsize=(10, 6))

@@ -9,7 +9,11 @@ import TSNBlock.node.structure.*;
 import TSNBlock.node.consensus.AbstractConsensusAlgo;
 import TSNBlock.node.routing.AbstractRoutingTable;
 import TSNBlock.node.task.*;
+import TSNBlock.simulator.Main;
 
+import java.lang.management.ManagementFactory;
+import java.lang.management.MemoryMXBean;
+import java.lang.management.MemoryUsage;
 import java.util.*;
 
 import static TSNBlock.math.RealTimeCwndChart.updateChart;
@@ -165,6 +169,14 @@ public class ElectEnd extends End {
         PBFTBlock createdBlock = new PBFTBlock((PBFTBlock) this.block, this, getCurrentTime(), 160L, this.TxnPool);
         if(createdBlock.getHeight()%100 == 0){
             System.out.println("Simulation Height:" + createdBlock.getHeight());
+			MemoryMXBean memoryMXBean = ManagementFactory.getMemoryMXBean();
+			MemoryUsage heapMemoryUsage;
+			heapMemoryUsage = memoryMXBean.getHeapMemoryUsage();
+			int USED_MEMORY_MB = Math.toIntExact(heapMemoryUsage.getUsed() / 1024 / 1024);
+			System.out.println("  Used: " + heapMemoryUsage.getUsed() / 1024 / 1024 + " MB");
+			if(USED_MEMORY_MB>60000){
+				Main.PackageMemoryScanner.scanPackageMemory("TSNBlock");
+			}
         }
         if(createdBlock instanceof Block){
             NodeConsensus.put((Block)createdBlock, new HashMap<>());
@@ -360,8 +372,13 @@ public class ElectEnd extends End {
                 NodeConsensus.get((Block)Vote.getBlock()).put(this, getCurrentTime() - Vote.RaiseTime);
                 if(ENABLE_SCHEDULED_PHASE_Debugger)DEBUGGER_TEXT_FILE.println("Simulation TO:"+this.nodeID+"phase3 end Time :" + (getCurrentTime()-Vote.RaiseTime));
                 if(Block_Consensus_Mode == "BEST_EFFORT"){
-                    if(this.nodeID == L){
-						long leaderRaiseTime = Math.max((getCurrentTime()/2000+1)*2000,EndAvailableTransmissionTime.get(1));
+                    if(this.nodeID == L) {
+						long leaderRaiseTime;
+						if (MESSAGESCHEDULEDMODE){
+							leaderRaiseTime = Math.max((getCurrentTime()/10000+1)*10000,EndAvailableTransmissionTime.get(1));
+						}else{
+							leaderRaiseTime = getCurrentTime();
+						}
 						putTaskAbsoluteTime(new LeaderRaisePBFTProposalTask(this,leaderRaiseTime),leaderRaiseTime);
 						// int ConsensusTime = Math.toIntExact((getCurrentTime() - Vote.RaiseTime));
 						// System.out.println("ConsensusTime:" + ConsensusTime);

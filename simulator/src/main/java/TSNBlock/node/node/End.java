@@ -145,6 +145,8 @@ public abstract class End extends Node {
         this.balance = 0;
         this.orphans.clear();
         this.acceptedBlock.clear();
+		this.receivedBlock.clear();
+		this.ReceivedTaskSet.clear();
         this.block = null;
         this.TxnPool.clear();
         this.TxnSet.clear();
@@ -355,7 +357,8 @@ public abstract class End extends Node {
             }
         }
         if(!SendedMessages.contains(messageTask)){
-            SendedMessages.add(messageTask);
+            boolean SendedMessageDebug = false;
+			if(SendedMessageDebug)SendedMessages.add(messageTask);
         }else{
             System.out.println("Sended Messages already added");
         }

@@ -29,6 +29,11 @@ import TSNBlock.network.protocol.MPLS.LSP;
 import TSNBlock.node.structure.QueueTime;
 import javax.swing.*;
 import java.io.*;
+import java.lang.management.ManagementFactory;
+import java.lang.management.MemoryMXBean;
+import java.lang.management.MemoryUsage;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.*;
@@ -45,6 +50,10 @@ import static TSNBlock.settings.BlockConfiguration.genesisSizeConf;
 import static TSNBlock.simulator.Network.*;
 import static TSNBlock.simulator.Simulator.*;
 import static TSNBlock.simulator.Timer.*;
+import org.openjdk.jol.info.GraphLayout;
+import org.reflections.Reflections;
+import org.reflections.scanners.Scanners;
+
 
 
 /**
@@ -299,11 +308,80 @@ public class Main {
      */
     public static void main(String[] args) throws IOException, InterruptedException {
         // ExperimentZero();
-		// ExperimentOne(30);
+		// ExperimentOne(50);
 		// ExperimentTwo(50);
-		ExperimentThree(50);
-		// ExperimentFour(30);
+		// PackageMemoryScanner.scanPackageMemory("TSNBlock");
+		// ExperimentThree(50);
+		ExperimentFour(30);
 
+	}
+	// 时间太久
+	public class PackageMemoryScanner {
+
+		/**
+		 * 自动扫描指定包名下所有类的静态内存
+		 */
+		public static void scanPackageMemory(String packageName) {
+			// 1. 使用 Reflections 扫描包下所有的类
+			Reflections reflections = new Reflections(packageName, Scanners.SubTypes.filterResultsBy(s -> true));
+			Set<Class<?>> classes = reflections.getSubTypesOf(Object.class);
+
+			// 加上包内的接口、枚举等可能存在的类
+			// 注意：Reflections 有时需要根据实际情况调整扫描器
+
+			List<MemoryInfo> report = new ArrayList<>();
+			long totalSize = 0;
+
+			System.out.println("正在扫描包: " + packageName + " (共发现 " + classes.size() + " 个类)...");
+
+			for (Class<?> clazz : classes) {
+				try {
+					Field[] fields = clazz.getDeclaredFields();
+					for (Field field : fields) {
+						if (Modifier.isStatic(field.getModifiers())) {
+							field.setAccessible(true);
+							Object value = field.get(null);
+
+							if (value != null && !isPrimitiveOrWrapper(value)) {
+								long size = GraphLayout.parseInstance(value).totalSize();
+								if (size > 0) {
+									report.add(new MemoryInfo(clazz.getSimpleName() + "." + field.getName(), size, value.getClass().getSimpleName()));
+									totalSize += size;
+								}
+							}
+						}
+					}
+				} catch (Throwable e) {
+					// 忽略无法访问或加载失败的类
+				}
+			}
+
+			// 排序并打印
+			report.sort(Comparator.comparingLong(MemoryInfo::getSize).reversed());
+
+			System.out.println("\n========== 包 [" + packageName + "] 内存深度扫描报告 ==========");
+			for (MemoryInfo info : report) {
+				// 只打印占用超过 1KB 的，防止刷屏
+				if (info.size > 1024) {
+					System.out.printf("变量: %-40s | 类型: %-15s | 占用: %,d bytes%n",
+							info.name, info.type, info.size);
+				}
+			}
+			System.out.println("-------------------------------------------------------");
+			System.out.printf("该包下所有静态变量总计占用: %,d bytes (约 %.2f MB)%n",
+					totalSize, totalSize / (1024.0 * 1024.0));
+			System.out.println("=======================================================\n");
+		}
+
+		private static boolean isPrimitiveOrWrapper(Object obj) {
+			return obj instanceof Number || obj instanceof Boolean || obj instanceof Character || obj instanceof String;
+		}
+
+		private static class MemoryInfo {
+			String name; long size; String type;
+			MemoryInfo(String name, long size, String type) { this.name = name; this.size = size; this.type = type; }
+			public long getSize() { return size; }
+		}
 	}
 
 
@@ -468,6 +546,7 @@ public class Main {
                 System.out.println("Error");
             }
         }
+		SendedMessages.clear();
         resetTask();
         NodeConsensus.clear();
         BlockConsensus.clear();
@@ -480,7 +559,21 @@ public class Main {
 		messageScheduled_reset(messageScheduled);
 		SendTimes = 0;//发送次数
 		ReTransTimes = 0;//发送次数
-		System.gc();// 该行耗时过长
+		// System.gc();// 该行耗时过长
+		MemoryMXBean memoryMXBean = ManagementFactory.getMemoryMXBean();
+		MemoryUsage heapMemoryUsage;
+		heapMemoryUsage = memoryMXBean.getHeapMemoryUsage();
+		System.out.println("  Used: " + heapMemoryUsage.getUsed() / 1024 / 1024 + " MB");
+		System.out.println("  Committed: " + heapMemoryUsage.getCommitted() / 1024 / 1024 + " MB");
+		Runtime.getRuntime().gc();
+		System.gc();
+		heapMemoryUsage = memoryMXBean.getHeapMemoryUsage();
+		System.out.println("  Used: " + heapMemoryUsage.getUsed() / 1024 / 1024 + " MB");
+		System.out.println("  Committed: " + heapMemoryUsage.getCommitted() / 1024 / 1024 + " MB");
+		int USED_MEMORY_MB = Math.toIntExact(heapMemoryUsage.getUsed() / 1024 / 1024);
+		if(USED_MEMORY_MB>40000){
+			Main.PackageMemoryScanner.scanPackageMemory("TSNBlock");
+		}
     }
     /**
      * 重置仿真器环境并重置网络
@@ -490,7 +583,9 @@ public class Main {
 		HotResetSimulator();
         clearNode();
         NetDevPairMap.clear();
-		System.gc();// 该行耗时过长
+		// System.gc();// 该行耗时过长
+		// PackageMemoryScanner.scanPackageMemory("TSNBlock");
+
     }
     //* 分函数 *//
 	/**
@@ -724,7 +819,7 @@ public class Main {
 		//-       PropagationMain主函数       -//
 		//************************************//
 		RETRANSMISSION_TEXT_FILE.println("numNodes,Mode1,Mode2,Mode3,Mode4");
-		for(int numNodes = 33;numNodes<=EpochNodes;numNodes++){
+		for(int numNodes = 10;numNodes<=EpochNodes;numNodes++){
 			NUM_OF_NODES = numNodes;
 			RTO_RTTFactor = 4;
 			MESSAGESCHEDULEDMODE = false;
@@ -774,7 +869,7 @@ public class Main {
 		DEBUGGER_TEXT_FILE.println("SimulationFinished");
 	}
 	/**
-	 * 实验四 30个节点下 贪婪闭式解比模拟退火算法的效果整体更优
+	 * 实验四 30个节点下 贪婪启发式解比模拟退火算法的效果整体更优
 	 * 1000次迭代
 	 *
 	 * @param numNodes the num nodes
@@ -801,7 +896,7 @@ public class Main {
 		RealTimeLossLineChart AnnealExample = new RealTimeLossLineChart();
 		AnnealExample.setSize(800, 600);
 		AnnealExample.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
-		AnnealExample.setVisible(true);
+		// AnnealExample.setVisible(true);
 		AnnealExample.Annealing();
 
 		DEBUGGER_TEXT_FILE.println("SimulationFinished");

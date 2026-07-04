@@ -73,3 +73,13 @@ BUPT E-mail: a1696179007@163.com
 ### python -m pip install --upgrade pip  pip路径更新(可能没用)
 ### pip freeze > requirements.txt
 ### pip install -r requirements.txt
+
+gitbase
+仓库地址：https://github.com/DamonBenson/TSNBlock.git
+远程分支：gitbase/DamonBernard
+对应分支页面链接：https://github.com/DamonBenson/TSNBlock/tree/DamonBernard
+
+origin
+仓库地址：https://gitee.com/damonbernard/PBFToverDN.git
+远程分支：origin/master
+对应分支页面链接：https://gitee.com/damonbernard/PBFToverDN/tree/master

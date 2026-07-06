@@ -20,11 +20,11 @@ ax1.plot(df['numNodes'], df['Mode2'],
 
 # 3. RPP-STA: 橙色，点划线
 ax1.plot(df['numNodes'], df['Mode3'],
-         label='RPP-STA', color='#ff7f0e', linestyle='-.', marker='o', markevery=15, markersize=5, zorder=3)
+         label='RPP-PBFT*', color='#ff7f0e', linestyle='-.', marker='o', markevery=15, markersize=5, zorder=3)
 
 # 4. RPP-SHSTA: 深红色，加粗实线 (主角)
 ax1.plot(df['numNodes'], df['Mode4'],
-         label='RPP-SHSTA (Proposed)', color='darkred', linestyle='-', linewidth=2.5,
+         label='RPP-SHSTA', color='darkred', linestyle='-', linewidth=2.5,
          marker='^', markevery=15, markersize=8, zorder=4)
 
 # 细节美化

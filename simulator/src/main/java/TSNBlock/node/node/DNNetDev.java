@@ -5,7 +5,7 @@ import TSNBlock.node.task.*;
 
 import java.util.*;
 
-import static TSNBlock.node.node.ElectEnd.AddOverTimeTimes;
+import static TSNBlock.node.node.ElectEnd.addOverTimeTimes;
 import static TSNBlock.node.node.End.messageScheduled;
 import static TSNBlock.node.routing.AbstractRoutingTable.next;
 
@@ -106,7 +106,7 @@ public class DNNetDev extends BENetDev {
     public void en_CQF_QueueMessage(AbstractMessageTask message) {
         // System.out.println("EnCQF scheduledTime:" + getCurrentTime() + "Source:" + message.FragmentSource);
         if(DeBug_SET){
-            if(message.from.getNodeID()==1 && ((PBFTVoteBlockTask)message).getPhase() == 1){
+            if(message instanceof PBFTVoteBlockTask && message.from.getNodeID()==1 && ((PBFTVoteBlockTask)message).getPhase() == 1){
                 DebugSetMap.get(1).get(message.to.getNodeID()).add(message.FragmentNo);
             }
         }
@@ -237,7 +237,7 @@ public class DNNetDev extends BENetDev {
         AbstractMessageTask message = ((Scheduled_NetDev_de_CQF_QueueTask) task).messageTask;
         if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.println("message DeOutputQueue:"+ message + "CurrentTime:" + getCurrentTime());
         if(DeBug_SET){
-            if(message.from.getNodeID()==1 && ((PBFTVoteBlockTask)message).getPhase() == 1){
+            if(message instanceof PBFTVoteBlockTask && message.from.getNodeID()==1 && ((PBFTVoteBlockTask)message).getPhase() == 1){
                 DebugSetMap.get(3).get(message.to.getNodeID()).add(message.FragmentNo);
             }
         }
@@ -503,7 +503,7 @@ public class DNNetDev extends BENetDev {
             if(ScheduledTime < (getCurrentTime() - ((PBFTVoteBlockTask) message).RaiseTime)){
                 if(((PBFTVoteBlockTask) message).getPhase()==2){
                     HOPMEASURE_TEXT_FILE.println(" Warn Time-OverTime Phase:"+ ((PBFTVoteBlockTask) message).getPhase() + "Node:" + this.nodeID + "Send PBFTVoteBlockTask at" + ScheduledTime + "\tCurrentTime:" + getCurrentTime() + "\tMessage:"+message);
-                    AddOverTimeTimes() ;
+                    addOverTimeTimes();
                     DEBUGGER_TEXT_FILE.flush();
                     HOPMEASURE_TEXT_FILE.flush();
                 }
@@ -546,7 +546,7 @@ public class DNNetDev extends BENetDev {
         //     }
         // }
         if(DeBug_SET){
-            if(message.from.getNodeID()==1 && ((PBFTVoteBlockTask)message).getPhase() == 1){
+            if(message instanceof PBFTVoteBlockTask && message.from.getNodeID()==1 && ((PBFTVoteBlockTask)message).getPhase() == 1){
                 DebugSetMap.get(4).get(message.to.getNodeID()).add(message.FragmentNo);
             }
         }

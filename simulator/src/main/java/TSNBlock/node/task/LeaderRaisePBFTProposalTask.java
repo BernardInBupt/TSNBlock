@@ -48,7 +48,7 @@ public class LeaderRaisePBFTProposalTask extends AbstractScheduledTask {
 
   public void run(){
     if(((End)this.scheduledNode).getBlock().getHeight() < END_BLOCK_HEIGHT){
-      	((ElectEnd)this.scheduledNode).nextBlock();
+      	((PBFTEnd) this.scheduledNode).nextBlock();
 		if(Block_Consensus_Mode != "BEST_EFFORT"){
 		  if(true){
 			long LeaderRaiseTime = (getCurrentTime()+PBFTBlockInterval) + (CYCLE-((getCurrentTime()+PBFTBlockInterval)%CYCLE));

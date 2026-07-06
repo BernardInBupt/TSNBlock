@@ -95,7 +95,7 @@ public class Block extends DataBlock implements Comparable<Block> {
    */
   @SuppressWarnings("unused")
   public End getMinter() {    return this.minter;  }
-
+  public End getProposer() {    return this.minter;  }
   /**
    * Get time.
    *

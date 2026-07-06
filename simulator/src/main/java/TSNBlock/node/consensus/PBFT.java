@@ -1,13 +1,14 @@
 package TSNBlock.node.consensus;
 
-import TSNBlock.node.node.ElectEnd;
 import TSNBlock.node.node.End;
+import TSNBlock.node.node.PBFTEnd;
 import TSNBlock.node.structure.Block;
 import TSNBlock.node.structure.PBFTBlock;
 import TSNBlock.node.task.AbstractMintingTask;
 
 /**
- * The type Proof of work In Eth.
+ * PBFT 共识适配类。
+ * PBFT 的阶段推进在 PBFTEnd 中完成，这里只提供区块校验和 genesis 创建接口。
  */
 @SuppressWarnings("unused")
 public class PBFT extends AbstractConsensusAlgo {
@@ -21,14 +22,7 @@ public class PBFT extends AbstractConsensusAlgo {
     }
 
     /**
-     * Tests if the receivedBlock is valid with regards to the current block. The receivedBlock
-     * is valid if it is an instance of a Proof of Work block and the received block needs to have
-     * a bigger difficulty than its parent next difficulty and a bigger total difficulty compared to
-     * the current block.
-     *
-     * @param receivedBlock the received block
-     * @param currentBlock  the current block
-     * @return true if block is valid false otherwise
+     * PBFT 当前只做最小类型检查，具体投票合法性由 PBFTEnd 的阶段逻辑保证。
      */
     @Override
     public boolean isReceivedBlockValid(Block receivedBlock, Block currentBlock) {
@@ -41,7 +35,7 @@ public class PBFT extends AbstractConsensusAlgo {
         PBFTBlock receivedBlockParent = receivedBlockHeight == 0 ? null :
                 (PBFTBlock) receivedBlock.getBlockWithHeight(receivedBlockHeight - 1);
 
-        //TODO - dangerous to split due to short circuit operators being used, refactor?
+        // TODO 当前保留原仿真器的宽松验证语义，后续可补父链/高度检查。
         return (
                 receivedBlockHeight == 0 || true //新块难度需要合规
         ) && (
@@ -51,6 +45,6 @@ public class PBFT extends AbstractConsensusAlgo {
 
     @Override
     public PBFTBlock genesisBlock() {
-        return PBFTBlock.genesisBlock(((ElectEnd)this.getSelfNode()));
+        return PBFTBlock.genesisBlock(((PBFTEnd) this.getSelfNode()));
     }
 }

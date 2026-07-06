@@ -1308,7 +1308,7 @@ public class SMR3SchedulingNoQueue {
 	public static void EndGreedyRPP(int SendNodeID, int Priority){
 		if(!GreedyToSendList.isEmpty()) {
 			int NodeID = GreedyToSendList.remove(0);
-			if(SendNodeID == L && DetectNodeID == -1 && !((ElectEnd) NODE_MAP.get(NodeID)).CandidateFlag){//选中节点
+			if(SendNodeID == L && DetectNodeID == -1 && !((ElectEnd) NODE_MAP.get(NodeID)).isCandidateNode()){//选中节点
 				DetectNodeID = NodeID;
 			}
 			int priority = currentSolution_ForSchedule.MessageList.get(SendNodeID).indexOf(NodeID);

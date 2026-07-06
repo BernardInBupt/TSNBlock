@@ -16,14 +16,15 @@
 
 package TSNBlock.node.structure;
 
-import TSNBlock.node.node.ElectEnd;
+import TSNBlock.node.node.PBFTEnd;
 
 import java.util.Set;
 
 import static TSNBlock.simulator.Main.GENESIS_SIZE;
 
 /**
- * The type Proof of work GhostBlock.
+ * PBFT 区块结构。
+ * 区块由 PBFTEnd 提案，随后通过 pre-prepare/prepare/commit 三阶段确认。
  */
 public class PBFTBlock extends Block {
   /**
@@ -32,27 +33,23 @@ public class PBFTBlock extends Block {
   private final PBFTBlock parent;
 
   /**
-   * Instantiates a new Proof of work PoWGhostBlock.
+   * Instantiates a new PBFT block.
    * @param parent     the parent
    * @param proposer     the minter
    * @param time       the time
    * @param size       the Block size
    * @param Txns the Transactions
    */
-  public PBFTBlock(PBFTBlock parent, ElectEnd proposer, long time, long size, Set<Transaction> Txns) {
+  public PBFTBlock(PBFTBlock parent, PBFTEnd proposer, long time, long size, Set<Transaction> Txns) {
     super(parent, proposer, size, time);
     this.parent = parent;
   }
 
 
   /**
-   * Generates the genesis block, gets the total mining power and adjusts the difficulty of the
-   * next block accordingly.
-   * @override
-   * @param proposer the proposer
-   * @return the genesis block
+   * Generates the PBFT genesis block.
    */
-  public static PBFTBlock genesisBlock(ElectEnd proposer) {
+  public static PBFTBlock genesisBlock(PBFTEnd proposer) {
     return new PBFTBlock(null, proposer, 0, GENESIS_SIZE, null);
   }
 

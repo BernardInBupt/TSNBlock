@@ -143,9 +143,17 @@ public class Timer {
       }
       currentTime = currentScheduledTask.getScheduledTime();// 先走时间再执行任务
       // System.out.println("RunTask:" + currentTask + "\tscheduledTime:" + currentTime);
-      if(ENABLE_RUNTASK_DEBUGGERLOG)
-        if((currentTask instanceof PBFTVoteBlockTask))
-          DEBUGGER_TEXT_FILE.println("RunTask:" + currentTask + "\tscheduledTime:" + currentTime + "Phase:"+((PBFTVoteBlockTask) currentTask).getPhase()+ "selfNode:" + currentTask.getSelfNode().getNodeID());
+      if (ENABLE_RUNTASK_DEBUGGERLOG && currentTask instanceof ConsensusMessageTask) {
+        // 共识消息日志只读取协议中立字段，避免 Timer 依赖 PBFT 具体任务类型。
+        ConsensusMessageTask consensusMessageTask = (ConsensusMessageTask) currentTask;
+        DEBUGGER_TEXT_FILE.println(
+                "RunTask:" + currentTask
+                        + "\tscheduledTime:" + currentTime
+                        + "\tprotocol:" + consensusMessageTask.getProtocolName()
+                        + "\troundOrView:" + consensusMessageTask.getRoundOrView()
+                        + "\tselfNode:" + currentTask.getSelfNode().getNodeID()
+        );
+      }
       // Remove the task from the mapping of all tasks
       taskMap.remove(currentTask, currentScheduledTask);
       // Execute
@@ -222,8 +230,18 @@ public class Timer {
     }
     ScheduledTask scheduledTask = new ScheduledTask(task, time);
     // if(ENABLE_PUTTASK_DEBUGGERLOG)DEBUGGER_TEXT_FILE.println("PutTask:" + task.hashCode()  + " TASKMAP：" + taskMap.size());
-    if(task instanceof PBFTVoteBlockTask){
-      if(ENABLE_PUTTASK_DEBUGGERLOG)DEBUGGER_TEXT_FILE.println("PutTask:" + task +" Phase:"+ ((PBFTVoteBlockTask) task).getPhase()+ "selfNode:" + task.getSelfNode().getNodeID() + "\tTime:" + time + "\tCurrentTime:" + getCurrentTime() + "\tscheduledTime:" + scheduledTask.scheduledTime);
+    if (task instanceof ConsensusMessageTask) {
+      // proposal/vote 等共识消息共享同一套调度日志格式。
+      ConsensusMessageTask consensusMessageTask = (ConsensusMessageTask) task;
+      if(ENABLE_PUTTASK_DEBUGGERLOG)DEBUGGER_TEXT_FILE.println(
+              "PutTask:" + task
+                      + " protocol:" + consensusMessageTask.getProtocolName()
+                      + " roundOrView:" + consensusMessageTask.getRoundOrView()
+                      + " selfNode:" + task.getSelfNode().getNodeID()
+                      + "\tTime:" + time
+                      + "\tCurrentTime:" + getCurrentTime()
+                      + "\tscheduledTime:" + scheduledTask.scheduledTime
+      );
     }
     taskMap.put(task, scheduledTask);
     taskQueue.add(scheduledTask);

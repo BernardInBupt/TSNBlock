@@ -11,7 +11,7 @@ TARGET_NODE = 50
 BIN_WIDTH = 100
 CON_FILE = 'data/E1/BlockConsensus1.txt'
 PRE_FILE = 'data/E1/ConsensusPRE1.txt'
-TITLES = ['No-Sched', 'SHSTA', 'RPP-STA', 'RPP-SHSTA']
+TITLES = ['No-Sched', 'SHSTA', 'RPP-PBFT*', 'RPP-SHSTA']
 MODES = ['Mode1', 'Mode2', 'Mode3', 'Mode4']
 
 

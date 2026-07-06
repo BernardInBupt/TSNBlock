@@ -105,12 +105,12 @@ public class PBFTCoreTable extends EndRoutingTable {
           LSP TS_LSP = null;
           LSP HBW_LSP = null;
 
-          if(((ElectEnd) this.selfNode).CandidateFlag&&!(((ElectEnd) node).CandidateFlag)){
+          if(((ElectEnd) this.selfNode).isCandidateNode() && !((ElectEnd) node).isCandidateNode()){
             // 候选网到内网(1,KeyLAN_PairLAN)
             TS_LSP = LSP_TS.get(1);
             HBW_LSP = LSP_HBW.get(1);
           }
-          if(!((ElectEnd) this.selfNode).CandidateFlag&&(((ElectEnd) node).CandidateFlag)){
+          if(!((ElectEnd) this.selfNode).isCandidateNode() && ((ElectEnd) node).isCandidateNode()){
             // 内网到候选网(2,PairLAN_KeyLAN)
             TS_LSP = LSP_TS.get(2);
             HBW_LSP = LSP_HBW.get(2);

@@ -19,32 +19,31 @@ package TSNBlock.node.task;
 import TSNBlock.node.routing.SP;
 import TSNBlock.node.routing.SPLabel;
 import TSNBlock.node.structure.Block;
-import TSNBlock.node.node.ElectEnd;
+import TSNBlock.node.node.PBFTEnd;
 
 import static TSNBlock.settings.SimulationConfiguration.*;
 
 /**
- * The type Mining task.
+ * PBFT 区块投票任务。
+ * pre-prepare/prepare/commit 三个阶段都通过该任务携带区块在网络中传播。
  */
 public class PBFTVoteBlockTask extends PBFTVoteTask {
   public Block getBlock() {
     return block;
   }
 
-  /**
-   * The {@link Block} that is sent.
-   */
+  // 实际传播和计票的区块对象。
   private final Block block;
 
   /**
-   * Instantiates a new Mining task.
+   * Instantiates a new PBFT block vote task.
    *
    * @param from
    * @param to
    * @param block       the parent
    * @param processDuration       the process Duration
    */
-  public PBFTVoteBlockTask(ElectEnd from, ElectEnd to, int Payload, Block block, Integer processDuration, Integer phase, long RaiseTime, SP PeerSP, SPLabel AllocatedSPLabel) {
+  public PBFTVoteBlockTask(PBFTEnd from, PBFTEnd to, int Payload, Block block, Integer processDuration, Integer phase, long RaiseTime, SP PeerSP, SPLabel AllocatedSPLabel) {
     super(from, to, Payload, block, processDuration, phase, RaiseTime, AllocatedSPLabel, PeerSP);
     this.block = block;
 

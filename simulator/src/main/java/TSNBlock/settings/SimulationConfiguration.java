@@ -96,6 +96,8 @@ public class SimulationConfiguration {
     public static final boolean VALIDBOOST = true;
     public static final boolean GIVEINNOTCOMPLAIN = true;//true as default,case not chaos
     public static final boolean INSISTNOTPROUD = true;//true as default,case not chaos
+	public static final boolean HEIGHTEVERYNODE = false;//true as default,case not chaos
+
     //TODO adopt AllUncle
     public static final boolean GHOSTRELAYINV = false;//false as default,RELAY cost more resource
 
@@ -103,6 +105,7 @@ public class SimulationConfiguration {
      *
      */
     public static final boolean ENABLE_DEBBUGER_LOG = false;//DEBBUGER_LOG 全局 debbuger日志
+	public static final boolean ENABLE_HOTSTUFF_LOG = true;// HotStuff leader commit height log
 	public static final boolean ENABLE_CRWND_LOG = false;//停止CRWND更新
     public static boolean ENABLE_CONGESTION_WARNING = false;// 拥塞警告
     public static boolean ENABLE_RUNTASK_DEBUGGERLOG = false;// 执行任务
@@ -186,9 +189,11 @@ public class SimulationConfiguration {
      */
     // public static final String ALGO = "TSNBlock.node.consensus.ProofOfWork";
     // public static final String ALGO = "TSNBlock.node.consensus.ProofOfWorkEth";
-    public static final String ALGO = "TSNBlock.node.consensus.PBFT";
+    // public static final String ALGO = "TSNBlock.node.consensus.PBFT";
+    public static final String ALGO = "TSNBlock.node.consensus.HotStuff";
+
     static {
-        if(ALGO.equals("TSNBlock.node.consensus.PBFT")) {
+        if(ALGO.equals("TSNBlock.node.consensus.PBFT") || ALGO.equals("TSNBlock.node.consensus.HotStuff")) {
             TABLE = "TSNBlock.node.routing.PBFTCoreTable";
         }
         else{
@@ -204,8 +209,8 @@ public class SimulationConfiguration {
     public static final int TS_LSP_ReceiverPort = 8081;// 低时延路径的接收端口过滤规则
     public static final int HBW_LSP_ReceiverPort = 8082;// 高带宽路径的接收端口过滤规则
     public static final int CWND_DEFAULT = 100;// 高带宽路径的接收端口过滤规则
-    // public static final String Network_Topology = "Dense";// 网络拓扑模式 普通 和 MPLS
-    public static final String Network_Topology = "MPLS";// 网络拓扑模式 普通 和 MPLS
+    public static final String Network_Topology = "Dense";// 网络拓扑模式 普通 和 MPLS
+    // public static final String Network_Topology = "MPLS";// 网络拓扑模式 普通 和 MPLS
     public static final int MPTCP_Start_Port = 8080;// 8080-1 8081-2 Port-Priority
 
     public static final String DNNETDEV = "TSNBlock.node.node.DNNetDev";// DNNetDev
@@ -261,7 +266,7 @@ public class SimulationConfiguration {
     public static final long BLOCK_SIZE = 1048576;//535000;//6110;//8000;
     // 535000;//0.5MB  //10485760 10MB //1048576 1MB // 314573;//0.5MB
 //    public static final int DATA_SIZE_PP = 1024*1024;//1MB
-    public static final int DATA_SIZE_PP = 70*1460;//100KB 700*1500;//1MB
+    public static final int DATA_SIZE_PP = 70*1460;//100KB 700*1500;//1MB // 70*1460  100KB
     public static final int DATA_SIZE_P = 1*1024;//1KB
     public static final int DATA_SIZE_C = 1*1024;//1KB
     // 置信区间

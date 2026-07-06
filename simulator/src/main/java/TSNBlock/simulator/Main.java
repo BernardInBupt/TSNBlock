@@ -307,12 +307,12 @@ public class Main {
      * The entry point.
      */
     public static void main(String[] args) throws IOException, InterruptedException {
-        // ExperimentZero();
+        ExperimentZero();
 		// ExperimentOne(50);
 		// ExperimentTwo(50);
 		// PackageMemoryScanner.scanPackageMemory("TSNBlock");
 		// ExperimentThree(50);
-		ExperimentFour(30);
+		// ExperimentFour(30);
 
 	}
 	// 时间太久
@@ -389,7 +389,10 @@ public class Main {
             switch (ALGO){
                 case "TSNBlock.node.consensus.ProofOfWork":((MiningEnd) getSimulatedEnds().get(0)).genesisBlock();break;
                 case "TSNBlock.node.consensus.ProofOfWorkEth":((MiningEnd) getSimulatedEnds().get(0)).genesisBlock();break;
-                case "TSNBlock.node.consensus.PBFT":((ElectEnd) getSimulatedEnds().get(0)).genesisBlock();break;
+                case "TSNBlock.node.consensus.PBFT":
+                case "TSNBlock.node.consensus.HotStuff":
+                    ((ElectEnd) getSimulatedEnds().get(0)).genesisBlock();
+                    break;
             }
             // Iterate over tasks and handler
             try {
@@ -409,15 +412,8 @@ public class Main {
                         // TODO use constants here
 
                         IsMaxChain = ((task.getParent().getHeight() + 1) == currentBlockHeight);
-                        if (!QUIET) {
-                            if (VERBOSE) {
-                                DEBUGGER_TEXT_FILE.println(IsMaxChain + "\tNowHeight:" + (task.getParent().getHeight() + 1) + "\tcurrentBlockHeight:" + currentBlockHeight + "\tParentBlock:" + task.getParent().getId());
-                            } else {
-                                if (currentBlockHeight % 100 == 0 || currentBlockHeight == 2) {
-                                    writeGraph(currentBlockHeight);
-                                    DEBUGGER_TEXT_FILE.println(IsMaxChain + "\tNowHeight:" + (task.getParent().getHeight() + 1) + "\tcurrentBlockHeight:" + currentBlockHeight + "\tParentBlock:" + task.getParent().getId());
-                                }
-                            }
+                        if (HEIGHTEVERYNODE) {
+							System.out.println(IsMaxChain + "\tNowHeight:" + (task.getParent().getHeight() + 1) + "\tcurrentBlockHeight:" + currentBlockHeight + "\tParentBlock:" + task.getParent().getId());
                         }
                     }
                     // Execute task
@@ -438,7 +434,22 @@ public class Main {
      * 建立交换网络
      * @param numNodes the num nodes
      */
-    public static void constructPBFTNetworkWithAllNodes(int numNodes) {
+    private static ElectEnd createElectEnd(int nodeID, int numConnection, int regionID, boolean candidateFlag) {
+        // BFT 类算法统一从这里实例化终端节点，避免构网逻辑散落 PBFT/HotStuff 分支。
+        if (ALGO.equals("TSNBlock.node.consensus.PBFT")) {
+            return new PBFTEnd(nodeID, numConnection, regionID, TABLE, ALGO, candidateFlag);
+        }
+        if (ALGO.equals("TSNBlock.node.consensus.HotStuff")) {
+            // 第一版 HotStuff 不复用 PBFT 的 phase 调度表，启动时直接 fail-fast。
+            if (MESSAGESCHEDULEDMODE) {
+                throw new IllegalStateException("HotStuff first version does not support MESSAGESCHEDULEDMODE");
+            }
+            return new HotStuffEnd(nodeID, numConnection, regionID, TABLE, ALGO, candidateFlag);
+        }
+        throw new IllegalStateException("Unsupported elect-node consensus algorithm: " + ALGO);
+    }
+
+    public static void constructConsensusNetworkWithAllNodes(int numNodes) {
 
         // Random distribution of nodes per region
         List<Integer> regionSizeList = generateRegions(REGIONSIZE_DISTRIBUTION, numNodes, true);
@@ -466,7 +477,8 @@ public class Main {
             if(id<=NUM_OF_CANDIDATE) { // 设置数的候选节点
                 CandidateFlag = true;
             }
-            ElectEnd end = new ElectEnd(id, numNodes-1 , regionID, TABLE, ALGO, CandidateFlag);
+            // createElectEnd 根据 ALGO 返回 PBFTEnd 或 HotStuffEnd，上层只依赖 ElectEnd 抽象。
+            ElectEnd end = createElectEnd(id, numNodes-1 , regionID, CandidateFlag);
             regionSizeList.set(0, regionSizeList.get(0)-1);
 
             // Add the node to the list of simulated nodes
@@ -527,6 +539,10 @@ public class Main {
         // 初始化排队时间Map
         messageScheduled_reset(messageScheduled);
 
+    }
+
+    public static void constructPBFTNetworkWithAllNodes(int numNodes) {
+        constructConsensusNetworkWithAllNodes(numNodes);
     }
 
 
@@ -610,7 +626,7 @@ public class Main {
 		OutFileInitial(BitcoinMode);// 是否采用非确定性共识，仿真生成的文件不一样
 		boolean OnceFlag = true;// 一次性标签
 		while(OnceFlag && NUM_OF_NODES<=100){// 从最小个节点数模拟到最大个节点数
-			OnceFlag = false;
+			OnceFlag = false;// 只有一轮
 			SimulationEpoch = 1;
 			while(SimulationEpoch <= TotalSimulationEpoch){
 				long start = System.currentTimeMillis();

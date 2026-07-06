@@ -119,7 +119,7 @@ result_df.to_csv('data/E2/Predicted_Summary.csv', index=False)
 print("解析成功！提取的预测数据如下：")
 print(result_df)
 # 处理文件并绘制图表
-titles = ['RPP-STA', 'RPP-SHSTA']
+titles = ['RPP-PBFT*', 'RPP-SHSTA']
 colors = ['black', 'red']
 linestyles = ['-', '-']
 labels = ['Mean', 'CD']

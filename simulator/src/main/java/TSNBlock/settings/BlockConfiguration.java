@@ -16,6 +16,7 @@ public class BlockConfiguration {
         genesisSizeConf.put("BITCOIN", 160L);
         genesisSizeConf.put("TSNBlock.node.consensus.ProofOfWorkEth", 160L);
         genesisSizeConf.put("TSNBlock.node.consensus.PBFT", 160L);
+        genesisSizeConf.put("TSNBlock.node.consensus.HotStuff", 160L);
     }
 
 }

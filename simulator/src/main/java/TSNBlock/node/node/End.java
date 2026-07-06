@@ -18,7 +18,7 @@ import java.util.stream.IntStream;
 
 import static TSNBlock.math.RealTimeCwndChart.updateChart;
 import static TSNBlock.math.ScheduleAlgorithms.SMR3SchedulingNoQueue.DetectNodeID;
-import static TSNBlock.node.node.ElectEnd.AddOverTimeTimes;
+import static TSNBlock.node.node.ElectEnd.addOverTimeTimes;
 import static TSNBlock.settings.SimulationConfiguration.*;
 import static TSNBlock.simulator.Main.*;
 import static TSNBlock.simulator.Timer.*;
@@ -203,15 +203,22 @@ public abstract class End extends Node {
 		//顺利发送
 		if(getCurrentTime() > AllocatedTime){
 			AllocatedTime = getCurrentTime();
-			if(((PBFTVoteBlockTask) messageTask).getPhase()!=1){
-				if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("Warn Time-Travel Phase:"+ ((PBFTVoteBlockTask) messageTask).getPhase() + "Node:" + this.nodeID + "EndSend  PBFTVoteBlockTask at" + AllocatedTime + "\tCurrentTime:" + getCurrentTime() + "\tMessage:"+messageTask);
+            if (messageTask instanceof PBFTVoteTask) {
+                // PBFT phase 调度测量只对 PBFTVoteTask 有意义，HotStuff 消息不进入这套 phase 表。
+                PBFTVoteTask pbftVoteTask = (PBFTVoteTask) messageTask;
+                if (pbftVoteTask.getPhase() != 1) {
+				    if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("Warn Time-Travel Phase:"+ pbftVoteTask.getPhase() + "Node:" + this.nodeID + "EndSend  PBFTVoteBlockTask at" + AllocatedTime + "\tCurrentTime:" + getCurrentTime() + "\tMessage:"+messageTask);
+                }
 				if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.flush();
 				if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.flush();
 			}
 		}
 		if(EndAvailableTransmissionTime.get(Priority) > AllocatedTime){
-			if(((PBFTVoteBlockTask) messageTask).getPhase()!=1){
-				if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("Warn Time-OverTime Phase:"+ ((PBFTVoteBlockTask) messageTask).getPhase() + "Node:" + this.nodeID + "EndSend  PBFTVoteBlockTask at" + AllocatedTime + "\tCurrentTime:" + getCurrentTime() + "\tMessage:"+messageTask);
+            if (messageTask instanceof PBFTVoteTask) {
+                PBFTVoteTask pbftVoteTask = (PBFTVoteTask) messageTask;
+                if (pbftVoteTask.getPhase() != 1) {
+				    if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.println("Warn Time-OverTime Phase:"+ pbftVoteTask.getPhase() + "Node:" + this.nodeID + "EndSend  PBFTVoteBlockTask at" + AllocatedTime + "\tCurrentTime:" + getCurrentTime() + "\tMessage:"+messageTask);
+                }
 				if(ENABLE_HOP_MEASURE)DEBUGGER_TEXT_FILE.flush();
 				if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.flush();
 			}
@@ -342,18 +349,20 @@ public abstract class End extends Node {
 			updateChart(TS_CWND, HBW_CWND, TS_RWND, HBW_RWND);
 		}
         messageTask.EndSendMessage(AllocatedTime, TransmissionDelay, RTOFlag);
-        if(ENABLE_HOP_MEASURE){
-            int ScheduledTime = messageScheduled.get(((PBFTVoteBlockTask) messageTask).getPhase()).get(messageTask.getFrom().getNodeID()).get(messageTask.getTo().getNodeID()).
+        if(ENABLE_HOP_MEASURE && messageTask instanceof PBFTVoteTask){
+            // 这里仍是 PBFT 专用 hop measure，HotStuff 的 view 消息只走通用传输流程。
+            PBFTVoteTask pbftVoteTask = (PBFTVoteTask) messageTask;
+            int ScheduledTime = messageScheduled.get(pbftVoteTask.getPhase()).get(messageTask.getFrom().getNodeID()).get(messageTask.getTo().getNodeID()).
                     get(this.nodeID);
-            if(ScheduledTime < (getCurrentTime() - ((PBFTVoteBlockTask) messageTask).RaiseTime) &&  messageTask.FragmentNo == 1){
-                if(((PBFTVoteBlockTask) messageTask).getPhase()!=1){
-                    HOPMEASURE_TEXT_FILE.println("Warn Time-OverTime Phase:"+ ((PBFTVoteBlockTask) messageTask).getPhase() + "Node:" + this.nodeID + "EndSend  PBFTVoteBlockTask at" + ScheduledTime + "\tCurrentTime:" + getCurrentTime() + "\tMessage:"+messageTask);
-                    AddOverTimeTimes() ;
+            if(ScheduledTime < (getCurrentTime() - pbftVoteTask.RaiseTime) &&  messageTask.FragmentNo == 1){
+                if(pbftVoteTask.getPhase()!=1){
+                    HOPMEASURE_TEXT_FILE.println("Warn Time-OverTime Phase:"+ pbftVoteTask.getPhase() + "Node:" + this.nodeID + "EndSend  PBFTVoteBlockTask at" + ScheduledTime + "\tCurrentTime:" + getCurrentTime() + "\tMessage:"+messageTask);
+                    addOverTimeTimes();
                     DEBUGGER_TEXT_FILE.flush();
                     HOPMEASURE_TEXT_FILE.flush();
                 }
             }else{
-                HOPMEASURE_TEXT_FILE.println("EndSend Phase:"+ ((PBFTVoteBlockTask) messageTask).getPhase()+ " Message:" +messageTask + "EndSend  PBFTVoteBlockTask at" + ScheduledTime + "Send StartTime Is" + messageTask.StartTime + " No:" + messageTask.FragmentNo);
+                HOPMEASURE_TEXT_FILE.println("EndSend Phase:"+ pbftVoteTask.getPhase()+ " Message:" +messageTask + "EndSend  PBFTVoteBlockTask at" + ScheduledTime + "Send StartTime Is" + messageTask.StartTime + " No:" + messageTask.FragmentNo);
             }
         }
         if(!SendedMessages.contains(messageTask)){
@@ -369,7 +378,7 @@ public abstract class End extends Node {
      */
     public void receiveDataFragment(AbstractMessageTask messageTask) {
         if(DeBug_SET){
-            if(messageTask.from.getNodeID()==1 && ((PBFTVoteBlockTask)messageTask).getPhase() == 1){
+            if(messageTask instanceof PBFTVoteBlockTask && messageTask.from.getNodeID()==1 && ((PBFTVoteBlockTask)messageTask).getPhase() == 1){
                 DebugSetMap.get(5).get(messageTask.to.getNodeID()).add(messageTask.FragmentNo);
             }
         }

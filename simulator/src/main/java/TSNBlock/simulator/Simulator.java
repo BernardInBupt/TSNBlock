@@ -19,6 +19,7 @@ package TSNBlock.simulator;
 import TSNBlock.node.node.End;
 import TSNBlock.node.node.NetDev;
 import TSNBlock.node.node.Node;
+import TSNBlock.node.node.OuterEnd;
 import TSNBlock.node.structure.Block;
 
 import java.util.*;
@@ -42,6 +43,7 @@ public class Simulator {
    */
   public static final ArrayList<Node> SIMULATED_NODES = new ArrayList<>();//抽象类不能实例化，但是可以作为对象数组的元素
   public static final ArrayList<End> SIMULATED_ENDS = new ArrayList<>();
+  public static final ArrayList<OuterEnd> SIMULATED_OUTER_ENDS = new ArrayList<>();
   public static final ArrayList<NetDev> SIMULATED_NET_DEVS = new ArrayList<>();
   // public static final Map<Integer,Node> SIMULATED_NODES_MAP = new HashMap<>();//请用NODE_MAP
 
@@ -80,6 +82,9 @@ public class Simulator {
    */
   public static ArrayList<End> getSimulatedEnds() {
     return SIMULATED_ENDS;
+  }
+  public static ArrayList<OuterEnd> getSimulatedOuterEnds() {
+    return SIMULATED_OUTER_ENDS;
   }
   public static ArrayList<Node> getSimulatedNodes() {
     return SIMULATED_NODES;
@@ -122,6 +127,10 @@ public class Simulator {
   public static void addEnd(End end) {
     SIMULATED_ENDS.add(end);
     addNode(end);
+  }
+  public static void addOuterEnd(OuterEnd outerEnd) {
+    SIMULATED_OUTER_ENDS.add(outerEnd);
+    addNode(outerEnd);
   }
 
   /**
@@ -174,7 +183,9 @@ public class Simulator {
   public static void clearNode() {
     SIMULATED_NODES.clear();
     SIMULATED_ENDS.clear();
+    SIMULATED_OUTER_ENDS.clear();
     SIMULATED_NET_DEVS.clear();
+    resetObservedBlockState();
     // SIMULATED_NODES_MAP.clear();
     NODE_MAP.clear();
   }
@@ -219,6 +230,16 @@ public class Simulator {
    */
   private static final ArrayList<LinkedHashMap<Integer, Long>> observedPropagations =
           new ArrayList<>();
+
+  /**
+   * 清空传播观测缓存。
+   * 这些缓存用于记录“某个区块在本轮仿真里被哪些节点观察到以及耗时多久”，
+   * 如果 epoch 重启时不一起清空，就会把上一轮的区块对象和传播统计残留到下一轮。
+   */
+  public static void resetObservedBlockState() {
+    observedBlocks.clear();
+    observedPropagations.clear();
+  }
 
   /**
    * 记录区块抵达节点的传播时间
@@ -384,7 +405,7 @@ public class Simulator {
     STATIC_JSON_FILE.print("\"ENABLE_INPUTPORT_CONGESTION\":" + ENABLE_INPUTPORT_CONGESTION + ",\n");
     // BlockChain
     STATIC_JSON_FILE.print("\"NUM_OF_NODES\":" + NUM_OF_NODES + ",\n");
-    STATIC_JSON_FILE.print("\"END_BLOCK_HEIGHT\":" + END_BLOCK_HEIGHT + ",\n");
+    STATIC_JSON_FILE.print("\"BLOCK_STOP_HEIGHT\":" + BLOCK_STOP_HEIGHT + ",\n");
     STATIC_JSON_FILE.print("\"BLOCK_SIZE\":" + BLOCK_SIZE + ",\n");
     STATIC_JSON_FILE.print("\"DATA_SIZE_PP\":" + DATA_SIZE_PP + ",\n");
     STATIC_JSON_FILE.print("\"DATA_SIZE_P\":" + DATA_SIZE_P + ",\n");

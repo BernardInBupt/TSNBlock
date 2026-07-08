@@ -26,8 +26,8 @@ TSNBlock 主要做三件事：
 
 ## 当前代码状态
 
-- 默认共识算法是 `PBFT`。
-  - `SimulationConfiguration.ALGO = "TSNBlock.node.consensus.PBFT"`
+- 默认共识算法当前已切到 `ISSHotStuff`，用于直接运行 100 节点、60 分钟截止的 WAN BFT 长实验。
+  - `SimulationConfiguration.ALGO = "TSNBlock.node.consensus.ISSHotStuff"`
   - `BitcoinMode = false`
   - `PBFTMode = true`
 - 共识终端节点已经分层为：
@@ -35,7 +35,7 @@ TSNBlock 主要做三件事：
   - `PBFTEnd`：当前 PBFT 主实现
   - `HotStuffEnd`：Chain HotStuff 首版实现
 - 默认网络拓扑和实验逻辑更偏向 PBFT + 调度 + 确定性网络的联合评估。
-- `Main.main()` 当前默认执行的是 `ExperimentFour(30)`，也就是以 30 个节点为基础的模拟退火/调度实验，而不是最基础的整网传播实验。
+- `Main.main()` 当前默认执行的是 `ExperimentZero()`，也就是当前配置对应协议的 100 节点 BFT 长实验入口。
 - PPO / RL 接口代码已接入，但端到端流程尚未完全打通。
 
 ## 核心代码结构
@@ -99,7 +99,10 @@ TSNBlock 主要做三件事：
 `TSNBlock.simulator.Main` 中已经写了多组实验函数：
 
 - `ExperimentZero()`
-  - 较老的主流程，包含多轮 epoch、日志输出以及早期 RL 集成尝试。
+  - 当前默认实验入口，已经合并原先的 100 节点 HotStuff 长实验逻辑，并扩展为 HotStuff / ISSHotStuff 共用的 100 节点 BFT 长实验入口。
+  - 只跑 1 个 epoch，不再弹出实时图表窗口，默认走命令行/日志路径。
+  - 运行前会临时把节点数设置为 `100`，并把背景流量数、区块链交易流量数同步到 `100`；实验结束后再恢复原配置。
+  - epoch 级重置现在会同时清空节点内区块/交易状态、传播观测缓存，以及 `Block` / `Transaction` 的静态编号计数器，因此后续若重新开启多 epoch，也会从 `Block:0`、`Txn:0` 真正重新开始。
 - `ExperimentOne(int numNodes)`
   - 在固定节点数下比较 4 种模式的区块共识时间及预测值。
 - `ExperimentTwo(int epochNodes)`
@@ -112,7 +115,7 @@ TSNBlock 主要做三件事：
 当前 `main()` 默认只打开了：
 
 ```java
-ExperimentFour(30);
+ExperimentZero();
 ```
 
 如果要切换实验，需要直接修改 `simulator/src/main/java/TSNBlock/simulator/Main.java` 中 `main()` 里注释/取消注释的入口。
@@ -139,8 +142,17 @@ ExperimentFour(30);
   - 处理实验 2 的节点规模变化结果，输出汇总表并绘图。
 - `P2E3.py`
   - 处理实验 3 的重传率/损失值曲线。
+- `BackgroundTrafficPoissonMean.py`
+  - 读取 `SimulationConfiguration.java` 当前有效的背景流量配置，绘制背景流量泊松流均值 `lambda(t)` 的时间分布图。
+- `TxnCountOverTime.py`
+  - 读取 `HotStuffCommitSummary*.csv`，输出可复用到 HotStuff / ISSHotStuff 的峰值响应诊断图：
+  - 单块 `TxnCount` 散点
+  - 10 个等宽时间区间的平均 `TxnCount`
+  - 10 个等宽时间区间的出块速率 `blocks / second`
+  - 10 个等宽时间区间里的理论交易到达速率与实际提交吞吐 `tx / second` 对比
+  - 主入口已统一改为 `TxnCountOverTime.py`；`HotStuffTxnCountOverTime.py` 仍保留为兼容包装入口。
 
-这些脚本普遍假定你已经整理好了对应的实验输出目录，并且默认使用 `matplotlib` 的 `TkAgg` 后端。
+这些脚本普遍假定你已经整理好了对应的实验输出目录，并且默认使用 `matplotlib` 的 `Agg` 后端直接保存图片，不依赖 `TkAgg` 弹窗。
 
 ## 环境要求
 
@@ -259,6 +271,102 @@ cd simulator
 ./gradlew installDist
 java -cp "build/install/simulator/lib/*" com.yourcompany.rl.RLEnvironmentServer
 ```
+
+### 3. 从仓库根目录运行背景流量泊松均值可视化脚本
+
+在 Windows `cmd` 中，如果当前工作目录就是本工程根目录 `TSNBlock`，可以直接运行：
+
+```cmd
+python PBFToverDN_Visualization\BackgroundTrafficPoissonMean.py
+```
+
+该脚本会读取 `simulator/src/main/java/TSNBlock/settings/SimulationConfiguration.java` 当前生效的背景流量配置，
+并把图片保存到：
+
+```text
+PBFToverDN_Visualization\output\BackgroundTrafficPoissonMean.png
+```
+
+不需要先 `cd PBFToverDN_Visualization`。如果本机没有把 `python` 加入 `PATH`，可改用：
+
+```cmd
+py -3 PBFToverDN_Visualization\BackgroundTrafficPoissonMean.py
+```
+
+### 4. 从仓库根目录运行 HotStuff / ISSHotStuff 峰值响应诊断图脚本
+
+HotStuff 或 ISSHotStuff 仿真运行后，会额外输出一个 `HotStuffCommitSummary*.csv`，
+其中只保留 `Height,Time,TxnCount` 三列，便于后处理。该脚本会在一张图里同时展示：
+
+- 单块 `TxnCount` 散点
+- 10 个等宽时间区间的平均 `TxnCount`
+- 10 个等宽时间区间的出块速率
+- 10 个等宽时间区间里的理论交易到达速率与实际提交吞吐对比
+
+如果本轮实验像 `ExperimentZero()` 一样在运行时临时放大了节点数和交易流数量，
+脚本会优先结合同轮 `static*.json` / `DEBUGGER*.txt` 输出恢复“有效实验规模”，
+避免只按源码默认值估算理论交易到达速率，并会自动识别本轮协议是 HotStuff 还是 ISSHotStuff。
+
+对于 ISSHotStuff，这里的 `Height` 列语义不是 segment 局部链高，而是“连续交付到全局日志前缀的 sequence number”，
+这样可以和 HotStuff 的单链提交高度保持尽量一致的后处理语义。
+
+如果当前工作目录就是本工程根目录 `TSNBlock`，可以直接运行：
+
+```cmd
+python PBFToverDN_Visualization\TxnCountOverTime.py
+```
+
+该脚本会自动搜索仓库里最新的 `HotStuffCommitSummary*.csv`，并把图片保存到：
+
+```text
+PBFToverDN_Visualization\output\TxnCountOverTime.png
+```
+
+如果你想显式指定输入文件，也可以这样运行：
+
+```cmd
+python PBFToverDN_Visualization\TxnCountOverTime.py simulator\build\classes\java\main\HotStuffCommitSummary1.csv
+```
+
+## BFT 实验截止条件配置
+
+当前 PBFT、HotStuff、ISSHotStuff 共用一套可配置的实验截止条件，配置位置在：
+
+```text
+simulator/src/main/java/TSNBlock/settings/SimulationConfiguration.java
+```
+
+相关字段如下：
+
+- `ENABLE_BFT_STOP_BY_TIME`
+  - 是否启用“按仿真时间停止”。
+- `ENABLE_BFT_STOP_BY_HEIGHT`
+  - 是否启用“按区块高度停止”。
+- `BFT_STOP_TIME`
+  - 时间截止值，单位与仿真器一致，当前默认 `60L * 60 * 1000 * 1000`，也就是 60 分钟的微秒级仿真时间。
+- `BLOCK_STOP_HEIGHT`
+  - 统一的区块高度截止值，当前默认 `1000`。
+
+三种合法组合如下：
+
+- `ENABLE_BFT_STOP_BY_TIME = true` 且 `ENABLE_BFT_STOP_BY_HEIGHT = true`
+  - 表示“时间或高度任一满足就停止”。
+- `ENABLE_BFT_STOP_BY_TIME = true` 且 `ENABLE_BFT_STOP_BY_HEIGHT = false`
+  - 表示只按时间停止。
+- `ENABLE_BFT_STOP_BY_TIME = false` 且 `ENABLE_BFT_STOP_BY_HEIGHT = true`
+  - 表示只按高度停止。
+
+下面这种组合是非法的：
+
+- `ENABLE_BFT_STOP_BY_TIME = false` 且 `ENABLE_BFT_STOP_BY_HEIGHT = false`
+  - 启动 BFT 实验时会直接报错并拒绝运行，避免实验没有明确上限。
+
+说明：
+
+- 这里的停止语义是 **OR**，不是 **AND**。
+- “按高度停止”使用的是“任一共识节点本地已提交高度达到 `BLOCK_STOP_HEIGHT`”这一判定。
+- 关闭“按高度停止”后，协议层也不会再继续把 `BLOCK_STOP_HEIGHT` 当作永远启用的硬编码提案上限，因此 HotStuff / PBFT / ISSHotStuff 可以真正只按时间运行。
+- `BLOCK_STOP_HEIGHT` 已经安全合并了原先的 `END_BLOCK_HEIGHT` 和 `BFT_STOP_HEIGHT`：PoW 与 BFT 共用同一个高度字段，但只有 BFT 支持通过 `ENABLE_BFT_STOP_BY_HEIGHT` 关闭“按高度停止”。
 
 ## 运行注意事项
 

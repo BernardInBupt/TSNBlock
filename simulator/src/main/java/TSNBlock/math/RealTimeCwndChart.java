@@ -13,7 +13,7 @@ import org.jfree.data.xy.XYSeriesCollection;
 import javax.swing.*;
 import java.awt.*;
 
-import static TSNBlock.settings.SimulationConfiguration.END_BLOCK_HEIGHT;
+import static TSNBlock.settings.SimulationConfiguration.BLOCK_STOP_HEIGHT;
 import static TSNBlock.settings.SimulationConfiguration.SET_MAXITERATION;
 // import static TSNBlock.math.HeuristicAlgorithms.SimulatedAnnealing.simulatedAnnealing;
 
@@ -25,7 +25,7 @@ public class RealTimeCwndChart extends JFrame {
     private static XYSeries series4; // 第二条线的数据
 
     private static int iteration = 0; // 迭代计数
-    // private static final int MAXITERATION = END_BLOCK_HEIGHT; // 迭代上限
+    // private static final int MAXITERATION = BLOCK_STOP_HEIGHT; // 迭代上限
     private static final int MAXITERATION = 100000; // 迭代上限
 
 

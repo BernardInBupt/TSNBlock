@@ -115,3 +115,7 @@ ENV/
 
 /PBFToverDN_Visualization/mnt/
 /PBFToverDN_Visualization/.idea
+/PBFToverDN_Visualization/__pycache__/
+
+# Local research checkout: E:\InputFile\GitBase\OBFTBlock\mirbft-research-iss
+/mirbft-research-iss/

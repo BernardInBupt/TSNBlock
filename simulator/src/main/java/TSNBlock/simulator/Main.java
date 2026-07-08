@@ -17,12 +17,14 @@
 package TSNBlock.simulator;
 import TSNBlock.math.RealTimeCwndChart;
 import TSNBlock.math.RealTimeLossLineChart;
-import com.yourcompany.rl.RLEnvironmentServer;
 import TSNBlock.math.ExponentialProbablility;
 import TSNBlock.math.ScheduleAlgorithms.SMR3SchedulingNoQueue;
 import TSNBlock.node.node.*;
+import TSNBlock.node.traffic.BackgroundTrafficManager;
+import TSNBlock.node.traffic.BlockchainTransactionManager;
 import TSNBlock.node.structure.Block;
 import TSNBlock.node.structure.PoW_GHOSTBlock;
+import TSNBlock.node.structure.Transaction;
 import TSNBlock.node.task.AbstractMintingTask;
 import TSNBlock.network.protocol.MPLS.NetDevPair;
 import TSNBlock.network.protocol.MPLS.LSP;
@@ -94,9 +96,9 @@ public class Main {
     public static long simulationStamp = 0;
 
     /**
-     * The initial simulation time.
+     * 旧版本曾用它控制多 epoch 循环；当前默认实验已经收敛为单 epoch，保留该字段只是为了兼容旧代码阅读语境。
      */
-    public static final long TotalSimulationEpoch = 2;
+    public static final long TotalSimulationEpoch = 1;
     /**
      * The initial simulation time.
      */
@@ -165,6 +167,10 @@ public class Main {
      */
     public static PrintWriter BLOCK_CONSENSUS_TEXT_FILE;
     /**
+     * HotStuff commit 摘要，专门记录 Height / Time / TxnCount，便于后续 Python 直接画交易数曲线。
+     */
+    public static PrintWriter HOTSTUFF_COMMIT_SUMMARY_FILE;
+    /**
      * 重传信息
      */
     public static PrintWriter RETRANSMISSION_TEXT_FILE;
@@ -175,7 +181,7 @@ public class Main {
 	public static final long STARTTIME = System.currentTimeMillis();
 
 
-    // Initial block height, we stop at END_BLOCK_HEIGHT
+    // PoW 主循环使用的链高度计数器；各类实验最终都以统一的 BLOCK_STOP_HEIGHT 作为“高度上限字段”。
     public static int currentBlockHeight = 1;
     public static boolean IsMaxChain = false;
     public static final ExponentialProbablility ExponentialGenerator = new ExponentialProbablility();
@@ -220,6 +226,8 @@ public class Main {
                         new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./NodeConsensus%d.txt",SimulationEpoch))))));
                 BLOCK_CONSENSUS_TEXT_FILE = new PrintWriter(
                         new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./BlockConsensus%d.txt",SimulationEpoch))))));
+                HOTSTUFF_COMMIT_SUMMARY_FILE = new PrintWriter(
+                        new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./HotStuffCommitSummary%d.csv",SimulationEpoch))))));
                 RETRANSMISSION_TEXT_FILE = new PrintWriter(
                         new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./Retransmission%d.txt",SimulationEpoch))))));
                 if(MESSAGESCHEDULEDMODE){
@@ -235,6 +243,10 @@ public class Main {
                     new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./Agent%d.txt",SimulationEpoch))))));
         } catch (IOException e) {
             e.printStackTrace();
+        }
+        if (HOTSTUFF_COMMIT_SUMMARY_FILE != null) {
+            HOTSTUFF_COMMIT_SUMMARY_FILE.println("Height,Time,TxnCount");
+            HOTSTUFF_COMMIT_SUMMARY_FILE.flush();
         }
         printNetProtocolSetting();
 		ROUTING_TEXT_FILE_FLAG = true;
@@ -256,6 +268,8 @@ public class Main {
 					new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./DEBUGGER%d.txt",SimulationEpoch))))));
 			BLOCK_CONSENSUS_TEXT_FILE = new PrintWriter(
 					new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./BlockConsensus%d.txt",SimulationEpoch))))));
+            HOTSTUFF_COMMIT_SUMMARY_FILE = new PrintWriter(
+                    new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./HotStuffCommitSummary%d.csv",SimulationEpoch))))));
 			CONSENSUS_PRE_TEXT_FILE = new PrintWriter(
 						new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./ConsensusPRE%d.txt",SimulationEpoch))))));
 			STATIC_JSON_FILE = new PrintWriter(
@@ -263,6 +277,10 @@ public class Main {
 		} catch (IOException e) {
 			e.printStackTrace();
 		}
+        if (HOTSTUFF_COMMIT_SUMMARY_FILE != null) {
+            HOTSTUFF_COMMIT_SUMMARY_FILE.println("Height,Time,TxnCount");
+            HOTSTUFF_COMMIT_SUMMARY_FILE.flush();
+        }
 		printNetProtocolSetting();
 		ROUTING_TEXT_FILE_FLAG = true;
 		DEBUGGER_TEXT_FILE_FLAG = true;
@@ -315,6 +333,81 @@ public class Main {
 		// ExperimentFour(30);
 
 	}
+
+    /**
+     * 初始化 MTU/分片调试映射。
+     * 该结构不参与共识正确性，但如果 epoch 之间不清空，会把上一轮节点的分片接收痕迹残留到下一轮调试统计中。
+     */
+    private static void initializeDebugSetMap(int nodeCount) {
+        DebugSetMap.clear();
+        for (int phase = 1; phase <= 5; phase++) {
+            Map<Integer, Set<Integer>> nodeFragmentMap = new HashMap<>();
+            for (int nodeId = 1; nodeId <= nodeCount; nodeId++) {
+                nodeFragmentMap.put(nodeId, new HashSet<>());
+            }
+            DebugSetMap.put(phase, nodeFragmentMap);
+        }
+    }
+
+    private static void closeWriterQuietly(PrintWriter writer) {
+        if (writer != null) {
+            writer.close();
+        }
+    }
+
+    private static void flushWriterQuietly(PrintWriter writer) {
+        if (writer != null) {
+            writer.flush();
+        }
+    }
+
+    /**
+     * 统一 flush 当前实验已经打开的输出文件。
+     *
+     * 这一步和 close 分开做，主要是为了在传播阶段中途抛异常时，
+     * 先把 stop/abort 诊断落盘，再把异常继续抛给上层处理。
+     */
+    private static void flushExperimentOutputFiles() {
+        flushWriterQuietly(HOTSTUFF_COMMIT_SUMMARY_FILE);
+        flushWriterQuietly(NODE_CONSENSUS_TEXT_FILE);
+        flushWriterQuietly(BLOCK_CONSENSUS_TEXT_FILE);
+        flushWriterQuietly(RETRANSMISSION_TEXT_FILE);
+        flushWriterQuietly(CONSENSUS_PRE_TEXT_FILE);
+        flushWriterQuietly(DEBUGGER_TEXT_FILE);
+        flushWriterQuietly(ROUTING_TEXT_FILE);
+        flushWriterQuietly(AGENT_TEXT_FILE);
+        flushWriterQuietly(STATIC_JSON_FILE);
+        flushWriterQuietly(OUT_JSON_FILE);
+        flushWriterQuietly(REWARD_TEXT_FILE);
+        flushWriterQuietly(CUSTOM_TEXT_FILE);
+        flushWriterQuietly(PROPAGATION_TEXT_FILE);
+        flushWriterQuietly(BLOCK_TEXT_FILE);
+    }
+
+    /**
+     * 统一关闭本轮实验可能打开的输出文件。
+     * 现在 ExperimentZero 采用 try/finally 收口，避免未来中途异常时遗留打开的文件句柄。
+     */
+    private static void closeExperimentOutputFiles() {
+        if (OUT_JSON_FILE != null) {
+            OUT_JSON_FILE.print("]");
+            OUT_JSON_FILE.flush();
+        }
+        closeWriterQuietly(HOTSTUFF_COMMIT_SUMMARY_FILE);
+        closeWriterQuietly(NODE_CONSENSUS_TEXT_FILE);
+        closeWriterQuietly(BLOCK_CONSENSUS_TEXT_FILE);
+        closeWriterQuietly(RETRANSMISSION_TEXT_FILE);
+        closeWriterQuietly(CONSENSUS_PRE_TEXT_FILE);
+        closeWriterQuietly(DEBUGGER_TEXT_FILE);
+        closeWriterQuietly(ROUTING_TEXT_FILE);
+        closeWriterQuietly(AGENT_TEXT_FILE);
+        closeWriterQuietly(STATIC_JSON_FILE);
+        closeWriterQuietly(OUT_JSON_FILE);
+        closeWriterQuietly(REWARD_TEXT_FILE);
+        closeWriterQuietly(CUSTOM_TEXT_FILE);
+        closeWriterQuietly(PROPAGATION_TEXT_FILE);
+        closeWriterQuietly(BLOCK_TEXT_FILE);
+    }
 	// 时间太久
 	public class PackageMemoryScanner {
 
@@ -386,45 +479,206 @@ public class Main {
 
 
     public static void PropagationMain() {
-            switch (ALGO){
-                case "TSNBlock.node.consensus.ProofOfWork":((MiningEnd) getSimulatedEnds().get(0)).genesisBlock();break;
-                case "TSNBlock.node.consensus.ProofOfWorkEth":((MiningEnd) getSimulatedEnds().get(0)).genesisBlock();break;
-                case "TSNBlock.node.consensus.PBFT":
-                case "TSNBlock.node.consensus.HotStuff":
-                    ((ElectEnd) getSimulatedEnds().get(0)).genesisBlock();
-                    break;
-            }
-            // Iterate over tasks and handler
-            try {
-                while (getTask() != null) {
-                    if (getTask() instanceof AbstractMintingTask) {
-                        AbstractMintingTask task = (AbstractMintingTask) getTask();
-                        if (task.getParent().getHeight() == currentBlockHeight) {
-                            currentBlockHeight++;
-                        }
-                        if (currentBlockHeight % 3000 == 0) {
-                            DEBUGGER_TEXT_FILE.println("currentBlockHeight:" + currentBlockHeight);
-                        }
-                        if (currentBlockHeight > END_BLOCK_HEIGHT) {
-                            break;
-                        }
-                        // |Log| every 100 OnChainBlock and at the second block
-                        // TODO use constants here
-
-                        IsMaxChain = ((task.getParent().getHeight() + 1) == currentBlockHeight);
-                        if (HEIGHTEVERYNODE) {
-							System.out.println(IsMaxChain + "\tNowHeight:" + (task.getParent().getHeight() + 1) + "\tcurrentBlockHeight:" + currentBlockHeight + "\tParentBlock:" + task.getParent().getId());
-                        }
+        if (isBftConsensusAlgorithm()) {
+            PropagationMainForBFTConfiguredStop();
+            return;
+        }
+        switch (ALGO){
+            case "TSNBlock.node.consensus.ProofOfWork":((MiningEnd) getSimulatedEnds().get(0)).genesisBlock();break;
+            case "TSNBlock.node.consensus.ProofOfWorkEth":((MiningEnd) getSimulatedEnds().get(0)).genesisBlock();break;
+        }
+        // Iterate over tasks and handler
+        try {
+            while (getTask() != null) {
+                if (getTask() instanceof AbstractMintingTask) {
+                    AbstractMintingTask task = (AbstractMintingTask) getTask();
+                    if (task.getParent().getHeight() == currentBlockHeight) {
+                        currentBlockHeight++;
                     }
-                    // Execute task
-                    runTask();
-                }
-            } catch (OutOfMemoryError e) {// 内存不足
-                DEBUGGER_TEXT_FILE.println("OutOfMemoryError...");
-                e.printStackTrace();
-            }
-        };
+                    if (currentBlockHeight % 3000 == 0) {
+                        DEBUGGER_TEXT_FILE.println("currentBlockHeight:" + currentBlockHeight);
+                    }
+                    if (currentBlockHeight > BLOCK_STOP_HEIGHT) {
+                        break;
+                    }
+                    // |Log| every 100 OnChainBlock and at the second block
+                    // TODO use constants here
 
+                    IsMaxChain = ((task.getParent().getHeight() + 1) == currentBlockHeight);
+                    if (HEIGHTEVERYNODE) {
+						System.out.println(IsMaxChain + "\tNowHeight:" + (task.getParent().getHeight() + 1) + "\tcurrentBlockHeight:" + currentBlockHeight + "\tParentBlock:" + task.getParent().getId());
+                    }
+                }
+                // Execute task
+                runTask();
+            }
+        } catch (OutOfMemoryError e) {// 内存不足
+            DEBUGGER_TEXT_FILE.println("OutOfMemoryError...");
+            e.printStackTrace();
+        }
+    };
+
+
+    public static void PropagationMainForBFTConfiguredStop() {
+        if (!isBftConsensusAlgorithm()) {
+            throw new IllegalStateException("PropagationMainForBFTConfiguredStop requires a BFT algorithm, current=" + ALGO);
+        }
+        validateBftStopConfiguration();
+        // BFT 主循环与 PoW 不同：真正的停止条件由“时间截止 / 高度截止”的可配置组合决定，
+        // 不能继续把统一字段 BLOCK_STOP_HEIGHT 机械地当作“永远启用的硬编码终点”。
+        ((ElectEnd) getSimulatedEnds().get(0)).genesisBlock();
+        String stopReason = "STOP_BY_EMPTY_QUEUE";
+        while (getTask() != null) {
+            if (hasAnyConsensusNodeReachedConfiguredHeight()) {
+                stopReason = "STOP_BY_HEIGHT_" + BLOCK_STOP_HEIGHT;
+                break;
+            }
+            Long nextScheduledTime = getNextScheduledTime();
+            if (ENABLE_BFT_STOP_BY_TIME && nextScheduledTime != null && nextScheduledTime >= BFT_STOP_TIME) {
+                stopReason = "STOP_BY_TIME_" + BFT_STOP_TIME;
+                break;
+            }
+            runTask();
+            if (hasAnyConsensusNodeReachedConfiguredHeight()) {
+                stopReason = "STOP_BY_HEIGHT_" + BLOCK_STOP_HEIGHT;
+                break;
+            }
+            if (ENABLE_BFT_STOP_BY_TIME && getCurrentTime() >= BFT_STOP_TIME) {
+                stopReason = "STOP_BY_TIME_" + BFT_STOP_TIME;
+                break;
+            }
+        }
+        long stoppedAt = getCurrentTime();
+        Long nextScheduledTime = getNextScheduledTime();
+        int taskQueueSize = getTaskQueueSize();
+        int stoppedHeight = maxConsensusNodeProgressIndex();
+        int node1Progress = consensusNodeProgressIndex(1);
+        if (shouldTreatEmptyQueueAsEarlyAbort(stopReason, stoppedAt)) {
+            stopReason = "STOP_BY_EMPTY_QUEUE_EARLY";
+        }
+        writeBftDiagnosticLine(
+                buildBftStopSummary(stopReason, stoppedAt, nextScheduledTime, taskQueueSize, stoppedHeight, node1Progress)
+        );
+        dumpIssStateSummaryIfAvailable(stopReason);
+        if ("STOP_BY_EMPTY_QUEUE_EARLY".equals(stopReason)) {
+            flushExperimentOutputFiles();
+            throw new IllegalStateException(
+                    "BFT task queue drained before the configured time cutoff while background or transaction traffic was still enabled."
+            );
+        }
+        if (!"STOP_BY_EMPTY_QUEUE".equals(stopReason)) {
+            // 达到配置的截止条件后清空剩余事件，尤其是背景流量和交易流后续任务，避免实验目标达成后继续消耗资源。
+            resetTask();
+        }
+    }
+
+    private static boolean isBftConsensusAlgorithm() {
+        return "TSNBlock.node.consensus.PBFT".equals(ALGO)
+                || "TSNBlock.node.consensus.HotStuff".equals(ALGO)
+                || "TSNBlock.node.consensus.ISSHotStuff".equals(ALGO);
+    }
+
+    private static boolean hasAnyConsensusNodeReachedConfiguredHeight() {
+        if (!ENABLE_BFT_STOP_BY_HEIGHT) {
+            return false;
+        }
+        // 当前 BFT 截止语义保持和旧实现一致：任一共识节点本地进度达到阈值，就认为实验目标已满足。
+        // 对 PBFT / HotStuff 这个进度就是链高；对 ISS-HotStuff 则是连续交付的全局 sequence number。
+        for (End end : getSimulatedEnds()) {
+            if (end instanceof ElectEnd && ((ElectEnd) end).getConsensusProgressIndex() >= BLOCK_STOP_HEIGHT) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static int maxConsensusNodeProgressIndex() {
+        int maxHeight = -1;
+        for (End end : getSimulatedEnds()) {
+            if (end instanceof ElectEnd) {
+                maxHeight = Math.max(maxHeight, ((ElectEnd) end).getConsensusProgressIndex());
+            }
+        }
+        return maxHeight;
+    }
+
+    private static int consensusNodeProgressIndex(int nodeId) {
+        for (End end : getSimulatedEnds()) {
+            if (end instanceof ElectEnd && end.getNodeID() == nodeId) {
+                return ((ElectEnd) end).getConsensusProgressIndex();
+            }
+        }
+        return -1;
+    }
+
+    private static boolean shouldTreatEmptyQueueAsEarlyAbort(String stopReason, long stoppedAt) {
+        if (!"STOP_BY_EMPTY_QUEUE".equals(stopReason)) {
+            return false;
+        }
+        if (!ENABLE_BFT_STOP_BY_TIME) {
+            return false;
+        }
+        if (!ENABLE_BACKGROUND_TRAFFIC && !ENABLE_BLOCKCHAIN_TRANSACTION_TRAFFIC) {
+            return false;
+        }
+        long expectedActivityCutoff = Math.min(BFT_STOP_TIME, BACKGROUND_TRAFFIC_END_TIME);
+        return stoppedAt < expectedActivityCutoff;
+    }
+
+    private static String buildBftStopSummary(
+            String stopReason,
+            long simulationTime,
+            Long nextScheduledTime,
+            int taskQueueSize,
+            int maxProgress,
+            int node1Progress
+    ) {
+        return "BFT StopReason:" + stopReason
+                + " SimulationTime:" + simulationTime
+                + " NextScheduledTime:" + (nextScheduledTime == null ? "NONE" : nextScheduledTime)
+                + " TaskQueueSize:" + taskQueueSize
+                + " MaxProgress:" + maxProgress
+                + " Node1Progress:" + node1Progress
+                + " ALGO:" + ALGO
+                + " ENABLE_BACKGROUND_TRAFFIC:" + ENABLE_BACKGROUND_TRAFFIC
+                + " ENABLE_BLOCKCHAIN_TRANSACTION_TRAFFIC:" + ENABLE_BLOCKCHAIN_TRANSACTION_TRAFFIC;
+    }
+
+    private static String buildBftAbortSummary(Throwable throwable) {
+        return "BFT AbortReason:ABORT_BY_EXCEPTION:"
+                + throwable.getClass().getSimpleName()
+                + ":" + sanitizeExceptionMessage(throwable)
+                + " SimulationTime:" + getCurrentTime()
+                + " NextScheduledTime:" + (getNextScheduledTime() == null ? "NONE" : getNextScheduledTime())
+                + " TaskQueueSize:" + getTaskQueueSize()
+                + " MaxProgress:" + maxConsensusNodeProgressIndex()
+                + " Node1Progress:" + consensusNodeProgressIndex(1)
+                + " ALGO:" + ALGO;
+    }
+
+    private static String sanitizeExceptionMessage(Throwable throwable) {
+        if (throwable == null || throwable.getMessage() == null || throwable.getMessage().isBlank()) {
+            return "<no-message>";
+        }
+        return throwable.getMessage().replace('\r', ' ').replace('\n', ' ').trim();
+    }
+
+    private static void writeBftDiagnosticLine(String line) {
+        System.out.println(line);
+        if (DEBUGGER_TEXT_FILE != null) {
+            DEBUGGER_TEXT_FILE.println(line);
+            DEBUGGER_TEXT_FILE.flush();
+        }
+    }
+
+    private static void dumpIssStateSummaryIfAvailable(String reason) {
+        for (End end : getSimulatedEnds()) {
+            if (end instanceof ISSHotStuffEnd && end.getNodeID() == 1) {
+                ((ISSHotStuffEnd) end).dumpIssStateSummary(reason);
+                return;
+            }
+        }
+    }
 
 
 
@@ -444,83 +698,40 @@ public class Main {
             if (MESSAGESCHEDULEDMODE) {
                 throw new IllegalStateException("HotStuff first version does not support MESSAGESCHEDULEDMODE");
             }
-            return new HotStuffEnd(nodeID, numConnection, regionID, TABLE, ALGO, candidateFlag);
+            // HotStuff 已移除候选节点设计，节点始终以全节点对等身份参与。
+            return new HotStuffEnd(nodeID, numConnection, regionID, TABLE, ALGO);
+        }
+        if (ALGO.equals("TSNBlock.node.consensus.ISSHotStuff")) {
+            // ISS-HotStuff 有多 segment 并行 proposal，不接入 PBFT 专用 messageScheduled 调度表。
+            if (MESSAGESCHEDULEDMODE) {
+                throw new IllegalStateException("ISS-HotStuff first version does not support MESSAGESCHEDULEDMODE");
+            }
+            // ISS-HotStuff 的 segment leader set 使用全节点，不再继承候选节点标记。
+            return new ISSHotStuffEnd(nodeID, numConnection, regionID, TABLE, ALGO);
         }
         throw new IllegalStateException("Unsupported elect-node consensus algorithm: " + ALGO);
     }
 
     public static void constructConsensusNetworkWithAllNodes(int numNodes) {
+        int regionID = "WAN".equals(Network_Topology)
+                ? constructWanAccessSwitchesWithOneEndPerSwitch(numNodes)
+                : constructRegionAccessSwitches(numNodes);
 
-        // Random distribution of nodes per region
-        List<Integer> regionSizeList = generateRegions(REGIONSIZE_DISTRIBUTION, numNodes, true);
-        // regionSizeList.clear();
-        // regionSizeList.add(10);
-        // regionSizeList.add(4);
-        // regionSizeList.add(3);
-        // regionSizeList.add(3);
-        //#随机连接
-        int regionID = 1;
-        NetDev newNetDev = null;
-        try {
-            newNetDev = (NetDev) Class.forName(DNNETDEV).getConstructor(
-                    int.class, int.class, String.class, int.class).newInstance(
-                            numNodes + regionID, regionID , DNNETDEVTABLE, regionSizeList.get(0));
-            print_rout_add(newNetDev, regionID);
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-        addHop(newNetDev);
-        // TODO改成遍历regionSizeList
-        for (int id = 1; id <= numNodes; id++) {
-            // Each node
-            boolean CandidateFlag = false;// 是否为候选节点
-            if(id<=NUM_OF_CANDIDATE) { // 设置数的候选节点
-                CandidateFlag = true;
-            }
-            // createElectEnd 根据 ALGO 返回 PBFTEnd 或 HotStuffEnd，上层只依赖 ElectEnd 抽象。
-            ElectEnd end = createElectEnd(id, numNodes-1 , regionID, CandidateFlag);
-            regionSizeList.set(0, regionSizeList.get(0)-1);
-
-            // Add the node to the list of simulated nodes
-            addEnd(end);
-            if(newNetDev.getRegionID()==1){// 候选节点LAN
-                newNetDev.buildLink(end, 0, EndMTUTransmissionDelay);
-            }else{
-                if(newNetDev.getNumConnection()==1){// 园区外网
-                    newNetDev.buildLink(end, (int) (TERMINAL_DELAYBASELEVEL + generateLinkDelay(LINKDELAY_DISTRIBUTION) * TIMECONSTANT * DELAYCOEFFICIENT), EndMTUTransmissionDelay);
-                }else {// 园区内网
-                    newNetDev.buildLink(end, 1, EndMTUTransmissionDelay);
-                }
-            }
-            newNetDev.buildLink( end, (int) (TERMINAL_DELAYBASELEVEL + generateLinkDelay(LINKDELAY_DISTRIBUTION) * TIMECONSTANT * DELAYCOEFFICIENT), EndMTUTransmissionDelay);
-            print_rout_add(end, regionID);
-            if(regionSizeList.get(0)<=0){// 下一个区域Region
-                regionSizeList.remove(0);
-                if(!regionSizeList.isEmpty()){
-                    regionID++;
-                    try {
-                        newNetDev = (NetDev) Class.forName(BENETDEV).getConstructor(
-                                int.class, int.class, String.class, int.class).newInstance(
-                                numNodes + regionID, regionID , BENETDEVTABLE, regionSizeList.get(0));
-                        print_rout_add(newNetDev, regionID);
-                    } catch (Exception e) {
-                        e.printStackTrace();
-                    }
-                    // for (NetDev netDev : getSimulatedHops()) {
-                    //     newNetDev.buildConnection(netDev, (int) (generateLinkDelay(NETDEV_LINKDELAY_DISTRIBUTION) * TIMECONSTANT * DELAYCOEFFICIENT * NETDELAYCOEFFICIENT));
-                    // }
-                    addHop(newNetDev);
-                }
-                else {// 完成节点生成
-                    DEBUGGER_TEXT_FILE.println("NodeID:"+id+" RegionID:"+regionID+" RegionSize:"+getSimulatedHops().size()+" NodeNum:"+getSimulatedNodes().size());
-                }
-            }
-        }
-
-        if(Network_Topology == "MPLS"){
+        NetDev wanGateway = null;
+        if("MPLS".equals(Network_Topology)){
             MPLS_Net_init(numNodes, regionID);
-        }else if (Network_Topology == "Dense"){
+        }else if ("Dense".equals(Network_Topology)){
             Dense_Net_init();
+        }else if ("WAN".equals(Network_Topology)){
+            // WAN 与 Dense/MPLS 平级：不调用 Dense_Net_init，初始交换机通过边缘/汇聚/Gateway 层次互联。
+            wanGateway = WAN_Net_init();
+        }else {
+            throw new IllegalStateException("Unsupported Network_Topology: " + Network_Topology);
+        }
+        if ("WAN".equals(Network_Topology)) {
+            BackgroundTrafficManager.constructSingleOuterEndIfEnabled(wanGateway);
+        } else {
+            BackgroundTrafficManager.constructOuterEndsIfEnabled();
         }
         ROUTING_TEXT_FILE.println("{");
         ROUTING_TEXT_FILE.print("\"kind\":\"END\"");
@@ -534,11 +745,91 @@ public class Main {
                 AEnd.buildContact(BEnd);
             }
         }
+        BackgroundTrafficManager.startIfEnabled();
+        BlockchainTransactionManager.startIfEnabled();
 
         ROUTING_TEXT_FILE.flush();
         // 初始化排队时间Map
         messageScheduled_reset(messageScheduled);
 
+    }
+
+    private static int constructRegionAccessSwitches(int numNodes) {
+        // Dense/MPLS 保持旧的region接入语义：一个初始交换机可以挂多个End。
+        int candidateRegionPrefix = ALGO.equals("TSNBlock.node.consensus.PBFT") ? NUM_OF_CANDIDATE : 0;
+        List<Integer> regionSizeList = generateRegions(REGIONSIZE_DISTRIBUTION, numNodes, true, candidateRegionPrefix);
+        int regionID = 1;
+        NetDev newNetDev = createInitialSwitch(numNodes + regionID, regionID, true, regionSizeList.get(0));
+        addHop(newNetDev);
+        for (int id = 1; id <= numNodes; id++) {
+            ElectEnd end = createElectNodeForAccess(id, numNodes, regionID);
+            regionSizeList.set(0, regionSizeList.get(0)-1);
+            addEnd(end);
+            if(ALGO.equals("TSNBlock.node.consensus.PBFT") && newNetDev.getRegionID()==1){// PBFT 候选节点LAN
+                newNetDev.buildLink(end, 0, EndMTUTransmissionDelay);
+            }else{
+                if(newNetDev.getNumConnection()==1){// 园区外网
+                    newNetDev.buildLink(end, accessEndDelay(), EndMTUTransmissionDelay);
+                }else {// 园区内网
+                    newNetDev.buildLink(end, 1, EndMTUTransmissionDelay);
+                }
+            }
+            newNetDev.buildLink( end, accessEndDelay(), EndMTUTransmissionDelay);
+            print_rout_add(end, regionID);
+            if(regionSizeList.get(0)<=0){// 下一个区域Region
+                regionSizeList.remove(0);
+                if(!regionSizeList.isEmpty()){
+                    regionID++;
+                    newNetDev = createInitialSwitch(numNodes + regionID, regionID, false, regionSizeList.get(0));
+                    addHop(newNetDev);
+                }
+                else {// 完成节点生成
+                    DEBUGGER_TEXT_FILE.println("NodeID:"+id+" RegionID:"+regionID+" RegionSize:"+getSimulatedHops().size()+" NodeNum:"+getSimulatedNodes().size());
+                }
+            }
+        }
+        return regionID;
+    }
+
+    private static int constructWanAccessSwitchesWithOneEndPerSwitch(int numNodes) {
+        // WAN接入层和Dense/MPLS不同：每个End都有一个独立初始交换机，后续再由这些初始交换机接入WAN边缘路由器。
+        int regionID = 0;
+        for (int id = 1; id <= numNodes; id++) {
+            regionID = id;
+            ElectEnd end = createElectNodeForAccess(id, numNodes, regionID);
+            NetDev accessSwitch = createInitialSwitch(numNodes + id, regionID, id == 1, 1);
+            addEnd(end);
+            addHop(accessSwitch);
+            // WAN下一个初始交换机只服务一个End；不要像region模式那样把多个End挂到同一个交换机上。
+            accessSwitch.buildLink(end, accessEndDelay(), EndMTUTransmissionDelay);
+            print_rout_add(end, regionID);
+        }
+        DEBUGGER_TEXT_FILE.println("WAN one-end-per-initial-switch access built. SwitchNum:" + getSimulatedHops().size() + " NodeNum:" + getSimulatedNodes().size());
+        return regionID;
+    }
+
+    private static ElectEnd createElectNodeForAccess(int id, int numNodes, int regionID) {
+        boolean candidateFlag = ALGO.equals("TSNBlock.node.consensus.PBFT") && id <= NUM_OF_CANDIDATE;
+        // createElectEnd 根据 ALGO 返回 PBFTEnd、HotStuffEnd 或 ISSHotStuffEnd，上层只依赖 ElectEnd 抽象。
+        return createElectEnd(id, numNodes - 1, regionID, candidateFlag);
+    }
+
+    private static NetDev createInitialSwitch(int nodeId, int regionID, boolean firstSwitch, int numConnection) {
+        String netDevName = firstSwitch ? DNNETDEV : BENETDEV;
+        String tableName = firstSwitch ? DNNETDEVTABLE : BENETDEVTABLE;
+        try {
+            NetDev netDev = (NetDev) Class.forName(netDevName).getConstructor(
+                    int.class, int.class, String.class, int.class).newInstance(
+                    nodeId, regionID, tableName, numConnection);
+            print_rout_add(netDev, regionID);
+            return netDev;
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to create initial switch: nodeId=" + nodeId + " regionID=" + regionID, e);
+        }
+    }
+
+    private static int accessEndDelay() {
+        return (int) (TERMINAL_DELAYBASELEVEL + generateLinkDelay(LINKDELAY_DISTRIBUTION) * TIMECONSTANT * DELAYCOEFFICIENT);
     }
 
     public static void constructPBFTNetworkWithAllNodes(int numNodes) {
@@ -551,7 +842,8 @@ public class Main {
      *
      */
     public static void HotResetSimulator(){
-		// MESSAGEQUEUETIME_reset();
+        // epoch 级“从头开始”不仅要清 End/NetDev 的实例状态，还要同步清空全局缓存和静态编号，
+        // 否则下一轮虽然 height 会从 0 重新开始，Block:id / Transaction:id 以及传播统计仍会继承上一轮。
         for (Node node : NODE_MAP.values()) {
             if(Objects.equals(node.identify(), "End")){
                 ((End)node).reset();
@@ -564,15 +856,36 @@ public class Main {
         }
 		SendedMessages.clear();
         resetTask();
+        resetObservedBlockState();
+        Block.resetLatestIdCounter();
+        Transaction.resetLatestIdCounter();
+        End.clearGlobalTransactionClaimState();
         NodeConsensus.clear();
         BlockConsensus.clear();
+        simulationTime = 0;
+        simulationStamp = 0;
+        currentBlockHeight = 1;
+        IsMaxChain = false;
+        RSTTimes = 0;
+        BusyTimes = 0;
+        SpareLinkTimes = 0;
+        DelaySuccessRelayDenyTimes = 0;
         OverTimeTimes = 0;
         DNNetDev.MAXCQFQueueLength = 0;
         DNNetDev.MAXOutputQueueTime = 0;
         BENetDev.MAXInputQueueDelay = 0;
-        resetSimulatedSendMesTimes();// 发送计数器
-        resetSimulatedResendMesTimes();// 发送计数器
-		messageScheduled_reset(messageScheduled);
+		resetSimulatedSendMesTimes();// 发送计数器
+		resetSimulatedResendMesTimes();// 发送计数器
+		BackgroundTrafficManager.reset();
+		BlockchainTransactionManager.reset();
+        if (NODE_MAP.isEmpty() || getSimulatedEnds().isEmpty()) {
+            messageScheduled.clear();
+            MESSAGEQUEUETIME.clear();
+        } else {
+		    messageScheduled_reset(messageScheduled);
+            MESSAGEQUEUETIME_reset();
+        }
+        initializeDebugSetMap(NUM_OF_NODES);
 		SendTimes = 0;//发送次数
 		ReTransTimes = 0;//发送次数
 		// System.gc();// 该行耗时过长
@@ -605,118 +918,110 @@ public class Main {
     }
     //* 分函数 *//
 	/**
-	 * 老实验，测试用的
+     * 默认实验入口，当前已经合并了原先的 HotStuff100 长实验逻辑，
+     * 并扩展为 HotStuff / ISS-HotStuff 共用的 100 节点 BFT 长实验入口：
+     * 只跑 1 个 epoch、默认走命令行/日志路径、不再打开实时图表窗口，并在 finally 中统一恢复全局配置。
 	 *
 	 */
 	public static void ExperimentZero() throws InterruptedException {
-		// Initial DebugSetMap
-		DebugSetMap.put(1,new HashMap<Integer,Set<Integer>>());
-		DebugSetMap.put(2,new HashMap<Integer,Set<Integer>>());
-		DebugSetMap.put(3,new HashMap<Integer,Set<Integer>>());
-		DebugSetMap.put(4,new HashMap<Integer,Set<Integer>>());
-		DebugSetMap.put(5,new HashMap<Integer,Set<Integer>>());
-		for(int i=1;i<=5;i++){
-			for(int j=1;j<=NUM_OF_NODES;j++){
-				DebugSetMap.get(i).put(j, new HashSet<>());
-			}
-		}
+        if (!"TSNBlock.node.consensus.HotStuff".equals(ALGO)
+                && !"TSNBlock.node.consensus.ISSHotStuff".equals(ALGO)) {
+            throw new IllegalStateException(
+                    "ExperimentZero 当前只支持 100 节点 HotStuff / ISS-HotStuff 长实验，"
+                            + "requires ALGO=TSNBlock.node.consensus.HotStuff or TSNBlock.node.consensus.ISSHotStuff, current=" + ALGO
+            );
+        }
+        int oldNumOfNodes = NUM_OF_NODES;
+        int oldBackgroundFlowCount = BACKGROUND_TRAFFIC_FLOW_COUNT;
+        int oldBlockchainTxnFlowCount = BLOCKCHAIN_TRANSACTION_FLOW_COUNT;
+        long oldSimulationEpoch = SimulationEpoch;
 
-		int port = 50051; // 定义服务器监听端口
-		RLEnvironmentServer server = null;
-		OutFileInitial(BitcoinMode);// 是否采用非确定性共识，仿真生成的文件不一样
-		boolean OnceFlag = true;// 一次性标签
-		while(OnceFlag && NUM_OF_NODES<=100){// 从最小个节点数模拟到最大个节点数
-			OnceFlag = false;// 只有一轮
-			SimulationEpoch = 1;
-			while(SimulationEpoch <= TotalSimulationEpoch){
-				long start = System.currentTimeMillis();
-				System.out.println("NodeNumber: " + NUM_OF_NODES + "Epoch: " + SimulationEpoch + "  start,start timestamp:"+start);
-				DEBUGGER_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start,start timestamp:"+start);
-				ROUTING_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start");
-				ROUTING_TEXT_FILE.println("{");
-				ROUTING_TEXT_FILE.println("\"NodeNumber: " + NUM_OF_NODES + "Epoch: " + SimulationEpoch +"\":[");
-				if(MESSAGESCHEDULEDMODE){
-					CONSENSUS_PRE_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start");
-				}
-				constructPBFTNetworkWithAllNodes(NUM_OF_NODES);
-				// Setup network
-				// MESSAGEQUEUETIME_reset();// 初始化仿真排队时间Map
-				// SERVER
-				// server = new RLEnvironmentServer(port);
-				// server.start();
-				// sleep(3000);
-				// File agentOutputFile = new File(OUT_FILE_URI.resolve(String.format("./Agent%d.txt", SimulationEpoch)).getPath());
-				// ProcessBuilder trainProcessBuilder = new ProcessBuilder("python-rl-agent/venv/Scripts/python", "python-rl-agent/train_agent.py");
-				// trainProcessBuilder.redirectOutput(agentOutputFile);
-				// trainProcessBuilder.redirectError(agentOutputFile);
-				// Process trainProcess = trainProcessBuilder.start();
-				// server.blockUntilShutdown();
-				// 完成训练会退出服务器
-				long scheduleStart = System.currentTimeMillis();
-				long End = System.currentTimeMillis();
-				System.out.println("NodeNumber: " + NUM_OF_NODES + "The " + SimulationEpoch + " Epoch schedule finished,End timestamp:"+ End + " cost:" + (End-scheduleStart));
-				// initNodeMap();
-				//************************************//
-				//-       PropagationMain主函数       -//
-				//************************************//
-				// 运行模拟退火算法
-				if(QSIMULATEDANNEALINGMODE){
-					RealTimeLossLineChart AnnealExample = new RealTimeLossLineChart();
-					AnnealExample.setSize(800, 600);
-					AnnealExample.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
-					AnnealExample.setVisible(true);
-					RealTimeCwndChart CWNDExample = new RealTimeCwndChart();
-					CWNDExample.setSize(800, 600);
-					CWNDExample.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
-					CWNDExample.setVisible(true);
-					AnnealExample.Annealing();
-				}
-				else{
-					RealTimeCwndChart CWNDExample = new RealTimeCwndChart();
-					CWNDExample.setSize(800, 600);
-					CWNDExample.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
-					CWNDExample.setVisible(true);
-					if(MESSAGESCHEDULEDMODE){
-						scheduleProcess(false);
-					}
-					PropagationMain();
-				}
+        try {
+            NUM_OF_NODES = 100;
+            validateBftStopConfiguration();
+            BACKGROUND_TRAFFIC_FLOW_COUNT = NUM_OF_NODES;
+            BLOCKCHAIN_TRANSACTION_FLOW_COUNT = NUM_OF_NODES;
+            SimulationEpoch = 1;
 
+            initializeDebugSetMap(NUM_OF_NODES);
+            OutFileInitial(BitcoinMode);
 
-				//-       PoW统计值        汇总        -//
-				if(BitcoinMode) {
-					BitcoinLog(start, getCurrentTime());
-				}
-				//-       PBFT统计值        汇总       -//
-				else if(PBFTMode){
-					PBFTLog();
-				}
-				//For multiEpoch
-				ResetSimulator();
-				End = System.currentTimeMillis();
-				System.out.println("NodeNumber: " + NUM_OF_NODES + "The " + SimulationEpoch + " Epoch finished,End timestamp:"+ End + " cost:" + (End-start));
-				DEBUGGER_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + " Epoch finished,End timestamp:"+ End + " cost:" + (End-start));
-				SimulationEpoch ++;
-			}
-			NUM_OF_NODES ++;
-			break;
-		}
-		DEBUGGER_TEXT_FILE.println("SimulationFinished");
-		OUT_JSON_FILE.print("]");
-		OUT_JSON_FILE.flush();
-		NODE_CONSENSUS_TEXT_FILE.close();
-		BLOCK_CONSENSUS_TEXT_FILE.close();
-		RETRANSMISSION_TEXT_FILE.close();
-		DEBUGGER_TEXT_FILE.close();
-		ROUTING_TEXT_FILE.close();
-		AGENT_TEXT_FILE.close();
-		if(MESSAGESCHEDULEDMODE){
-			CONSENSUS_PRE_TEXT_FILE.close();
-		}
-		if (server != null) {
-			server.stop();
-		}
+            long start = System.currentTimeMillis();
+            System.out.println("ExperimentZero start");
+            System.out.println("NodeNumber: " + NUM_OF_NODES
+                    + " ALGO: " + ALGO
+                    + " Network_Topology: " + Network_Topology
+                    + " ENABLE_BFT_STOP_BY_TIME: " + ENABLE_BFT_STOP_BY_TIME
+                    + " ENABLE_BFT_STOP_BY_HEIGHT: " + ENABLE_BFT_STOP_BY_HEIGHT
+                    + " BFT_STOP_TIME: " + BFT_STOP_TIME
+                    + " BLOCK_STOP_HEIGHT: " + BLOCK_STOP_HEIGHT
+                    + " Block_Consensus_Mode: " + Block_Consensus_Mode);
+            DEBUGGER_TEXT_FILE.println("ExperimentZero start");
+            DEBUGGER_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES
+                    + " ALGO: " + ALGO
+                    + " Network_Topology: " + Network_Topology
+                    + " ENABLE_BFT_STOP_BY_TIME: " + ENABLE_BFT_STOP_BY_TIME
+                    + " ENABLE_BFT_STOP_BY_HEIGHT: " + ENABLE_BFT_STOP_BY_HEIGHT
+                    + " BFT_STOP_TIME: " + BFT_STOP_TIME
+                    + " BLOCK_STOP_HEIGHT: " + BLOCK_STOP_HEIGHT
+                    + " Block_Consensus_Mode: " + Block_Consensus_Mode);
+            ROUTING_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start");
+            ROUTING_TEXT_FILE.println("{");
+            ROUTING_TEXT_FILE.println("\"NodeNumber: " + NUM_OF_NODES + "Epoch: " + SimulationEpoch +"\":[");
+            if(MESSAGESCHEDULEDMODE && CONSENSUS_PRE_TEXT_FILE != null){
+                CONSENSUS_PRE_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start");
+            }
+
+            constructPBFTNetworkWithAllNodes(NUM_OF_NODES);
+            long scheduleEnd = System.currentTimeMillis();
+            System.out.println("NodeNumber: " + NUM_OF_NODES
+                    + "The " + SimulationEpoch + " Epoch schedule finished,End timestamp:" + scheduleEnd
+                    + " cost:" + (scheduleEnd - start));
+
+            // 合并后的默认入口不再弹出实时图表窗口，避免 100 节点长实验被 Swing UI 拖慢或阻塞。
+            if(MESSAGESCHEDULEDMODE){
+                scheduleProcess(false);
+            }
+            try {
+                PropagationMain();
+            } catch (Throwable throwable) {
+                writeBftDiagnosticLine(buildBftAbortSummary(throwable));
+                dumpIssStateSummaryIfAvailable("ABORT_BY_EXCEPTION");
+                flushExperimentOutputFiles();
+                throw throwable;
+            }
+
+            if(BitcoinMode) {
+                BitcoinLog(start, getCurrentTime());
+            }
+            else if(PBFTMode){
+                PBFTLog();
+            }
+            ResetSimulator();
+            long end = System.currentTimeMillis();
+            System.out.println("NodeNumber: " + NUM_OF_NODES
+                    + "The " + SimulationEpoch + " Epoch finished,End timestamp:" + end
+                    + " cost:" + (end - start));
+            DEBUGGER_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + " Epoch finished,End timestamp:" + end + " cost:" + (end - start));
+            DEBUGGER_TEXT_FILE.println("SimulationFinished");
+        } finally {
+            closeExperimentOutputFiles();
+            NUM_OF_NODES = oldNumOfNodes;
+            BACKGROUND_TRAFFIC_FLOW_COUNT = oldBackgroundFlowCount;
+            BLOCKCHAIN_TRANSACTION_FLOW_COUNT = oldBlockchainTxnFlowCount;
+            SimulationEpoch = oldSimulationEpoch;
+        }
 	}
+
+    /**
+     * 兼容旧入口。
+     * 旧方法名虽然保留了 HotStuff100，但实际已经委托给统一的 ExperimentZero；
+     * 当前真正运行哪个协议，取决于 SimulationConfiguration.ALGO，而不是这个方法名。
+     */
+    public static void ExperimentHotStuff100() throws InterruptedException {
+        ExperimentZero();
+    }
+
 	/**
 	 * 实验一 30个节点下 四种模式在相同网络下 共识时间的分布与预测时间对比
 	 * 1000高度
@@ -724,7 +1029,7 @@ public class Main {
 	 * @param numNodes the num nodes const=30
 	 */
 	public static void ExperimentOne(int numNodes){
-		END_BLOCK_HEIGHT = 1000;
+		BLOCK_STOP_HEIGHT = 1000;
 		NUM_OF_NODES = numNodes;
 		OutFileInitialOne();
 		DEBUGGER_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start");
@@ -779,7 +1084,7 @@ public class Main {
 	 * @param EpochNodes 从10到该目标节点数
 	 */
 	public static void ExperimentTwo(int EpochNodes){
-		END_BLOCK_HEIGHT = 100;
+		BLOCK_STOP_HEIGHT = 100;
 		OutFileInitialTwo();
 		DEBUGGER_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start");
 		ROUTING_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start");
@@ -824,7 +1129,7 @@ public class Main {
 	 * @param EpochNodes 从10到该目标节点数
 	 */
 	public static void ExperimentThree(int EpochNodes){
-		END_BLOCK_HEIGHT = 100;
+		BLOCK_STOP_HEIGHT = 100;
 		OutFileInitialThree();
 		DEBUGGER_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start");
 		ROUTING_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start");
@@ -891,7 +1196,7 @@ public class Main {
 	 * @param numNodes the num nodes
 	 */
 	public static void ExperimentFour(int numNodes){
-		END_BLOCK_HEIGHT = 10;
+		BLOCK_STOP_HEIGHT = 10;
 		NUM_OF_NODES = numNodes;
 		OutFileInitialFour();
 		DEBUGGER_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start");
@@ -998,7 +1303,7 @@ public class Main {
             NetDev MPLS_Core_NetDev = (NetDev) Class.forName(BENETDEV).getConstructor(
                     int.class, int.class, String.class, int.class).newInstance(
                     numNodes + regionID + 1, 0 , BENETDEVTABLE, 0);
-            // 候选主网
+            // PBFT 候选主网；HotStuff/ISSHotStuff 不再使用候选节点设计，因此不会把节点区域接入这里。
             NetDev MPLS_Candidate_NetDev = (NetDev) Class.forName(BENETDEV).getConstructor(
                     int.class, int.class, String.class, int.class).newInstance(
                     numNodes + regionID + 2, 0 , BENETDEVTABLE, 0);
@@ -1056,7 +1361,7 @@ public class Main {
             ROUTING_TEXT_FILE.print("},");
             for(NetDev netdev:SIMULATED_NET_DEVS){
                 netdev.buildLink(InternNet_NetDev, Internetwork_Delay, NetDevMTUTransmissionDelay);
-                if(netdev.getRegionID()==1){// 候选节点LAN
+                if(ALGO.equals("TSNBlock.node.consensus.PBFT") && netdev.getRegionID()==1){// PBFT 候选节点LAN
                     netdev.buildLink(MPLS_Candidate_NetDev, MPLS_Delay, MPLS_OutBound_NetDevMTUTransmissionDelay);
                     continue;
                 }
@@ -1165,6 +1470,131 @@ public class Main {
             e.printStackTrace();
         }
     }
+    // 构建WAN拓扑。WAN与Dense/MPLS同级：初始交换机不互相直连，而是接入边缘、汇聚和Gateway层次。
+    public static NetDev WAN_Net_init(){
+        List<NetDev> initialSwitches = new ArrayList<>(getSimulatedHops());
+        if (initialSwitches.isEmpty()) {
+            throw new IllegalStateException("WAN topology requires at least one initial switch");
+        }
+
+        Random wanRandom = new Random(WAN_TOPOLOGY_RANDOM_SEED);
+        // WAN_EDGE_ROUTER_COUNT 是小规模默认下限；100节点时初始交换机可能很多，因此按每个边缘可挂载上限自动扩展。
+        int reservedEdgePorts = 1 + Math.max(2, WAN_EDGE_EXTRA_RANDOM_LINKS + 2);
+        int safeInitialSwitchesPerEdge = Math.max(1,
+                Math.min(WAN_EDGE_MAX_INITIAL_SWITCHES_PER_EDGE, PORTQUEUESIZE - reservedEdgePorts));
+        int autoScaledEdgeCount = (int) Math.ceil(
+                initialSwitches.size() * (double) WAN_EDGE_ATTACHMENTS_PER_SWITCH / safeInitialSwitchesPerEdge);
+        int edgeRouterCount = Math.max(Math.max(1, WAN_EDGE_ROUTER_COUNT), autoScaledEdgeCount);
+        System.out.println("WAN edge router count:" + edgeRouterCount + " initialSwitches:" + initialSwitches.size());
+        List<NetDev> edgeRouters = new ArrayList<>();
+        for (int index = 1; index <= edgeRouterCount; index++) {
+            edgeRouters.add(createWanRouter("WAN_EDGE_" + index));
+        }
+
+        // 每个初始交换机随机选择若干个边缘路由器作为上联；默认1条上联，边缘路由器可以被多个初始交换机共享。
+        int attachmentsPerSwitch = Math.max(1, Math.min(WAN_EDGE_ATTACHMENTS_PER_SWITCH, edgeRouters.size()));
+        Map<NetDev, Integer> edgeInitialLoads = new HashMap<>();
+        for (NetDev edgeRouter : edgeRouters) {
+            edgeInitialLoads.put(edgeRouter, 0);
+        }
+        for (NetDev initialSwitch : initialSwitches) {
+            List<NetDev> candidates = new ArrayList<>(edgeRouters);
+            Collections.shuffle(candidates, wanRandom);
+            // 先随机打乱再按负载排序：同负载时仍保留随机性，但整体避免少数边缘路由器被初始交换机挂满。
+            candidates.sort(Comparator.comparingInt(edgeInitialLoads::get));
+            for (int index = 0; index < attachmentsPerSwitch; index++) {
+                NetDev edgeRouter = candidates.get(index);
+                buildWanNetDevLink(initialSwitch, edgeRouter, wanNetDevDelay(), "initial-switch-to-edge");
+                edgeInitialLoads.put(edgeRouter, edgeInitialLoads.get(edgeRouter) + 1);
+            }
+        }
+
+        // 边缘层内部随机连接：先生成连通树保证所有边缘路由器可达，再追加少量随机边模拟WAN冗余链路。
+        connectWanRoutersRandomly(edgeRouters, WAN_EDGE_EXTRA_RANDOM_LINKS, wanRandom);
+
+        NetDev aggregationRouter = createWanRouter("WAN_AGGREGATION");
+        for (NetDev edgeRouter : edgeRouters) {
+            buildWanNetDevLink(edgeRouter, aggregationRouter, wanNetDevDelay(), "edge-to-aggregation");
+        }
+
+        NetDev gatewayRouter = createWanRouter("WAN_GATEWAY");
+        buildWanNetDevLink(aggregationRouter, gatewayRouter, Internetwork_Delay, "aggregation-to-gateway");
+        return gatewayRouter;
+    }
+
+    private static NetDev createWanRouter(String label) {
+        try {
+            NetDev router = (NetDev) Class.forName(BENETDEV).getConstructor(
+                    int.class, int.class, String.class, int.class).newInstance(
+                    nextAvailableNodeId(), 0, BENETDEVTABLE, PORTQUEUESIZE);
+            print_rout_add(router, router.getRegionID());
+            addHop(router);
+            System.out.println(label + ":" + router.getNodeID());
+            return router;
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to create WAN router: " + label, e);
+        }
+    }
+
+    private static int nextAvailableNodeId() {
+        return NODE_MAP.keySet().stream().max(Integer::compareTo).orElse(0) + 1;
+    }
+
+    private static int wanNetDevDelay() {
+        return (int) (TERMINAL_DELAYBASELEVEL
+                + generateLinkDelay(NETDEV_LINKDELAY_DISTRIBUTION) * TIMECONSTANT * DELAYCOEFFICIENT);
+    }
+
+    private static void connectWanRoutersRandomly(List<NetDev> routers, int extraLinks, Random wanRandom) {
+        if (routers.size() <= 1) {
+            return;
+        }
+        Set<String> existingEdges = new HashSet<>();
+        List<NetDev> shuffledRouters = new ArrayList<>(routers);
+        Collections.shuffle(shuffledRouters, wanRandom);
+        // 用随机顺序链路构成连通骨架，避免随机树退化成星型后把单个边缘路由器端口耗尽。
+        for (int index = 1; index < shuffledRouters.size(); index++) {
+            NetDev from = shuffledRouters.get(index - 1);
+            NetDev to = shuffledRouters.get(index);
+            existingEdges.add(wanEdgeKey(from, to));
+            buildWanNetDevLink(from, to, wanNetDevDelay(), "edge-random-backbone");
+        }
+
+        int maxEdges = routers.size() * (routers.size() - 1) / 2;
+        int targetEdges = Math.min(maxEdges, existingEdges.size() + Math.max(0, extraLinks));
+        int attempts = 0;
+        int maxAttempts = Math.max(routers.size() * routers.size() * 4, 16);
+        while (existingEdges.size() < targetEdges && attempts++ < maxAttempts) {
+            NetDev from = routers.get(wanRandom.nextInt(routers.size()));
+            NetDev to = routers.get(wanRandom.nextInt(routers.size()));
+            if (from == to || from.SpareInterfaces.size() <= 1 || to.SpareInterfaces.size() <= 1) {
+                continue;
+            }
+            String key = wanEdgeKey(from, to);
+            if (existingEdges.add(key)) {
+                buildWanNetDevLink(from, to, wanNetDevDelay(), "edge-extra-random");
+            }
+        }
+    }
+
+    private static String wanEdgeKey(NetDev left, NetDev right) {
+        int first = Math.min(left.getNodeID(), right.getNodeID());
+        int second = Math.max(left.getNodeID(), right.getNodeID());
+        return first + "-" + second;
+    }
+
+    private static void buildWanNetDevLink(NetDev from, NetDev to, int delay, String role) {
+        if (from.getNeighbors().contains(to)) {
+            return;
+        }
+        if (from.SpareInterfaces.isEmpty() || to.SpareInterfaces.isEmpty()) {
+            throw new IllegalStateException("WAN port exhausted while building " + role
+                    + ": from=" + from.getNodeID()
+                    + " to=" + to.getNodeID());
+        }
+        from.buildLink(to, delay, NetDevMTUTransmissionDelay);
+    }
+
     // 构建网络拓扑
     public static void Dense_Net_init(){
         // 子网连通
@@ -1375,8 +1805,13 @@ public class Main {
      * @return array list
      */
     public static ArrayList<Integer> generateRegions(double[] distribution, int nodenum, boolean facum) {
+        return generateRegions(distribution, nodenum, facum, NUM_OF_CANDIDATE);
+    }
+
+    public static ArrayList<Integer> generateRegions(double[] distribution, int nodenum, boolean facum, int candidatePrefixSize) {
         ArrayList<Integer> list = new ArrayList<>();
-        nodenum = nodenum - NUM_OF_CANDIDATE;
+        int boundedCandidatePrefixSize = Math.max(0, Math.min(candidatePrefixSize, nodenum));
+        nodenum = nodenum - boundedCandidatePrefixSize;
         int index = 0;
         Random random = new Random();
         if (facum) {
@@ -1410,7 +1845,10 @@ public class Main {
         }
 
         Collections.shuffle(list, random);// 打乱顺序
-        list.add(0, NUM_OF_CANDIDATE);// 候选节点构成子网
+        if (boundedCandidatePrefixSize > 0) {
+            // 只有 PBFT 传入候选前缀；HotStuff/ISSHotStuff 传 0，因此不会构造候选节点子网。
+            list.add(0, boundedCandidatePrefixSize);// 候选节点构成子网
+        }
         return list;
     }
     // 辅助方法：生成边的唯一标识（无向边）
@@ -1809,7 +2247,7 @@ public class Main {
             }
         }
         for (End miningEnd : getSimulatedEnds()) {//node
-            if(((MiningEnd)miningEnd).getBlock().getHeight()<(END_BLOCK_HEIGHT-1))
+            if(((MiningEnd)miningEnd).getBlock().getHeight()<(BLOCK_STOP_HEIGHT-1))
                 DEBUGGER_TEXT_FILE.println("\"getHeight\":" + ((MiningEnd)miningEnd).getBlock().getHeight());
 
             try {

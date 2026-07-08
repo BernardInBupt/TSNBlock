@@ -190,6 +190,27 @@ public class Timer {
     }
   }
 
+  public static Long getNextScheduledTime() {
+    if (taskQueue.size() > 0) {
+      return taskQueue.peek().getScheduledTime();
+    }
+    return null;
+  }
+
+  /**
+   * 只读地返回当前任务队列大小。
+   *
+   * BFT 长实验的 stop/abort 诊断需要区分：
+   * 1. 是因为真正跑到了时间/高度截止；
+   * 2. 还是因为任务队列在中途意外跑空。
+   *
+   * 因此这里提供一个只读 helper，避免主循环只能看到当前时间，
+   * 却看不到“队列里到底还剩多少任务”。
+   */
+  public static int getTaskQueueSize() {
+    return taskQueue.size();
+  }
+
   /**
    * Schedule task to be executed at the current time incremented by the task duration.
    *

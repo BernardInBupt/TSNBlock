@@ -5,7 +5,7 @@ package TSNBlock.node.structure;
  * @date: 2023/8/16 16:57
  * @description:
  */
-import TSNBlock.node.node.MiningEnd;
+import TSNBlock.node.node.End;
 
 /**
  * The representation of a Transaction.
@@ -23,9 +23,10 @@ public class Transaction implements Comparable<Transaction>{
     private final Block parent;
 
     /**
-     * The {@link MiningEnd} that raise the Transaction.
+     * The {@link End} that raises the Transaction.
+     * 交易到达模型既支持 PoW MiningEnd，也支持 PBFT/HotStuff/ISSHotStuff 这类共识终端。
      */
-    private final MiningEnd sender;
+    private final End sender;
 
     /**
      * Minting timestamp, absolute time since the beginning of the simulation.
@@ -57,6 +58,12 @@ public class Transaction implements Comparable<Transaction>{
      */
     private final double fee;
 
+    /**
+     * 是否为时延敏感交易。
+     * BEST_EFFORT_WAIT 会把它视为“立即出块”触发条件，但网络层仍按普通交易广播路径传输。
+     */
+    private final boolean timeSensitive;
+
 
     /**
      * Latest known Transaction id.
@@ -70,7 +77,19 @@ public class Transaction implements Comparable<Transaction>{
      * @param sender the minter
      * @param time   the time
      */
-    public Transaction(Block parent, MiningEnd sender, long time, long size, double value, double fee) {
+    public Transaction(Block parent, End sender, long time, long size, double value, double fee) {
+        this(parent, sender, time, size, value, fee, false);
+    }
+
+    /**
+     * Instantiates a new Transaction.
+     *
+     * @param parent        the parent
+     * @param sender        the minter
+     * @param time          the time
+     * @param timeSensitive whether this transaction should trigger BEST_EFFORT_WAIT immediately
+     */
+    public Transaction(Block parent, End sender, long time, long size, double value, double fee, boolean timeSensitive) {
         this.height = parent == null ? 0 : parent.getHeight() + 1;
         this.parent = parent;
         this.sender = sender;
@@ -80,6 +99,7 @@ public class Transaction implements Comparable<Transaction>{
         this.id = latestId;
         this.value = value;
         this.fee = fee;
+        this.timeSensitive = timeSensitive;
         latestId++;
     }
 
@@ -103,7 +123,7 @@ public class Transaction implements Comparable<Transaction>{
      * @return the node
      */
     @SuppressWarnings("unused")
-    public MiningEnd getSender() {    return this.sender;  }
+    public End getSender() {    return this.sender;  }
 
     /**
      * Get time.
@@ -125,6 +145,22 @@ public class Transaction implements Comparable<Transaction>{
      * @return the id
      */
     public int getId() {    return this.id;  }
+
+    /**
+     * BEST_EFFORT_WAIT 使用该标记决定是否绕过 X 笔普通交易阈值。
+     *
+     * @return true if the transaction is latency-sensitive
+     */
+    public boolean isTimeSensitive() {    return this.timeSensitive;  }
+
+    /**
+     * 重置全局交易编号。
+     * epoch 结束后如果要把区块链系统视为一次全新启动，交易编号也必须重新从 0 计数，
+     * 否则虽然 TxnPool / TxnSet 已经清空，新的交易日志仍会承接上一轮的 id。
+     */
+    public static void resetLatestIdCounter() {
+        latestId = 0;
+    }
 
 
     /**

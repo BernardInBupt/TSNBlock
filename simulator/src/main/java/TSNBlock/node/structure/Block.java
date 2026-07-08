@@ -19,8 +19,14 @@ package TSNBlock.node.structure;
 import TSNBlock.node.node.End;
 import TSNBlock.node.node.MiningEnd;
 
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.Set;
+
 import static TSNBlock.settings.BlockConfiguration.genesisSizeConf;
 import static TSNBlock.settings.SimulationConfiguration.ALGO;
+import static TSNBlock.settings.SimulationConfiguration.BLOCK_HEADER_BASE_SIZE_BYTES;
+import static TSNBlock.settings.SimulationConfiguration.TRANSACTION_HASH_SIZE_BYTES;
 /**
  * The representation of a block.
  */
@@ -52,6 +58,12 @@ public class Block extends DataBlock implements Comparable<Block> {
   private final int id;
 
   /**
+   * 区块打包的交易集合。
+   * 这里保存快照而不是直接引用 TxnPool，避免后续锁定/提交清理改变区块内容。
+   */
+  private final Set<Transaction> transactions;
+
+  /**
    * Latest known block id.
    */
   private static int latestId = 0;
@@ -64,6 +76,19 @@ public class Block extends DataBlock implements Comparable<Block> {
    * @param time   the time
    */
   public Block(Block parent, End minter, long time, long size) {
+    this(parent, minter, time, size, Collections.emptySet());
+  }
+
+  /**
+   * Instantiates a new transaction-carrying Block.
+   *
+   * @param parent       the parent
+   * @param minter       the minter
+   * @param time         the time
+   * @param size         the block size
+   * @param transactions transactions selected by the proposer
+   */
+  public Block(Block parent, End minter, long time, long size, Set<Transaction> transactions) {
     super(size);
     this.height = parent == null ? 0 : parent.getHeight() + 1;
     this.parent = parent;
@@ -71,6 +96,12 @@ public class Block extends DataBlock implements Comparable<Block> {
     this.time = time;
     this.propagationFinished = time;
     this.id = latestId;
+    if (transactions == null || transactions.isEmpty()) {
+      this.transactions = Collections.emptySet();
+    } else {
+      // 使用 LinkedHashSet 保留 proposer 选交易时的顺序，同时对外暴露只读快照。
+      this.transactions = Collections.unmodifiableSet(new LinkedHashSet<>(transactions));
+    }
     latestId++;
   }
 
@@ -109,6 +140,50 @@ public class Block extends DataBlock implements Comparable<Block> {
    * @return the Size
    */
   public long getSize() {    return this.size;  }
+
+  /**
+   * Gets transactions packed into this block.
+   *
+   * @return immutable transaction set
+   */
+  public Set<Transaction> getTransactions() {    return this.transactions;  }
+
+  /**
+   * Gets packed transaction count.
+   *
+   * @return the transaction count
+   */
+  public int getTransactionCount() {    return this.transactions.size();  }
+
+  /**
+   * Merkle 树简化大小。
+   * X 笔交易构成 2X-1 个 SHA256 节点；空块没有 Merkle 交易树，只保留 256B 基础块头。
+   */
+  public static long calculateMerkleTreeSize(int transactionCount) {
+    if (transactionCount <= 0) {
+      return 0L;
+    }
+    return (2L * transactionCount - 1L) * TRANSACTION_HASH_SIZE_BYTES;
+  }
+
+  /**
+   * Dynamic packed block size.
+   *
+   * @param transactionCount selected transaction count
+   * @return block base size plus simplified Merkle tree size
+   */
+  public static long calculatePackedBlockSize(int transactionCount) {
+    return BLOCK_HEADER_BASE_SIZE_BYTES + calculateMerkleTreeSize(transactionCount);
+  }
+
+  /**
+   * 重置全局区块编号。
+   * epoch 级别“从头开始”时，除了清空各节点手里的区块引用，还必须把这个静态计数器归零，
+   * 否则下一轮 genesis 虽然高度会重新从 0 开始，但日志中的 Block:id 仍会沿用上一轮的编号。
+   */
+  public static void resetLatestIdCounter() {
+    latestId = 0;
+  }
 
   /**
    * Gets the block id.

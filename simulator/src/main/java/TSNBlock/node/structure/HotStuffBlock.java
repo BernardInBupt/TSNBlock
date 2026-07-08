@@ -27,7 +27,7 @@ public class HotStuffBlock extends Block {
             long view,
             QuorumCertificate justifyQC
     ) {
-        super(parent, proposer, time, size);
+        super(parent, proposer, time, size, txns);
         this.parent = parent;
         this.view = view;
         this.justifyQC = justifyQC;

@@ -54,6 +54,8 @@ public class PBFTEnd extends ElectEnd {
     public final Map<DataBlock, Map<Integer,Integer>>theVoteCount = new HashMap<>();// 块-阶段-选票数
     // prepare/commit 先于 pre-prepare 到达时暂存，等区块被注册后再释放。
     public final HashSet<PBFTVoteBlockTask> theVoteBlockTasksWAITingPrimary = new HashSet<>();// 提前抵达选票缓存
+    // 交易驱动出块模式下交易到达可能连续唤醒 leader；该标记避免同一高度重复发起多个 PBFT proposal。
+    private boolean proposalInFlight = false;
     /**
      * Instantiates a new Node.
      * @param nodeID            the node id
@@ -74,7 +76,13 @@ public class PBFTEnd extends ElectEnd {
 		super.reset();
 		this.theVoteCount.clear();
 		this.theVoteBlockTasksWAITingPrimary.clear();
+        this.proposalInFlight = false;
 	}
+
+    @Override
+    protected boolean isBestEffortProposalLeader() {
+        return this.nodeID == L;
+    }
     /**
      * Mint the genesis block.
      */
@@ -103,7 +111,9 @@ public class PBFTEnd extends ElectEnd {
      * receivedBlock.add(createdBlock);
      */
     private void raiseProposal(){
-        PBFTBlock createdBlock = new PBFTBlock((PBFTBlock) this.block, this, getCurrentTime(), 160L, this.TxnPool);
+        Set<Transaction> selectedTransactions = selectTransactionsForBlock();
+        long blockSize = Block.calculatePackedBlockSize(selectedTransactions.size());
+        PBFTBlock createdBlock = new PBFTBlock((PBFTBlock) this.block, this, getCurrentTime(), blockSize, selectedTransactions);
         if(createdBlock.getHeight()%100 == 0){
             System.out.println("Simulation Height:" + createdBlock.getHeight());
 			MemoryMXBean memoryMXBean = ManagementFactory.getMemoryMXBean();
@@ -116,6 +126,9 @@ public class PBFTEnd extends ElectEnd {
 			}
         }
         registerConsensusBlock(createdBlock);
+        // leader 自己创建的 pending block 也要锁交易，否则下一轮出块可能重复选择同一批交易。
+        lockTransactionsForBlock(createdBlock);
+        proposalInFlight = true;
         // leader 创建区块后进入 pre-prepare 阶段。
         makeFastPath(createdBlock, 1,null);
     }
@@ -254,7 +267,8 @@ public class PBFTEnd extends ElectEnd {
 			// TODO 现在必须使用MPTCP
 			int Payload;
 			if (phase == 1) {
-				Payload = DATA_SIZE_PP;
+				// pre-prepare 携带完整区块，网络 payload 使用动态块大小；调度模式仍以 DATA_SIZE_PP 上限做预算。
+				Payload = dataBlock instanceof Block ? proposalPayloadSize((Block) dataBlock) : DATA_SIZE_PP;
 			} else if (phase == 2) {
 				Payload = DATA_SIZE_P;
 			} else if (phase == 3) {
@@ -306,12 +320,15 @@ public class PBFTEnd extends ElectEnd {
 				// System.out.println("Consensus NodeID:" + nodeID + " Time:" + getCurrentTime());
 
 				receiveBlock((Block)Vote.getBlock());
+                if (this.nodeID == L) {
+                    proposalInFlight = false;
+                }
                 // BLOCK_CONSENSUS_TEXT_FILE.println("共识完成 节点"+this.nodeID+"完成时间："+getCurrentTime()%PBFTBLOCKINTERVAL);
                 if(ENABLE_DEBBUGER_LOG)DEBUGGER_TEXT_FILE.println("共识完成 节点"+this.nodeID+"完成时间："+getCurrentTime());
                 // 节点共识时间(一个节点完成共识的时间)
                 recordConsensusFinality((Block) Vote.getBlock(), getCurrentTime() - Vote.RaiseTime);
                 if(ENABLE_SCHEDULED_PHASE_Debugger)DEBUGGER_TEXT_FILE.println("Simulation TO:"+this.nodeID+"phase3 end Time :" + (getCurrentTime()-Vote.RaiseTime));
-                if(Block_Consensus_Mode == "BEST_EFFORT"){
+                if(isBestEffortLikeMode()){
                     if(this.nodeID == L) {
 						long leaderRaiseTime;
 						if (MESSAGESCHEDULEDMODE){
@@ -372,7 +389,12 @@ public class PBFTEnd extends ElectEnd {
         // symmetricDifference.removeAll(intersection); // 移除交集，保留差异
         //
         // System.out.println("Difference:" + symmetricDifference);
-        if(((End)this).getBlock().getHeight() < END_BLOCK_HEIGHT){
+        // PBFT 的继续提案条件与实验停止条件必须一起切到新的统一高度字段 BLOCK_STOP_HEIGHT；
+        // 否则关闭“按高度停止”后，这里仍会被旧的高度门槛提前截断。
+        if(((End)this).getBlock().getHeight() < getEffectiveBlockStopHeightLimit()){
+            if (proposalInFlight) {
+                return;
+            }
             if(-1 == ((End)this).getBlock().getHeight()){
                 System.out.println("Error Consensus");
             }
@@ -386,8 +408,12 @@ public class PBFTEnd extends ElectEnd {
                 }
             }
 
+            if(isBestEffortLikeMode() && !shouldStartBestEffortBlock()){
+                // 交易驱动模式不再无交易连续出空块：主节点等待交易阈值，或等待 GST-10s 后由兜底任务允许空块。
+                return;
+            }
+
             this.raiseProposal();
-            this.TxnPool.clear();
 
             if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.flush();
             System.out.println("CurrentTime: " + getCurrentTime() + "Next LeaderRaiseTime:" + LeaderRaiseTime);
@@ -401,6 +427,10 @@ public class PBFTEnd extends ElectEnd {
      */
     public void receiveMessage(AbstractMessageTask message) {
         // System.out.println("Recv Message: " + message.hashCode() + " Message：" + message);
+        if (!(message instanceof PBFTVoteTask)) {
+            // 背景流量等非 PBFT 消息到达共识节点后只消耗网络资源，不进入 PBFT 状态机。
+            return;
+        }
         PBFTEnd from = (PBFTEnd) message.getFrom();
 
         //*处理*//
@@ -432,6 +462,8 @@ public class PBFTEnd extends ElectEnd {
                     this.theVoteCount.put(dataBlock, tempPhase);
                     // System.out.println("Vote.GetBlock():"+dataBlock);
                     if (this.consensusAlgo.isReceivedBlockValid((Block) dataBlock, this.block)) {// 合法块
+                        // pre-prepare 是 PBFT 中真正携带新区块的阶段，校验通过后锁定交易，防止本节点重复打包 pending 交易。
+                        lockTransactionsForBlock((Block) dataBlock);
                         if(ENABLE_SCHEDULED_PHASE_Debugger)DEBUGGER_TEXT_FILE.println("Simulation TO:"+this.nodeID+"phase1 end Time :" + (getCurrentTime()-((PBFTVoteBlockTask) message).RaiseTime));
 						if(RPP){
 							if(messageScheduled.get(1).containsKey(this.nodeID)){

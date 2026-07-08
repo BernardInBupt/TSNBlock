@@ -104,7 +104,7 @@ public class SimulationConfiguration {
     /** 以下调试信息打印情况，设为true则打印信息
      *
      */
-    public static final boolean ENABLE_DEBBUGER_LOG = false;//DEBBUGER_LOG 全局 debbuger日志
+	public static final boolean ENABLE_DEBBUGER_LOG = false;//DEBBUGER_LOG 全局 debbuger日志
 	public static final boolean ENABLE_HOTSTUFF_LOG = true;// HotStuff leader commit height log
 	public static final boolean ENABLE_CRWND_LOG = false;//停止CRWND更新
     public static boolean ENABLE_CONGESTION_WARNING = false;// 拥塞警告
@@ -191,10 +191,63 @@ public class SimulationConfiguration {
     // public static final String ALGO = "TSNBlock.node.consensus.ProofOfWorkEth";
     // public static final String ALGO = "TSNBlock.node.consensus.PBFT";
     public static final String ALGO = "TSNBlock.node.consensus.HotStuff";
+    // public static final String ALGO = "TSNBlock.node.consensus.ISSHotStuff";
+
+    // ISS-HotStuff 最小版配置：每个 epoch 拆成多个 segment，并由全体共识节点并行担任 segment leader。
+    public static final int ISS_SEGMENT_LENGTH = 4;
+    public static final int ISS_DUMMY_TAIL_LENGTH = 2;
+    // rotating bucketization 的 request-space bucket 数。
+    // 默认取 NUM_OF_NODES，使“小规模实验里一 bucket 对一 segment”的语义最直观；
+    // 当未来 bucket 数大于 segment 数时，一个 segment 也能同时负责多个 bucket。
+    public static int ISS_BUCKET_COUNT = 0;
+    // ISS segment 在存在可处理请求却迟迟没有把当前 real slot 推进到链上时，触发救援 ⊥ 提案的超时时间。
+    // 当前仿真器没有完整 new-view certificate，因此这里实现的是“轻量级 segment rescue timeout”。
+    public static final long ISS_SEGMENT_PROGRESS_TIMEOUT = 10L * PBFTBLOCKINTERVAL;
+    public static final String ISS_HOTSTUFF_LOG_PREFIX = "ISS-HotStuff";
+
+    // 时变泊松背景流量。当前为了100节点HotStuff实验默认开启，用来给WAN网络持续施加普通网络负载。
+	// 逐条日志默认关闭，避免大规模实验中 Background traffic emit / OuterEnd received 等调试输出刷屏。
+	// 按同一个“均匀基础 + 单高斯峰值”的泊松模型生成。
+    public static final boolean ENABLE_BACKGROUND_TRAFFIC = true;
+    public static final boolean ENABLE_BACKGROUND_TRAFFIC_LOG = false;
+    public static final double BACKGROUND_TRAFFIC_OUTER_FLOW_RATIO = 0.3;
+    public static final int BACKGROUND_TRAFFIC_OUTER_END_COUNT = 1;
+    public static final long BACKGROUND_TRAFFIC_START_TIME = 0L;
+    public static final long BACKGROUND_TRAFFIC_STABLE_TIME = 10L * 60 * 1000 * 1000;
+    public static final long BACKGROUND_TRAFFIC_PEAK_TIME = 30L * 60 * 1000 * 1000;
+    public static final long BACKGROUND_TRAFFIC_RETURN_TIME = 50L * 60 * 1000 * 1000;
+    public static final long BACKGROUND_TRAFFIC_GAUSSIAN_SIGMA_TIME =
+            (BACKGROUND_TRAFFIC_RETURN_TIME - BACKGROUND_TRAFFIC_PEAK_TIME) / 3;
+    public static final long BACKGROUND_TRAFFIC_END_TIME = 60L * 60 * 1000 * 1000;
+    // BFT 实验的可配置截止条件：
+    // 1. ENABLE_BFT_STOP_BY_TIME=true 时，达到 BFT_STOP_TIME 就停止；
+    // 2. ENABLE_BFT_STOP_BY_HEIGHT=true 时，达到 BLOCK_STOP_HEIGHT 就停止；
+    // 3. 两个都开时按 OR 语义处理，任一满足即停止；
+    // 4. 两个都关会在实验启动前 fail-fast，避免长实验无限跑下去。
+    public static boolean ENABLE_BFT_STOP_BY_TIME = true;
+    public static boolean ENABLE_BFT_STOP_BY_HEIGHT = false;
+    public static long BFT_STOP_TIME = 60L * 60 * 1000 * 1000;
+    public static int BLOCK_STOP_HEIGHT = 1000;
+    public static final double BACKGROUND_TRAFFIC_BASE_RATE_PER_FLOW = 0.2;
+    public static final double BACKGROUND_TRAFFIC_GAUSSIAN_PEAK_RATE_PER_FLOW = 1.2;
+    public static final int BACKGROUND_TRAFFIC_PAYLOAD_MEDIAN_BYTES = 8 * 1024;
+    public static final int BACKGROUND_TRAFFIC_PAYLOAD_MIN_BYTES = 512;
+    public static final int BACKGROUND_TRAFFIC_PAYLOAD_MAX_BYTES = 256 * 1024;
+    public static final double BACKGROUND_TRAFFIC_PAYLOAD_LOGNORMAL_SIGMA = 1.0;
+    public static final long BACKGROUND_TRAFFIC_RANDOM_SEED = 20260706L;
+    public static final boolean ENABLE_BLOCKCHAIN_TRANSACTION_TRAFFIC = true;
+    public static final boolean ENABLE_BLOCKCHAIN_TRANSACTION_TRAFFIC_LOG = false;
+    public static final double BLOCKCHAIN_TRANSACTION_RATE_RATIO = 0.2;
+    public static final int BLOCKCHAIN_TRANSACTION_PAYLOAD_BYTES = 512;
+
+	public static final String OUTER_END_ROUTING_TABLE = "TSNBlock.node.routing.EndCoreTable";
+
 
     static {
-        if(ALGO.equals("TSNBlock.node.consensus.PBFT") || ALGO.equals("TSNBlock.node.consensus.HotStuff")) {
-            TABLE = "TSNBlock.node.routing.PBFTCoreTable";
+        if(ALGO.equals("TSNBlock.node.consensus.PBFT")
+                || ALGO.equals("TSNBlock.node.consensus.HotStuff")
+                || ALGO.equals("TSNBlock.node.consensus.ISSHotStuff")) {
+            TABLE = "TSNBlock.node.routing.EndCoreTable";
         }
         else{
             TABLE = "TSNBlock.node.routing.BitcoinCoreTable";
@@ -209,8 +262,17 @@ public class SimulationConfiguration {
     public static final int TS_LSP_ReceiverPort = 8081;// 低时延路径的接收端口过滤规则
     public static final int HBW_LSP_ReceiverPort = 8082;// 高带宽路径的接收端口过滤规则
     public static final int CWND_DEFAULT = 100;// 高带宽路径的接收端口过滤规则
-    public static final String Network_Topology = "Dense";// 网络拓扑模式 普通 和 MPLS
-    // public static final String Network_Topology = "MPLS";// 网络拓扑模式 普通 和 MPLS
+    // public static final String Network_Topology = "Dense";// 初始交换机之间直接构成普通网络
+    // public static final String Network_Topology = "MPLS";// MPLS分层网络
+    public static final String Network_Topology = "WAN";// WAN是与Dense/MPLS同级的广域网拓扑，不复用Dense直连逻辑
+	// “Network_Topology="WAN"”的逻辑，每初始的交换机直连一个End，而不是一个交换机有多个End，每初始的交换机随机连接到几个边缘路由器上，这些边缘路由器可以连接多个初始的交换机
+    // WAN默认按“多个初始交换机挂到少量边缘路由器，再汇聚到Gateway”的层次构网。
+    public static final int WAN_EDGE_ROUTER_COUNT = 3;
+    public static final int WAN_EDGE_ATTACHMENTS_PER_SWITCH = 1;
+    public static final int WAN_EDGE_EXTRA_RANDOM_LINKS = 1;
+    // 100节点实验中初始交换机数量可能增多，按该上限自动扩展边缘路由器，避免16端口交换机被随机挂满。
+    public static final int WAN_EDGE_MAX_INITIAL_SWITCHES_PER_EDGE = 12;
+    public static final long WAN_TOPOLOGY_RANDOM_SEED = 20260707L;
     public static final int MPTCP_Start_Port = 8080;// 8080-1 8081-2 Port-Priority
 
     public static final String DNNETDEV = "TSNBlock.node.node.DNNetDev";// DNNetDev
@@ -234,9 +296,17 @@ public class SimulationConfiguration {
     public static final int MTU_TRANSMISSION_10Gpbs = 2;// 1.2
     public static final int MTU_TRANSMISSION_40Gpbs = 1;// 0.3
     public static final int MTU_TRANSMISSION_100Gpbs = 0;// 0.12
-    // public static final String Block_Consensus_Mode = "FIXED_INTERVAL";// 周期出块
     // public static final String Block_Consensus_Mode = "FIXED_SIZE";// TODO累积大小出块
-    public static final String Block_Consensus_Mode = "BEST_EFFORT";// 达成共识就进行下一轮出块
+    // public static final String Block_Consensus_Mode = "BEST_EFFORT";// 达成共识后如果有可以打包的一笔交易才出块，否则会一直等，等待到GST-10s时出一个空快，GST暂定60s。
+    public static final String Block_Consensus_Mode = "BEST_EFFORT_WAIT";// 达成共识后等到X笔交易再出块；TimeSensitive交易可提前触发，GST-10s后空块兜底。
+	// public static final String Block_Consensus_Mode = "FIXED_INTERVAL";// 周期出块
+    // BEST_EFFORT/BEST_EFFORT_WAIT 的交易驱动等待窗口：GST 暂定 60s，空块兜底时间为 GST-10s = 50s，时间单位按微秒级仿真换算。
+    public static final long BEST_EFFORT_GST_TIME = 60L * 1000 * 1000;
+    public static final long BEST_EFFORT_EMPTY_BLOCK_WAIT_TIME = BEST_EFFORT_GST_TIME - 10L * 1000 * 1000;
+    // BEST_EFFORT_WAIT 的批量阈值：普通交易累计到 X 笔才提案；TimeSensitive 交易不受该阈值限制。
+    public static final int BEST_EFFORT_WAIT_MIN_TRANSACTIONS = 10;
+    // 区块链交易流中 TimeSensitive 交易的默认比例，只影响出块等待，不改变网络路由优先级。
+    public static final double TIME_SENSITIVE_TRANSACTION_RATIO = 0.05;
     public static final int EndMTUTransmissionDelay = MTU_TRANSMISSION_1Gpbs;
     public static final int NetDevMTUTransmissionDelay = MTU_TRANSMISSION_10Gpbs;
     public static final int MPLS_OutBound_NetDevMTUTransmissionDelay = MTU_TRANSMISSION_40Gpbs;// MPLS外接带宽
@@ -249,24 +319,53 @@ public class SimulationConfiguration {
      */
     //TODO revert
     public static int NUM_OF_NODES = 10;//00;//600;//800;//6000;
+    // ISS bucket 默认跟随当前节点数，保持“小规模实验里一 bucket 对一 segment”的直观语义。
+    // 之所以放在这里初始化，是因为 Java 不允许在更靠前的位置用 final 字段直接前向引用 NUM_OF_NODES。
+    static {
+        ISS_BUCKET_COUNT = NUM_OF_NODES;
+    }
+    public static int BACKGROUND_TRAFFIC_FLOW_COUNT = NUM_OF_NODES;
+    public static int BLOCKCHAIN_TRANSACTION_FLOW_COUNT = NUM_OF_NODES;
     public static int L = 1;//主节点序号
     public static int NUM_OF_CANDIDATE = 8;//候选节点数
     public static int NUM_OF_MPLS_DEV = 4;//3LER+1CORE
 
     /**
-     * The block height when a simulation ends.
+     * 校验 BFT 实验停止条件配置。
+     * 这里只校验“时间停止”和“高度停止”不能同时关闭；否则背景流量、交易流和共识任务会让实验没有明确上限。
      */
-    //TODO revert
-    public static int END_BLOCK_HEIGHT = 1000;//00;
-    //10k 10000
+    public static void validateBftStopConfiguration() {
+        if (!ENABLE_BFT_STOP_BY_TIME && !ENABLE_BFT_STOP_BY_HEIGHT) {
+            throw new IllegalStateException(
+                    "Invalid BFT stop configuration: ENABLE_BFT_STOP_BY_TIME and ENABLE_BFT_STOP_BY_HEIGHT cannot both be false."
+            );
+        }
+    }
+
+    /**
+     * 返回 BFT 协议层应该使用的“有效区块高度上限”。
+     * BLOCK_STOP_HEIGHT 现在是全工程统一的高度截止字段；当 BFT 的高度停止条件关闭时，
+     * 协议层不能继续把这个值当硬上限，否则“只按时间停止”的实验会被旧高度门槛提前截断。
+     */
+    public static int getEffectiveBlockStopHeightLimit() {
+        return ENABLE_BFT_STOP_BY_HEIGHT ? BLOCK_STOP_HEIGHT : Integer.MAX_VALUE;
+    }
 
     /**
      * Block size. (unit: byte).
      */
     public static final long BLOCK_SIZE = 1048576;//535000;//6110;//8000;
     // 535000;//0.5MB  //10485760 10MB //1048576 1MB // 314573;//0.5MB
+    // 区块交易打包模型：每笔交易在 Merkle 树中按 SHA256 哈希大小计入，不直接累加交易广播 payload。
+    public static final int TRANSACTION_HASH_SIZE_BYTES = 32;
+    public static final int BLOCK_HEADER_BASE_SIZE_BYTES = 256;
+    public static final int MAX_TRANSACTIONS_PER_BLOCK = 1024;
+    // pending 区块长时间未 commit 时释放交易锁，采用懒清理，避免为每个锁额外创建定时任务。
+    public static final long TRANSACTION_LOCK_TIMEOUT = 3L * PBFTBLOCKINTERVAL;
+    public static final int MAX_DYNAMIC_BLOCK_PAYLOAD =
+            BLOCK_HEADER_BASE_SIZE_BYTES + (2 * MAX_TRANSACTIONS_PER_BLOCK - 1) * TRANSACTION_HASH_SIZE_BYTES;
 //    public static final int DATA_SIZE_PP = 1024*1024;//1MB
-    public static final int DATA_SIZE_PP = 70*1460;//100KB 700*1500;//1MB // 70*1460  100KB
+    public static final int DATA_SIZE_PP = MAX_DYNAMIC_BLOCK_PAYLOAD;// PBFT 调度阶段使用最大动态块大小做保守预算
     public static final int DATA_SIZE_P = 1*1024;//1KB
     public static final int DATA_SIZE_C = 1*1024;//1KB
     // 置信区间

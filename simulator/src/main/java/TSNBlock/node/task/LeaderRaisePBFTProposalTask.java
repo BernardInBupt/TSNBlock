@@ -47,9 +47,11 @@ public class LeaderRaisePBFTProposalTask extends AbstractScheduledTask {
   }
 
   public void run(){
-    if(((End)this.scheduledNode).getBlock().getHeight() < END_BLOCK_HEIGHT){
+    // 定时提案任务也必须使用新的有效高度上限；
+    // 否则“只按时间停止”的配置下，PBFT 仍会在旧高度阈值处停止继续安排 proposal。
+    if(((End)this.scheduledNode).getBlock().getHeight() < getEffectiveBlockStopHeightLimit()){
       	((PBFTEnd) this.scheduledNode).nextBlock();
-		if(Block_Consensus_Mode != "BEST_EFFORT"){
+		if(!"BEST_EFFORT".equals(Block_Consensus_Mode) && !"BEST_EFFORT_WAIT".equals(Block_Consensus_Mode)){
 		  if(true){
 			long LeaderRaiseTime = (getCurrentTime()+PBFTBlockInterval) + (CYCLE-((getCurrentTime()+PBFTBlockInterval)%CYCLE));
 			putTaskAbsoluteTime(new LeaderRaisePBFTProposalTask(this.getScheduledNode(),   LeaderRaiseTime), LeaderRaiseTime);

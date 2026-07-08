@@ -41,7 +41,7 @@ public class PBFTBlock extends Block {
    * @param Txns the Transactions
    */
   public PBFTBlock(PBFTBlock parent, PBFTEnd proposer, long time, long size, Set<Transaction> Txns) {
-    super(parent, proposer, size, time);
+    super(parent, proposer, time, size, Txns);
     this.parent = parent;
   }
 

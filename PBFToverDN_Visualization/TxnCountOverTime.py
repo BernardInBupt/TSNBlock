@@ -5,8 +5,16 @@
 
 图中会同时展示：
 1. 单个已提交区块的 TxnCount 散点，以及 10 个等宽时间区间的平均 TxnCount 柱状图；
+   对 ISSHotStuff，如果摘要里带有 Epoch 信息，还会额外叠加一条“每个 epoch 总交易数”的散点图；
 2. 10 个等宽时间区间的出块速率 blocks / second；
 3. 10 个等宽时间区间内“实际已提交交易吞吐 tx / second”与“理论交易到达速率 tx / second”的对比。
+
+此外，ISSHotStuff 还支持按需额外输出两张独立图：
+- `EpochTxnCountOverTime.png`
+- `EpochFirstWaveTxnCountOverTime.png`
+
+但根据当前实验偏好，脚本默认只生成主诊断图；
+只有在命令行显式打开辅助图开关时，才会额外输出这两张 epoch 级图片。
 
 这份脚本是从旧的 HotStuff 专用脚本抽出来的通用版本，目标是：
 1. 尽可能复用原有分析逻辑，不额外引入第二套画图口径；
@@ -46,10 +54,26 @@ DEFAULT_OUTPUT_DIR = SCRIPT_DIR / "output"
 DEFAULT_OUTPUT_PATH = DEFAULT_OUTPUT_DIR / "TxnCountOverTime.png"
 INTERVAL_BUCKET_COUNT = 10
 
+
+def build_epoch_output_path(output_path: Path) -> Path:
+    """为独立的 epoch 总交易数散点图生成输出路径。"""
+
+    return output_path.with_name(f"{output_path.stem}_EpochTxnCount{output_path.suffix}")
+
+
+def build_epoch_first_wave_output_path(output_path: Path) -> Path:
+    """为“每个 epoch 首批 owner blocks 总交易数”散点图生成输出路径。"""
+
+    return output_path.with_name(f"{output_path.stem}_EpochFirstWaveTxnCount{output_path.suffix}")
+
 # 这张诊断图只需要这些 Java 配置常量。
 REQUIRED_CONSTANTS = [
     "TIMECONSTANT",
     "NUM_OF_NODES",
+    "ISS_PARALLEL_LEADER_COUNT",
+    "ISS_SEGMENT_SIZE",
+    "BEST_EFFORT_WAIT_MIN_TRANSACTIONS",
+    "BFT_STOP_TIME",
     "BACKGROUND_TRAFFIC_START_TIME",
     "BACKGROUND_TRAFFIC_STABLE_TIME",
     "BACKGROUND_TRAFFIC_PEAK_TIME",
@@ -79,6 +103,16 @@ def parse_arguments() -> argparse.Namespace:
         default=str(DEFAULT_OUTPUT_PATH),
         help="输出 PNG 路径，默认保存到 PBFToverDN_Visualization/output/TxnCountOverTime.png",
     )
+    parser.add_argument(
+        "--epoch-only",
+        action="store_true",
+        help="只输出 Txn per Epoch 散点图，不再额外生成三联诊断图。",
+    )
+    parser.add_argument(
+        "--with-epoch-side-plots",
+        action="store_true",
+        help="额外输出 EpochTxnCount 和 EpochFirstWaveTxnCount 两张辅助图；默认关闭，只生成主图。",
+    )
     return parser.parse_args()
 
 
@@ -104,9 +138,9 @@ def find_latest_summary_csv() -> Path:
     return candidates[0]
 
 
-def load_summary(csv_path: Path) -> Tuple[List[int], List[int], List[int]]:
+def load_summary(csv_path: Path) -> Tuple[List[int], List[int], List[int], List[int | None]]:
     """
-    读取 Height / Time / TxnCount 三列。
+    读取 Height / Time / TxnCount，并兼容可选的 Epoch 列。
 
     Time 保持使用仿真器的原始微秒级时间单位，后续统一在绘图层换算成分钟显示。
     """
@@ -114,6 +148,7 @@ def load_summary(csv_path: Path) -> Tuple[List[int], List[int], List[int]]:
     heights: List[int] = []
     times: List[int] = []
     txn_counts: List[int] = []
+    epochs: List[int | None] = []
 
     with csv_path.open("r", encoding="utf-8", newline="") as csv_file:
         reader = csv.DictReader(csv_file)
@@ -121,11 +156,116 @@ def load_summary(csv_path: Path) -> Tuple[List[int], List[int], List[int]]:
             heights.append(int(row["Height"]))
             times.append(int(row["Time"]))
             txn_counts.append(int(row["TxnCount"]))
+            epoch_text = row.get("Epoch")
+            epochs.append(int(epoch_text) if epoch_text not in (None, "") else None)
 
     if not times:
         raise ValueError(f"CSV 中没有 commit 数据: {csv_path}")
 
-    return heights, times, txn_counts
+    return heights, times, txn_counts, epochs
+
+
+def resolve_epoch_values(
+    protocol_label: str,
+    heights: List[int],
+    epochs_from_csv: List[int | None],
+    config: Dict[str, float],
+) -> List[int] | None:
+    """
+    为摘要数据恢复“每个提交点属于哪个 epoch”。
+
+    优先级：
+    1. 如果 CSV 已经显式带了 Epoch 列，则直接使用；
+    2. 如果是历史 ISS CSV 还没有 Epoch 列，则按当前 ISS 高度布局公式回推；
+    3. HotStuff 没有 epoch 语义，返回 None。
+    """
+
+    if any(epoch is not None for epoch in epochs_from_csv):
+        leader_count = max(1, int(config["ISS_PARALLEL_LEADER_COUNT"]))
+        segment_length = max(1, int(config["ISS_SEGMENT_SIZE"]))
+        epoch_size = leader_count * segment_length
+        resolved_epochs: List[int] = []
+        for height, epoch in zip(heights, epochs_from_csv):
+            if epoch is not None:
+                resolved_epochs.append(epoch)
+            else:
+                resolved_epochs.append(max(0, int((height - 1) / epoch_size)))
+        return resolved_epochs
+
+    if protocol_label != "ISSHotStuff":
+        return None
+
+    leader_count = max(1, int(config["ISS_PARALLEL_LEADER_COUNT"]))
+    segment_length = max(1, int(config["ISS_SEGMENT_SIZE"]))
+    epoch_size = leader_count * segment_length
+    return [max(0, int((height - 1) / epoch_size)) for height in heights]
+
+
+def compute_epoch_txn_statistics(
+    times: List[int], txn_counts: List[int], epochs: List[int] | None
+) -> List[Dict[str, float]]:
+    """
+    计算每个 epoch 的总交易数，并用“该 epoch 最后一个 commit 时间”作为散点横坐标。
+
+    这样散点表达的是：
+    - 这个 epoch 到真正交付完成时，一共带来了多少笔交易；
+    - 与每个单块 TxnCount 散点共用同一条时间轴，便于比较“单块大小”和“整轮 epoch 总量”。
+    """
+
+    if epochs is None:
+        return []
+
+    per_epoch: Dict[int, Dict[str, float]] = {}
+    for time_value, txn_count, epoch in zip(times, txn_counts, epochs):
+        epoch_entry = per_epoch.setdefault(
+            epoch,
+            {
+                "epoch": epoch,
+                "txn_total": 0,
+                "end_time": time_value,
+            },
+        )
+        epoch_entry["txn_total"] += txn_count
+        epoch_entry["end_time"] = max(epoch_entry["end_time"], time_value)
+
+    return [per_epoch[epoch] for epoch in sorted(per_epoch)]
+
+
+def compute_epoch_first_wave_statistics(
+    times: List[int],
+    txn_counts: List[int],
+    epochs: List[int] | None,
+    first_wave_block_count: int,
+) -> List[Dict[str, float]]:
+    """
+    统计每个 epoch 首批 owner blocks 的总交易数。
+
+    对当前 4 主节点 ISS 配置，这个指标正好等价于“每个 epoch 首批 4 个块总交易数”。
+    之所以单独画它，是为了把“epoch 开闸门槛 4*10=40”与“整轮 epoch 最终总交易数”
+    区分开来，避免把 16 个真实块累计后的总量误当成“第一波出块总量”。
+    """
+
+    if epochs is None:
+        return []
+
+    per_epoch: Dict[int, Dict[str, float]] = {}
+    for time_value, txn_count, epoch in zip(times, txn_counts, epochs):
+        epoch_entry = per_epoch.setdefault(
+            epoch,
+            {
+                "epoch": epoch,
+                "txn_total": 0,
+                "end_time": time_value,
+                "block_count": 0,
+            },
+        )
+        if epoch_entry["block_count"] >= first_wave_block_count:
+            continue
+        epoch_entry["txn_total"] += txn_count
+        epoch_entry["block_count"] += 1
+        epoch_entry["end_time"] = max(epoch_entry["end_time"], time_value)
+
+    return [per_epoch[epoch] for epoch in sorted(per_epoch) if per_epoch[epoch]["block_count"] > 0]
 
 
 def try_extract_first_integer(file_path: Path, pattern: str) -> int | None:
@@ -137,6 +277,17 @@ def try_extract_first_integer(file_path: Path, pattern: str) -> int | None:
     if match is None:
         return None
     return int(match.group(1))
+
+
+def try_extract_first_number(file_path: Path, pattern: str) -> float | None:
+    """从文本文件里按正则提取第一个数值，兼容整数和浮点数。文件不存在时返回 None。"""
+
+    if not file_path.exists():
+        return None
+    match = re.search(pattern, file_path.read_text(encoding="utf-8", errors="ignore"))
+    if match is None:
+        return None
+    return float(match.group(1))
 
 
 def try_extract_first_text(file_path: Path, pattern: str) -> str | None:
@@ -205,13 +356,16 @@ def resolve_effective_runtime_configuration(csv_path: Path, config: Dict[str, fl
     """
     根据同轮实验输出补齐“运行时有效配置”。
 
-    这里只修正当前诊断最关键的运行时覆写项：
-    ExperimentZero() 会在运行时把 `NUM_OF_NODES` 和
-    `BLOCKCHAIN_TRANSACTION_FLOW_COUNT` 临时改成 100，但实验结束后
-    `SimulationConfiguration.java` 里的静态值可能已经恢复成别的数字。
+    现在恢复的不只是节点数，而是整套会被 ExperimentA / ExperimentB
+    在运行前临时改写的关键参数：
+    - 节点数 / 流条数
+    - BFT 截止时间
+    - 背景流高斯时间窗
+    - 背景流 base / peak 强度
+    - 区块链交易流倍率
 
-    如果这里只读源码配置，就会把理论交易到达速率低估，因此这里优先从
-    同轮 `static*.json / DEBUGGER*.txt / ROUTING*.txt` 中恢复本轮真正的节点数。
+    这样脚本在读取历史 CSV 时，参考线和理论到达率都会按“那一轮实验实际生效的运行时配置”还原，
+    而不是被当前源码里的默认值覆盖。
     """
 
     effective_config = dict(config)
@@ -227,18 +381,78 @@ def resolve_effective_runtime_configuration(csv_path: Path, config: Dict[str, fl
         try_extract_first_integer(routing_file, r"NodeNumber:\s*(\d+)") if routing_file else None
     )
 
-    if runtime_num_nodes is None:
-        return effective_config
+    if runtime_num_nodes is not None:
+        effective_config["NUM_OF_NODES"] = runtime_num_nodes
 
-    source_num_nodes = int(config["NUM_OF_NODES"])
-    source_flow_count = int(config["BLOCKCHAIN_TRANSACTION_FLOW_COUNT"])
-    effective_config["NUM_OF_NODES"] = runtime_num_nodes
+    # static*.json 现在会记录运行时真正生效的动态实验参数；
+    # 这里统一按“字段名 -> 正则 -> 类型”覆写，避免脚本继续沿用源码里的旧默认值。
+    runtime_overrides: Dict[str, tuple[str, type]] = {
+        "ISS_PARALLEL_LEADER_COUNT": (r'"ISS_PARALLEL_LEADER_COUNT"\s*:\s*(\d+)', int),
+        "ISS_SEGMENT_SIZE": (r'"ISS_SEGMENT_SIZE"\s*:\s*(\d+)', int),
+        "BEST_EFFORT_WAIT_MIN_TRANSACTIONS": (r'"BEST_EFFORT_WAIT_MIN_TRANSACTIONS"\s*:\s*(\d+)', int),
+        "BFT_STOP_TIME": (r'"BFT_STOP_TIME"\s*:\s*([-+]?\d+(?:\.\d+)?)', int),
+        "BACKGROUND_TRAFFIC_FLOW_COUNT": (r'"BACKGROUND_TRAFFIC_FLOW_COUNT"\s*:\s*(\d+)', int),
+        "BLOCKCHAIN_TRANSACTION_FLOW_COUNT": (r'"BLOCKCHAIN_TRANSACTION_FLOW_COUNT"\s*:\s*(\d+)', int),
+        "BACKGROUND_TRAFFIC_START_TIME": (r'"BACKGROUND_TRAFFIC_START_TIME"\s*:\s*([-+]?\d+(?:\.\d+)?)', int),
+        "BACKGROUND_TRAFFIC_STABLE_TIME": (r'"BACKGROUND_TRAFFIC_STABLE_TIME"\s*:\s*([-+]?\d+(?:\.\d+)?)', int),
+        "BACKGROUND_TRAFFIC_PEAK_TIME": (r'"BACKGROUND_TRAFFIC_PEAK_TIME"\s*:\s*([-+]?\d+(?:\.\d+)?)', int),
+        "BACKGROUND_TRAFFIC_RETURN_TIME": (r'"BACKGROUND_TRAFFIC_RETURN_TIME"\s*:\s*([-+]?\d+(?:\.\d+)?)', int),
+        "BACKGROUND_TRAFFIC_END_TIME": (r'"BACKGROUND_TRAFFIC_END_TIME"\s*:\s*([-+]?\d+(?:\.\d+)?)', int),
+        "BACKGROUND_TRAFFIC_GAUSSIAN_SIGMA_TIME": (r'"BACKGROUND_TRAFFIC_GAUSSIAN_SIGMA_TIME"\s*:\s*([-+]?\d+(?:\.\d+)?)', int),
+        "BACKGROUND_TRAFFIC_BASE_RATE_PER_FLOW": (
+            r'"BACKGROUND_TRAFFIC_BASE_RATE_PER_FLOW"\s*:\s*([-+]?\d+(?:\.\d+)?)',
+            float,
+        ),
+        "BACKGROUND_TRAFFIC_GAUSSIAN_PEAK_RATE_PER_FLOW": (
+            r'"BACKGROUND_TRAFFIC_GAUSSIAN_PEAK_RATE_PER_FLOW"\s*:\s*([-+]?\d+(?:\.\d+)?)',
+            float,
+        ),
+        "BLOCKCHAIN_TRANSACTION_RATE_RATIO": (
+            r'"BLOCKCHAIN_TRANSACTION_RATE_RATIO"\s*:\s*([-+]?\d+(?:\.\d+)?)',
+            float,
+        ),
+    }
 
-    # 当前工程默认把区块链交易流数量与节点数绑定；只有在源码里这两个值原本相等时，
-    # 才按同一规则把运行时的交易流数量也同步覆写到真实节点数。
-    if source_flow_count == source_num_nodes:
-        effective_config["BLOCKCHAIN_TRANSACTION_FLOW_COUNT"] = runtime_num_nodes
+    runtime_blockchain_flow_count = None
+    if static_file is not None:
+        for field_name, (pattern, caster) in runtime_overrides.items():
+            numeric_value = try_extract_first_number(static_file, pattern)
+            if numeric_value is None:
+                continue
+            casted_value = caster(numeric_value)
+            effective_config[field_name] = casted_value
+            if field_name == "BLOCKCHAIN_TRANSACTION_FLOW_COUNT":
+                runtime_blockchain_flow_count = casted_value
+
+    if runtime_num_nodes is not None and runtime_blockchain_flow_count is None:
+        source_num_nodes = int(config["NUM_OF_NODES"])
+        source_flow_count = int(config["BLOCKCHAIN_TRANSACTION_FLOW_COUNT"])
+        # 保留旧兜底逻辑：如果旧源码里交易流数量就是跟节点数绑定的，
+        # 而 static 又没写出这列，就仍按真实节点数同步恢复，避免把理论到达率低估到 10 节点。
+        if source_flow_count == source_num_nodes:
+            effective_config["BLOCKCHAIN_TRANSACTION_FLOW_COUNT"] = runtime_num_nodes
     return effective_config
+
+
+def build_reference_points(config: Dict[str, float]) -> List[tuple[str, float]]:
+    """
+    基于当前有效运行时配置生成时间参考线。
+
+    以前图里写死的是 `10 / 30 / 50 / 60 min`；
+    现在 ExperimentB 已经改成 `1 / 3 / 5 / 6 min`，因此这里必须动态生成，
+    否则图上的垂线和标题会继续误报旧时间窗。
+    """
+
+    stable_minute = microseconds_to_minutes(float(config["BACKGROUND_TRAFFIC_STABLE_TIME"]))
+    peak_minute = microseconds_to_minutes(float(config["BACKGROUND_TRAFFIC_PEAK_TIME"]))
+    return_minute = microseconds_to_minutes(float(config["BACKGROUND_TRAFFIC_RETURN_TIME"]))
+    end_minute = microseconds_to_minutes(float(config["BACKGROUND_TRAFFIC_END_TIME"]))
+    return [
+        (f"Stable ~{stable_minute:g} min", stable_minute),
+        (f"Peak {peak_minute:g} min", peak_minute),
+        (f"Return ~{return_minute:g} min", return_minute),
+        (f"End {end_minute:g} min", end_minute),
+    ]
 
 
 def resolve_runtime_protocol_label(csv_path: Path, default_label: str = "HotStuff") -> str:
@@ -453,15 +667,160 @@ def print_interval_summary(interval_statistics: List[Dict[str, float]]):
     )
 
 
-def plot_txn_count_over_time_diagnosis(csv_path: Path, output_path: Path) -> Path:
-    """绘制 HotStuff / ISSHotStuff 的 TxnCountOverTime 三联诊断图，并保存 PNG。"""
+def plot_epoch_txn_scatter(
+    protocol_label: str,
+    epoch_statistics: List[Dict[str, float]],
+    reference_points: List[tuple[str, float]],
+    output_path: Path,
+    end_time_minutes: float,
+) -> Path:
+    """
+    绘制独立的 epoch 总交易数散点图。
 
-    heights, times, txn_counts = load_summary(csv_path)
+    这张图故意把纵轴从 0 开始，避免在双轴图里“epoch 总交易数”只挤在高位一小段，
+    让人不容易直接看出它在不同时间段的波动范围。
+    """
+
+    x_minutes = [microseconds_to_minutes(item["end_time"]) for item in epoch_statistics]
+    epoch_totals = [item["txn_total"] for item in epoch_statistics]
+    epoch_ids = [int(item["epoch"]) for item in epoch_statistics]
+
+    figure, axis = plt.subplots(figsize=(14, 5.5), constrained_layout=True)
+    axis.scatter(
+        x_minutes,
+        epoch_totals,
+        color="#9467bd",
+        s=22,
+        alpha=0.72,
+        marker="^",
+        label="Epoch total TxnCount",
+    )
+    axis.set_title(f"{protocol_label} Epoch Total TxnCount Over Time", fontsize=15)
+    axis.set_xlabel("Simulation Time (minutes)")
+    axis.set_ylabel("TxnCount per epoch")
+    axis.set_ylim(bottom=0)
+    axis.set_xlim(0, end_time_minutes)
+    axis.grid(True, linestyle="--", alpha=0.35)
+    annotate_reference_lines(axis, reference_points, with_labels=True)
+    axis.legend(loc="upper left")
+    axis.annotate(
+        f"Start Epoch={epoch_ids[0]}",
+        xy=(x_minutes[0], epoch_totals[0]),
+        xytext=(8, 8),
+        textcoords="offset points",
+        fontsize=9,
+    )
+    axis.annotate(
+        f"End Epoch={epoch_ids[-1]}",
+        xy=(x_minutes[-1], epoch_totals[-1]),
+        xytext=(8, -14),
+        textcoords="offset points",
+        fontsize=9,
+    )
+    figure.savefig(output_path, dpi=160)
+    plt.close(figure)
+    return output_path
+
+
+def plot_epoch_first_wave_txn_scatter(
+    protocol_label: str,
+    first_wave_statistics: List[Dict[str, float]],
+    reference_points: List[tuple[str, float]],
+    output_path: Path,
+    end_time_minutes: float,
+    first_wave_block_count: int,
+    threshold_txn_count: int,
+) -> Path:
+    """
+    绘制“每个 epoch 首批 owner blocks 总交易数”散点图。
+
+    这张图的目标非常直接：
+    - 如果点大多贴近门槛线，说明 epoch 启动后第一波真实出块基本是在“刚够阈值”时触发；
+    - 如果点长期显著高于门槛线，说明开闸之后到 owner blocks 真正完成首波 commit 之间，
+      还有不少后续到达交易被同一轮首波块继续吸收。
+    """
+
+    x_minutes = [microseconds_to_minutes(item["end_time"]) for item in first_wave_statistics]
+    first_wave_totals = [item["txn_total"] for item in first_wave_statistics]
+    epoch_ids = [int(item["epoch"]) for item in first_wave_statistics]
+
+    figure, axis = plt.subplots(figsize=(14, 5.5), constrained_layout=True)
+    axis.scatter(
+        x_minutes,
+        first_wave_totals,
+        color="#17a398",
+        s=22,
+        alpha=0.74,
+        marker="s",
+        label=f"First {first_wave_block_count} blocks total TxnCount",
+    )
+    axis.axhline(
+        y=threshold_txn_count,
+        color="#d62728",
+        linestyle="--",
+        linewidth=1.4,
+        alpha=0.85,
+        label=f"Epoch launch threshold = {threshold_txn_count}",
+    )
+    axis.set_title(
+        f"{protocol_label} Epoch First {first_wave_block_count} Blocks Total TxnCount",
+        fontsize=15,
+    )
+    axis.set_xlabel("Simulation Time (minutes)")
+    axis.set_ylabel(f"TxnCount in first {first_wave_block_count} committed blocks")
+    axis.set_ylim(bottom=0)
+    axis.set_xlim(0, end_time_minutes)
+    axis.grid(True, linestyle="--", alpha=0.35)
+    annotate_reference_lines(axis, reference_points, with_labels=True)
+    axis.legend(loc="upper left")
+    axis.annotate(
+        f"Start Epoch={epoch_ids[0]}",
+        xy=(x_minutes[0], first_wave_totals[0]),
+        xytext=(8, 8),
+        textcoords="offset points",
+        fontsize=9,
+    )
+    axis.annotate(
+        f"End Epoch={epoch_ids[-1]}",
+        xy=(x_minutes[-1], first_wave_totals[-1]),
+        xytext=(8, -14),
+        textcoords="offset points",
+        fontsize=9,
+    )
+    figure.savefig(output_path, dpi=160)
+    plt.close(figure)
+    return output_path
+
+
+def plot_txn_count_over_time_diagnosis(
+    csv_path: Path,
+    output_path: Path,
+    with_epoch_side_plots: bool = False,
+) -> Path:
+    """
+    绘制 HotStuff / ISSHotStuff 的 TxnCountOverTime 三联诊断图，并保存 PNG。
+
+    当前默认只输出这张主图。
+    对 ISSHotStuff 而言，独立的 epoch 辅助图仍然保留，但需要显式传入
+    `with_epoch_side_plots=True` 才会生成，避免每次 rerun 都自动多产出两张图。
+    """
+
+    heights, times, txn_counts, epochs_from_csv = load_summary(csv_path)
     config = resolve_effective_runtime_configuration(
         csv_path,
         resolve_required_constants(CONFIG_PATH, REQUIRED_CONSTANTS),
     )
     protocol_label = resolve_runtime_protocol_label(csv_path)
+    epoch_values = resolve_epoch_values(protocol_label, heights, epochs_from_csv, config)
+    epoch_statistics = compute_epoch_txn_statistics(times, txn_counts, epoch_values)
+    first_wave_block_count = max(1, int(config["ISS_PARALLEL_LEADER_COUNT"]))
+    first_wave_statistics = compute_epoch_first_wave_statistics(
+        times,
+        txn_counts,
+        epoch_values,
+        first_wave_block_count,
+    )
+    epoch_launch_threshold = first_wave_block_count * int(config["BEST_EFFORT_WAIT_MIN_TRANSACTIONS"])
     interval_statistics = compute_interval_statistics(
         times,
         txn_counts,
@@ -477,12 +836,7 @@ def plot_txn_count_over_time_diagnosis(csv_path: Path, output_path: Path) -> Pat
     expected_arrival_rates = [bucket["expected_arrival_tx_per_second"] for bucket in interval_statistics]
     interval_width_minutes = interval_statistics[0]["duration_minutes"] if interval_statistics else 1.0
 
-    reference_points = [
-        ("Stable ~10 min", microseconds_to_minutes(float(config["BACKGROUND_TRAFFIC_STABLE_TIME"]))),
-        ("Peak 30 min", microseconds_to_minutes(float(config["BACKGROUND_TRAFFIC_PEAK_TIME"]))),
-        ("Return ~50 min", microseconds_to_minutes(float(config["BACKGROUND_TRAFFIC_RETURN_TIME"]))),
-        ("End 60 min", microseconds_to_minutes(float(config["BACKGROUND_TRAFFIC_END_TIME"]))),
-    ]
+    reference_points = build_reference_points(config)
 
     output_path = Path(output_path).resolve()
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -509,13 +863,38 @@ def plot_txn_count_over_time_diagnosis(csv_path: Path, output_path: Path) -> Pat
         label="Committed block TxnCount",
         zorder=2,
     )
+    epoch_axis = None
+    if epoch_statistics:
+        epoch_axis = axes[0].twinx()
+        epoch_axis.scatter(
+            [microseconds_to_minutes(item["end_time"]) for item in epoch_statistics],
+            [item["txn_total"] for item in epoch_statistics],
+            color="#9467bd",
+            s=18,
+            alpha=0.6,
+            marker="^",
+            label="Epoch total TxnCount",
+            zorder=3,
+        )
+        epoch_axis.set_ylabel("TxnCount per epoch", color="#9467bd")
+        epoch_axis.tick_params(axis="y", labelcolor="#9467bd")
+        epoch_axis.grid(False)
     axes[0].set_title(
-        f"{protocol_label} Per-block TxnCount with {INTERVAL_BUCKET_COUNT} Equal-width Interval Averages",
+        (
+            f"{protocol_label} Per-block TxnCount with {INTERVAL_BUCKET_COUNT} Equal-width Interval Averages"
+            if not epoch_statistics
+            else f"{protocol_label} Per-block TxnCount and Per-epoch Total TxnCount"
+        ),
         fontsize=14,
     )
     axes[0].set_ylabel("TxnCount per committed block")
     axes[0].grid(True, linestyle="--", alpha=0.35)
-    axes[0].legend(loc="upper left")
+    if epoch_axis is None:
+        axes[0].legend(loc="upper left")
+    else:
+        left_handles, left_labels = axes[0].get_legend_handles_labels()
+        right_handles, right_labels = epoch_axis.get_legend_handles_labels()
+        axes[0].legend(left_handles + right_handles, left_labels + right_labels, loc="upper left")
     axes[0].annotate(
         f"Start H={heights[0]}",
         xy=(x_minutes[0], txn_counts[0]),
@@ -583,9 +962,34 @@ def plot_txn_count_over_time_diagnosis(csv_path: Path, output_path: Path) -> Pat
     figure.savefig(output_path, dpi=160)
     plt.close(figure)
 
+    epoch_output_path = None
+    epoch_first_wave_output_path = None
+    if with_epoch_side_plots and epoch_statistics:
+        epoch_output_path = plot_epoch_txn_scatter(
+            protocol_label,
+            epoch_statistics,
+            reference_points,
+            build_epoch_output_path(output_path),
+            microseconds_to_minutes(float(config["BACKGROUND_TRAFFIC_END_TIME"])),
+        )
+    if with_epoch_side_plots and first_wave_statistics:
+        epoch_first_wave_output_path = plot_epoch_first_wave_txn_scatter(
+            protocol_label,
+            first_wave_statistics,
+            reference_points,
+            build_epoch_first_wave_output_path(output_path),
+            microseconds_to_minutes(float(config["BACKGROUND_TRAFFIC_END_TIME"])),
+            first_wave_block_count,
+            epoch_launch_threshold,
+        )
+
     print(f"输入 CSV: {csv_path.resolve()}")
     print(f"配置文件: {CONFIG_PATH}")
     print(f"输出图片: {output_path}")
+    if epoch_output_path is not None:
+        print(f"Epoch 散点图: {epoch_output_path}")
+    if epoch_first_wave_output_path is not None:
+        print(f"Epoch 首批块散点图: {epoch_first_wave_output_path}")
     print(f"协议标签: {protocol_label}")
     print(f"数据点数量: {len(times)}")
     print(
@@ -597,7 +1001,69 @@ def plot_txn_count_over_time_diagnosis(csv_path: Path, output_path: Path) -> Pat
         f"(≈ {microseconds_to_minutes(times[0]):.2f} -> {microseconds_to_minutes(times[-1]):.2f} min)"
     )
     print(f"TxnCount 范围: {min(txn_counts)} -> {max(txn_counts)}")
+    if epoch_statistics:
+        epoch_totals = [int(item["txn_total"]) for item in epoch_statistics]
+        print(
+            f"Epoch 总交易数范围: {min(epoch_totals)} -> {max(epoch_totals)} "
+            f"(Epoch {int(epoch_statistics[0]['epoch'])} -> {int(epoch_statistics[-1]['epoch'])})"
+        )
+    if first_wave_statistics:
+        first_wave_totals = [int(item["txn_total"]) for item in first_wave_statistics]
+        threshold_or_above_epochs = sum(
+            1 for total in first_wave_totals if total >= epoch_launch_threshold
+        )
+        print(
+            f"Epoch 首批 {first_wave_block_count} 块总交易数范围: "
+            f"{min(first_wave_totals)} -> {max(first_wave_totals)} "
+            f"(threshold={epoch_launch_threshold}, "
+            f">=threshold epochs={threshold_or_above_epochs}/{len(first_wave_totals)})"
+        )
     print_interval_summary(interval_statistics)
+    return output_path
+
+
+def plot_epoch_txn_only(csv_path: Path, output_path: Path) -> Path:
+    """
+    只绘制“Txn per Epoch”散点图。
+
+    这个入口专门给“只关心 epoch 级总交易数”的场景使用：
+    - 仍然沿用同一份 CSV、协议识别和 epoch 恢复逻辑；
+    - 但不再额外生成三联诊断图，避免产出多余图片。
+    """
+
+    heights, times, txn_counts, epochs_from_csv = load_summary(csv_path)
+    config = resolve_effective_runtime_configuration(
+        csv_path,
+        resolve_required_constants(CONFIG_PATH, REQUIRED_CONSTANTS),
+    )
+    protocol_label = resolve_runtime_protocol_label(csv_path)
+    epoch_values = resolve_epoch_values(protocol_label, heights, epochs_from_csv, config)
+    epoch_statistics = compute_epoch_txn_statistics(times, txn_counts, epoch_values)
+    if not epoch_statistics:
+        raise ValueError(
+            "当前 CSV 无法恢复 epoch 统计结果；只有 ISSHotStuff 摘要才支持绘制 Txn per Epoch 图。"
+        )
+
+    reference_points = build_reference_points(config)
+    output_path = Path(output_path).resolve()
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    plot_epoch_txn_scatter(
+        protocol_label,
+        epoch_statistics,
+        reference_points,
+        output_path,
+        microseconds_to_minutes(float(config["BACKGROUND_TRAFFIC_END_TIME"])),
+    )
+
+    epoch_totals = [int(item["txn_total"]) for item in epoch_statistics]
+    print(f"输入 CSV: {csv_path.resolve()}")
+    print(f"配置文件: {CONFIG_PATH}")
+    print(f"输出图片: {output_path}")
+    print(f"协议标签: {protocol_label}")
+    print(
+        f"Epoch 总交易数范围: {min(epoch_totals)} -> {max(epoch_totals)} "
+        f"(Epoch {int(epoch_statistics[0]['epoch'])} -> {int(epoch_statistics[-1]['epoch'])})"
+    )
     return output_path
 
 
@@ -608,7 +1074,14 @@ def main():
     csv_path = Path(arguments.csv_path).resolve() if arguments.csv_path else find_latest_summary_csv()
     if not csv_path.exists():
         raise FileNotFoundError(f"找不到指定的 CSV 文件: {csv_path}")
-    plot_txn_count_over_time_diagnosis(csv_path, Path(arguments.output))
+    if arguments.epoch_only:
+        plot_epoch_txn_only(csv_path, Path(arguments.output))
+    else:
+        plot_txn_count_over_time_diagnosis(
+            csv_path,
+            Path(arguments.output),
+            with_epoch_side_plots=arguments.with_epoch_side_plots,
+        )
 
 
 if __name__ == "__main__":

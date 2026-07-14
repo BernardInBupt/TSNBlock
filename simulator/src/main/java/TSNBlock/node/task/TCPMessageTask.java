@@ -1,6 +1,5 @@
 package TSNBlock.node.task;
 
-import TSNBlock.network.protocol.MPTCP;
 import TSNBlock.node.routing.SP;
 import TSNBlock.node.routing.SPLabel;
 
@@ -41,8 +40,9 @@ public class TCPMessageTask extends AbstractMessageTask{
 	}
 
 	public Scheduled_End_RTT_ReTrans_Detect RTO_Scheduled(TCPMessageTask TheTCPMes, long MesScheduleTime){
-		MPTCP PeerTCP = (MPTCP)TheTCPMes.connection;
-		int BaseRTT = PeerTCP.TheCCA.subflows.get(this.AllocatedSPLabel).baseRTT;
+		// RTO 由连接类型统一提供基础 RTT：MPTCP 使用子流 RTT，普通 TCP 使用路由双程距离。
+		// 因此关闭 MPTCP 后 AllocatedSPLabel 可以为空，也不会再发生强制类型转换异常。
+		int BaseRTT = TheTCPMes.connection.getBaseRtt(this.AllocatedSPLabel);
 		Scheduled_End_RTT_ReTrans_Detect The_RTO_Scheduled = new Scheduled_End_RTT_ReTrans_Detect(
 				TheTCPMes.from, BaseRTT * RTO_RTTFactor,MesScheduleTime + (long) BaseRTT * RTO_RTTFactor, TheTCPMes);
 		putTaskAbsoluteTime(The_RTO_Scheduled, The_RTO_Scheduled.scheduledTime);

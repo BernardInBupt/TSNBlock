@@ -8,6 +8,7 @@ import java.util.LinkedList;
 import java.util.Map;
 import java.util.Set;
 
+import static TSNBlock.settings.SimulationConfiguration.ENABLE_NETWORK_CONNECTION_LOG;
 import static TSNBlock.settings.SimulationConfiguration.MPTCP_Start_Port;
 import static TSNBlock.simulator.Main.ROUTING_TEXT_FILE;
 import static TSNBlock.simulator.Timer.putTask;
@@ -208,8 +209,10 @@ public abstract class Node implements Comparable<Node>{
                 if(NeighborA.identify() == "End"){// A是End
                     int PortIndexShift = 0;
                     for(int InterfaceNum:NeighborA.SpareInterfaces){
-                        System.out.println("End ID:" + NeighborA.getNodeID() + ":" + NeighborA.SpareInterfaces.size());
-                        System.out.println("NetDev Spare:" + NeighborB.SpareInterfaces.size());
+                        if (ENABLE_NETWORK_CONNECTION_LOG) {
+                            System.out.println("End ID:" + NeighborA.getNodeID() + ":" + NeighborA.SpareInterfaces.size());
+                            System.out.println("NetDev Spare:" + NeighborB.SpareInterfaces.size());
+                        }
                         SimplexLink A_SimplexLink = Allocate_A_PhysicLink(NeighborA, NeighborB, delay, MTUTransDelay, InterfaceNum,
                                 PortIndexShift+1,PortIndexShift+1);
                         SimplexLinkLabel newSimplexLinkLabel = new SimplexLinkLabel(
@@ -224,8 +227,10 @@ public abstract class Node implements Comparable<Node>{
                     NeighborB = tempNode;
                     int PortIndexShift = 0;
                     for(int InterfaceNum:NeighborA.SpareInterfaces){
-                        System.out.println("End ID:" + NeighborA.getNodeID() + ":" + NeighborA.SpareInterfaces.size());
-                        System.out.println("NetDev Spare:" + NeighborB.SpareInterfaces.size());
+                        if (ENABLE_NETWORK_CONNECTION_LOG) {
+                            System.out.println("End ID:" + NeighborA.getNodeID() + ":" + NeighborA.SpareInterfaces.size());
+                            System.out.println("NetDev Spare:" + NeighborB.SpareInterfaces.size());
+                        }
                         SimplexLink A_SimplexLink = Allocate_A_PhysicLink(NeighborA, NeighborB, delay, MTUTransDelay, InterfaceNum,
                                 PortIndexShift+1,PortIndexShift+1);
                         SimplexLinkLabel newSimplexLinkLabel = new SimplexLinkLabel(

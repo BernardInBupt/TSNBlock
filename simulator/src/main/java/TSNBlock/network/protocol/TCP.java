@@ -6,6 +6,7 @@ import TSNBlock.node.routing.SPLabel;
 import TSNBlock.node.task.TCPMessageTask;
 
 import static TSNBlock.settings.SimulationConfiguration.*;
+import static TSNBlock.node.routing.AbstractRoutingTable.getDistance;
 
 // TCP connection
 public class TCP {
@@ -24,7 +25,9 @@ public class TCP {
 	public TCP(End Sender, End Receiver) {
 		this.Sender = Sender;
 		this.Receiver = Receiver;
-		System.out.printf("Connection %s to %s%n", Sender.getNodeID(), Receiver.getNodeID());
+		if (ENABLE_NETWORK_CONNECTION_LOG) {
+			System.out.printf("Connection %s to %s%n", Sender.getNodeID(), Receiver.getNodeID());
+		}
 		// this.currentState = State.CLOSED;
 		// connect();
 		// this.currentState = State.ESTABLISHED;
@@ -78,6 +81,57 @@ public class TCP {
 		if (BytesInFlight < 0) {
 			throw new IllegalArgumentException("BytesInFlight小于零： " + BytesInFlight );
 		}
+	}
+
+	/**
+	 * 尝试为一个待发送分片占用 TCP 发送窗口。
+	 *
+	 * 关闭发送窗口约束时，这里直接允许发送且不维护 BytesInFlight。这样取消的只是
+	 * CWND/RWND 对发送速率的节流，分片随后仍必须竞争 End 的物理发送时隙，因此不会
+	 * 变成零时延传输。MPTCP 会覆盖本方法，并在启用约束时使用对应子流的窗口。
+	 */
+	public boolean tryReserveSendWindow(SPLabel sendSPLabel, int payload, TCPMessageTask task) {
+		if (!ENABLE_TCP_SEND_WINDOW_CONSTRAINT) {
+			return true;
+		}
+		int effectiveWindow = Math.min(CWND, RWND);
+		if (BytesInFlight + payload > effectiveWindow) {
+			return false;
+		}
+		BytesInFlight += payload;
+		return true;
+	}
+
+	/** ACK 到达后释放普通 TCP 的在途字节；窗口约束关闭时保持为无操作。 */
+	public void releaseSendWindow(SPLabel ackSPLabel, int payload, TCPMessageTask task) {
+		if (!ENABLE_TCP_SEND_WINDOW_CONSTRAINT) {
+			return;
+		}
+		BytesInFlight -= payload;
+		if (BytesInFlight < 0) {
+			throw new IllegalStateException("TCP BytesInFlight小于零：" + BytesInFlight);
+		}
+	}
+
+	/**
+	 * 处理 ACK 带来的拥塞控制更新。窗口约束关闭后 ACK 仍会取消 RTO，但不再调整 CWND。
+	 */
+	public void onAckReceived(SPLabel ackSPLabel, int measuredRtt, boolean timeSensitivePath) {
+		if (ENABLE_TCP_SEND_WINDOW_CONSTRAINT) {
+			ACK_CCA(null);
+		}
+	}
+
+	/** 窗口约束关闭时丢包仍触发重传，但不再缩小拥塞窗口。 */
+	public void onPacketLoss(SPLabel sendSPLabel) {
+		if (ENABLE_TCP_SEND_WINDOW_CONSTRAINT) {
+			DuplicaACK();
+		}
+	}
+
+	/** 普通 TCP 没有子流 RTT，直接使用当前路由距离的双程值作为 RTO 基础。 */
+	public int getBaseRtt(SPLabel sendSPLabel) {
+		return Math.max(1, getDistance(Sender, Receiver) * 2);
 	}
 
 	// *简化TCP* //

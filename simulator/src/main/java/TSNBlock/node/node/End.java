@@ -8,9 +8,11 @@ import TSNBlock.node.structure.Block;
 import TSNBlock.node.consensus.AbstractConsensusAlgo;
 import TSNBlock.node.structure.Transaction;
 import TSNBlock.node.task.*;
+import TSNBlock.simulator.ISSProcessingRatioDiagnosisCollector;
 import TSNBlock.network.protocol.TCP;
 import TSNBlock.network.protocol.MPTCP;
 import TSNBlock.node.traffic.TransactionTrafficSender;
+import TSNBlock.simulator.ConsensusTimeBreakdownCollector;
 
 
 import java.util.*;
@@ -37,6 +39,24 @@ public abstract class End extends Node {
     public static Set<AbstractMessageTask> SendedMessages = new HashSet<>();
     public final Map<SPLabel,Queue<TCPMessageTask>> SendingQackQueue = new HashMap<>();
 	public final Set<AbstractMessageTask> ReceivedTaskSet = new HashSet<>();
+    /**
+     * 已完整接收并完成业务层交付的消息完成时间。
+     *
+     * 这里与 ReceivedTaskSet 配套使用：
+     * - ReceivedTaskSet 负责 O(1) 判重；
+     * - receivedTaskCompletionTimes 负责按完成时间回收旧 marker。
+     *
+     * 之前 ISS 长跑 OOM 的一个直接原因是：ACK / proposal / vote / retransmission task
+     * 被 ReceivedTaskSet 永久强引用，哪怕它们早已完成接收，也一直无法被 GC。
+     * 这个有序表让我们可以保留“短时间内不要重复交付同一消息”的语义，
+     * 同时避免把整轮实验的网络任务全都留在堆里。
+     */
+    protected final LinkedHashMap<AbstractMessageTask, Long> receivedTaskCompletionTimes = new LinkedHashMap<>();
+    /**
+     * 下一次允许执行“已完成消息去重窗口清理”的仿真时间。
+     * 采用懒清理而不是给每条消息单独建定时任务，避免再次制造任务风暴。
+     */
+    protected long nextReceivedTaskCleanupTime = 0L;
 
     // /**
     //  * 调度指令是否抵达。MESSAGESCHEDULEDMODE = True代表启动调度。
@@ -215,7 +235,10 @@ public abstract class End extends Node {
         this.acceptedBlock.clear();
 		this.receivedBlock.clear();
 		this.ReceivedTaskSet.clear();
+        this.receivedTaskCompletionTimes.clear();
+        this.nextReceivedTaskCleanupTime = 0L;
         this.block = null;
+        this.MTUMessage.clear();
         this.TxnPool.clear();
         this.TxnSet.clear();
         this.committedTxnSet.clear();
@@ -238,6 +261,46 @@ public abstract class End extends Node {
     }
     // 记录分片接收情况
     public final Map<AbstractMessageTask, Set<Integer>>MTUMessage = new HashMap<>();
+
+    /**
+     * 懒清理已完成消息的去重 marker。
+     *
+     * 终端层需要在一个短窗口内记住“这条消息已经完整交付过”，防止分片重传或重复到达导致业务层重复处理；
+     * 但这个记忆窗口不能无限长，否则每个 ACK / vote / proposal / retransmission task
+     * 都会被永久强引用，ISS 100 节点长跑很快就会 OOM。
+     *
+     * 这里使用按完成时间有序的 LinkedHashMap：
+     * - 只清理 TTL 之前的旧条目，不影响最近的去重语义；
+     * - 由于 entrySet 是按插入顺序遍历的，遇到第一条“仍在 TTL 内”的记录就可以提前停止。
+     */
+    protected void cleanupExpiredReceivedTaskMarkersIfNeeded() {
+        long currentTime = getCurrentTime();
+        if (currentTime < this.nextReceivedTaskCleanupTime && !this.receivedTaskCompletionTimes.isEmpty()) {
+            return;
+        }
+        long expireBefore = currentTime - RECEIVED_TASK_DEDUP_TTL;
+        Iterator<Map.Entry<AbstractMessageTask, Long>> iterator =
+                this.receivedTaskCompletionTimes.entrySet().iterator();
+        while (iterator.hasNext()) {
+            Map.Entry<AbstractMessageTask, Long> entry = iterator.next();
+            if (entry.getValue() > expireBefore) {
+                break;
+            }
+            this.ReceivedTaskSet.remove(entry.getKey());
+            iterator.remove();
+        }
+        this.nextReceivedTaskCleanupTime = currentTime + Math.max(1L, RECEIVED_TASK_DEDUP_TTL / 4L);
+    }
+
+    /**
+     * 记录“某条消息已经完整接收并成功交付过”。
+     * 后续短时间内若又收到同一 FragmentSource 的重传分片，会在 ReceivedTaskSet 中直接被挡掉。
+     */
+    protected void rememberReceivedTaskCompletion(AbstractMessageTask fragmentSource) {
+        this.ReceivedTaskSet.add(fragmentSource);
+        this.receivedTaskCompletionTimes.put(fragmentSource, getCurrentTime());
+    }
+
     /**
      * 按MTU发送数据
      * TODO Delay
@@ -323,34 +386,43 @@ public abstract class End extends Node {
 		EndAvailableTransmissionTime.put(Priority, AllocatedTime + EndMTUTransmissionDelay);
 		return AllocatedTime;
 	}
-	public void SendFragmentByOrder(AbstractMessageTask messageTask,TCP TheTCP, SPLabel TheSPLabel, long AllocatedTime, int SendPort){
-		int Priority = TheSPLabel.SenderInterface;
-		int TransmissionDelay = EndMTUTransmissionDelay;
-		if(((MPTCP)TheTCP).SEND_BytesInFlightAdapt(TheSPLabel, messageTask.Payload, (TCPMessageTask) messageTask)){
-			// if(((PBFTVoteBlockTask)messageTask).getPhase()==1&&messageTask.FragmentNo==1){
-			// 	System.out.println("Before AllocatedTime:"+AllocatedTime);
-			// }
-			// if(messageTask.to.getNodeID()==29&&((PBFTVoteBlockTask)messageTask).getPhase()==1){
-			// 	System.out.println("PAUSE");
-			// }
-			// if(messageTask.FragmentNo==1) {
-			// 	System.out.println("From:" + messageTask.from.getNodeID() + " To:" + messageTask.to.getNodeID() + "Phase:" + ((PBFTVoteBlockTask)messageTask).getPhase() + " Before AllocatedTime:" + AllocatedTime + " CurrentTime:" + getCurrentTime());
-			// }
-			// if(((PBFTVoteBlockTask)messageTask).getPhase()==1&&messageTask.FragmentNo==1)
-			// 	System.out.println("From:"+messageTask.from.getNodeID() + " To:" + messageTask.to.getNodeID() +" Before AllocatedTime:"+AllocatedTime);
-			AllocatedTime = OccupyEndAvailableTransmissionTime_Assign(AllocatedTime, Priority, messageTask);
-			// if(messageTask.FragmentNo==1){
-			// 	System.out.println("After AllocatedTime:"+AllocatedTime);
-			// }
 
-			// if(messageTask.FragmentNo==1)
-			// 	System.out.println("After AllocatedTime:"+AllocatedTime);
-			sendTCPMessageTask((TCPMessageTask) messageTask, TransmissionDelay, AllocatedTime, true);
+	/**
+	 * 解析一个分片应占用的发送端物理接口。
+	 *
+	 * MPTCP 的 SPLabel 已经明确记录了子流接口；普通 TCP 没有子流标签，因此固定选择
+	 * 当前节点编号最小的基础接口。这里不能按“最早空闲接口”动态切换，否则即使关闭
+	 * MPTCP，普通 TCP 仍会在多个接口之间分流，实际语义仍然等价于隐式多路径。
+	 */
+	private int resolveTcpSenderInterface(SPLabel spLabel) {
+		if (spLabel != null) {
+			return spLabel.SenderInterface;
+		}
+		return EndAvailableTransmissionTime.keySet().stream()
+				.min(Integer::compareTo)
+				.orElseThrow(() -> new IllegalStateException("节点没有可用的基础发送接口：" + nodeID));
+	}
+
+	public void SendFragmentByOrder(AbstractMessageTask messageTask,TCP TheTCP, SPLabel TheSPLabel, long AllocatedTime, int SendPort){
+		int Priority = resolveTcpSenderInterface(TheSPLabel);
+		int TransmissionDelay = EndMTUTransmissionDelay;
+		TCPMessageTask tcpMessageTask = (TCPMessageTask) messageTask;
+		if(TheTCP.tryReserveSendWindow(TheSPLabel, messageTask.Payload, tcpMessageTask)){
+			AllocatedTime = OccupyEndAvailableTransmissionTime_Assign(AllocatedTime, Priority, messageTask);
+			sendTCPMessageTask(tcpMessageTask, TransmissionDelay, AllocatedTime, true);
 		}else{
+			// 普通 TCP 只有一条路径，窗口不足时只能等待 ACK；不能套用 MPTCP 的子流回退。
+			// 当前默认关闭窗口约束，因此正常实验不会进入该队列。
+			if (!(TheTCP instanceof MPTCP)) {
+				insistQueueSend(tcpMessageTask, null);
+				return;
+			}
+
+			MPTCP peerMptcp = (MPTCP) TheTCP;
 			if(ENABLE_CRWND_LOG && this.getNodeID() == L && messageTask.getTo().getNodeID() == DetectNodeID){
 				End LeaderEnd = (End)this;
 				TCP End2TCP = ((EndRoutingTable)LeaderEnd.getRoutingTable()).TCPs.get(DetectNodeID);
-				MPTCP End2MPTCP = ((MPTCP)End2TCP);
+				MPTCP End2MPTCP = (MPTCP) End2TCP;
 				Map<Integer, SPLabel> RPort2SPLabel1 = End2MPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port);
 				Map<Integer, SPLabel> RPort2SPLabel2 = End2MPTCP.SPort_RPort2SPLabel.get(MPTCP_Start_Port + 1);
 				SPLabel BE_SPLabel = RPort2SPLabel1.get(Basic_LSP_ReceiverPort);
@@ -365,43 +437,43 @@ public abstract class End extends Node {
 				System.out.println("ReChange" );
 			}
 
-			SPLabel AllocatedSPLabel = ((MPTCP) TheTCP).SPort_RPort2SPLabel.get(SendPort).get(HBW_LSP_ReceiverPort);
-			if(((MPTCP) TheTCP).SPUnits.get(AllocatedSPLabel) != null){//再走HBW
+			SPLabel AllocatedSPLabel = peerMptcp.SPort_RPort2SPLabel.get(SendPort).get(HBW_LSP_ReceiverPort);
+			if(peerMptcp.SPUnits.get(AllocatedSPLabel) != null){//再走HBW
 				((TCPMessageTask) messageTask).AllocatedSPLabel = AllocatedSPLabel;
-				messageTask.MessageSP = ((MPTCP) TheTCP).SPUnits.get(AllocatedSPLabel).clone();
-				if(((MPTCP)TheTCP).SEND_BytesInFlightAdapt(AllocatedSPLabel, messageTask.Payload, (TCPMessageTask) messageTask)){
+				messageTask.MessageSP = peerMptcp.SPUnits.get(AllocatedSPLabel).clone();
+				if(peerMptcp.tryReserveSendWindow(AllocatedSPLabel, messageTask.Payload, tcpMessageTask)){
 					AllocatedTime = OccupyEndAvailableTransmissionTime_Assign(AllocatedTime, Priority, messageTask);
 					sendTCPMessageTask((TCPMessageTask) messageTask, TransmissionDelay, AllocatedTime, true);
 				}else{
 					//最后走Basic
-					AllocatedSPLabel = ((MPTCP) TheTCP).SPort_RPort2SPLabel.get(SendPort).get(Basic_LSP_ReceiverPort);
+					AllocatedSPLabel = peerMptcp.SPort_RPort2SPLabel.get(SendPort).get(Basic_LSP_ReceiverPort);
 					((TCPMessageTask) messageTask).AllocatedSPLabel = AllocatedSPLabel;
 					messageTask.MessageSP = null;
-					if(((MPTCP)TheTCP).SEND_BytesInFlightAdapt(AllocatedSPLabel, messageTask.Payload, (TCPMessageTask) messageTask)) {
+					if(peerMptcp.tryReserveSendWindow(AllocatedSPLabel, messageTask.Payload, tcpMessageTask)) {
 						AllocatedTime = OccupyEndAvailableTransmissionTime_Assign(AllocatedTime, Priority, messageTask);
 						sendTCPMessageTask((TCPMessageTask) messageTask, TransmissionDelay, AllocatedTime, true);
 					}else{
-						AllocatedSPLabel = ((MPTCP) TheTCP).SPort_RPort2SPLabel.get(SendPort).get(TS_LSP_ReceiverPort);
+						AllocatedSPLabel = peerMptcp.SPort_RPort2SPLabel.get(SendPort).get(TS_LSP_ReceiverPort);
 						((TCPMessageTask) messageTask).AllocatedSPLabel = AllocatedSPLabel;
-						messageTask.MessageSP = ((MPTCP) TheTCP).SPUnits.get(AllocatedSPLabel).clone();
+						messageTask.MessageSP = peerMptcp.SPUnits.get(AllocatedSPLabel).clone();
 						insistQueueSend((TCPMessageTask) messageTask, AllocatedSPLabel);
 					}
 				}
 			}else{
 				//最后走Basic
-				AllocatedSPLabel = ((MPTCP) TheTCP).SPort_RPort2SPLabel.get(SendPort).get(Basic_LSP_ReceiverPort);
+				AllocatedSPLabel = peerMptcp.SPort_RPort2SPLabel.get(SendPort).get(Basic_LSP_ReceiverPort);
 				((TCPMessageTask) messageTask).AllocatedSPLabel = AllocatedSPLabel;
 				messageTask.MessageSP = null;
-				if(((MPTCP)TheTCP).SEND_BytesInFlightAdapt(AllocatedSPLabel, messageTask.Payload, (TCPMessageTask) messageTask)) {
+				if(peerMptcp.tryReserveSendWindow(AllocatedSPLabel, messageTask.Payload, tcpMessageTask)) {
 					AllocatedTime = OccupyEndAvailableTransmissionTime_Assign(AllocatedTime, Priority, messageTask);
 					sendTCPMessageTask((TCPMessageTask) messageTask, TransmissionDelay, AllocatedTime, true);
 				}else{
-					AllocatedSPLabel = ((MPTCP) TheTCP).SPort_RPort2SPLabel.get(SendPort).get(TS_LSP_ReceiverPort);
-					if(((MPTCP) TheTCP).SPUnits.get(AllocatedSPLabel) != null) {//有TS
+					AllocatedSPLabel = peerMptcp.SPort_RPort2SPLabel.get(SendPort).get(TS_LSP_ReceiverPort);
+					if(peerMptcp.SPUnits.get(AllocatedSPLabel) != null) {//有TS
 						((TCPMessageTask) messageTask).AllocatedSPLabel = AllocatedSPLabel;
-						messageTask.MessageSP = ((MPTCP) TheTCP).SPUnits.get(AllocatedSPLabel).clone();
+						messageTask.MessageSP = peerMptcp.SPUnits.get(AllocatedSPLabel).clone();
 					}else{
-						AllocatedSPLabel = ((MPTCP) TheTCP).SPort_RPort2SPLabel.get(SendPort).get(Basic_LSP_ReceiverPort);
+						AllocatedSPLabel = peerMptcp.SPort_RPort2SPLabel.get(SendPort).get(Basic_LSP_ReceiverPort);
 						((TCPMessageTask) messageTask).AllocatedSPLabel = AllocatedSPLabel;
 						messageTask.MessageSP = null;
 					}
@@ -410,13 +482,11 @@ public abstract class End extends Node {
 				}
 			}
 		}
-		// if(((PBFTVoteBlockTask)messageTask).FragmentNo == 1){
-		// 	System.out.println("Time:"+AllocatedTime);
-		// }
 	}
     // 发送TCP消息
     public void sendTCPMessageTask(TCPMessageTask messageTask, int TransmissionDelay, long AllocatedTime, boolean RTOFlag){
-		if(ENABLE_CRWND_LOG && this.getNodeID() == L && messageTask.getTo().getNodeID() == DetectNodeID){
+		if(ENABLE_CRWND_LOG && messageTask.connection instanceof MPTCP
+				&& this.getNodeID() == L && messageTask.getTo().getNodeID() == DetectNodeID){
 			End LeaderEnd = (End)this;
 			TCP End2TCP = ((EndRoutingTable)LeaderEnd.getRoutingTable()).TCPs.get(DetectNodeID);
 			MPTCP End2MPTCP = ((MPTCP)End2TCP);
@@ -433,6 +503,19 @@ public abstract class End extends Node {
 			System.out.println("HBW RWND:" + HBW_RWND + " TS_RWND:" + TS_RWND );
 			updateChart(TS_CWND, HBW_CWND, TS_RWND, HBW_RWND);
 		}
+        // 这里是“真实发送端占用”的最底层公共钩子：
+        // - sendDataFragment(...) 最终每个分片都会走到这里；
+        // - 若发生 RTO 重传，重传分片也会再次走到这里；
+        // - collector 内部会进一步过滤，只保留用户当前关心的共识广播消息。
+        //
+        // 因此这条记录天然符合“发送端占用”口径：
+        // 它统计的是“该次发送尝试真正拿到发送时隙并开始发送，到发送端完成该分片发送”的时长，
+        // 而不是消息多久后在接收端到达。
+        ConsensusTimeBreakdownCollector.recordFragmentBroadcastIfNeeded(
+                messageTask,
+                AllocatedTime,
+                TransmissionDelay
+        );
         messageTask.EndSendMessage(AllocatedTime, TransmissionDelay, RTOFlag);
         if(ENABLE_HOP_MEASURE && messageTask instanceof PBFTVoteTask){
             // 这里仍是 PBFT 专用 hop measure，HotStuff 的 view 消息只走通用传输流程。
@@ -462,6 +545,9 @@ public abstract class End extends Node {
      * TODO Delay
      */
     public void receiveDataFragment(AbstractMessageTask messageTask) {
+        // 每次处理到达分片时顺手清理一次过期去重 marker。
+        // 这样无需额外定时任务，就能让旧 ACK/proposal/vote 在长跑时逐步释放。
+        cleanupExpiredReceivedTaskMarkersIfNeeded();
         if(DeBug_SET){
             if(messageTask instanceof PBFTVoteBlockTask && messageTask.from.getNodeID()==1 && ((PBFTVoteBlockTask)messageTask).getPhase() == 1){
                 DebugSetMap.get(5).get(messageTask.to.getNodeID()).add(messageTask.FragmentNo);
@@ -492,45 +578,26 @@ public abstract class End extends Node {
             //     //         + " From:" + TheMessageToACK.from.getNodeID() + " To:" + TheMessageToACK.to.getNodeID());
             // }
 
-            MPTCP TheTCPToACK = (MPTCP) TheMessageToACK.connection;
-            // System.out.println("Recv ACKMessageTask: " + messageTask.hashCode() + "ToACK：" + TheMessageToACK.hashCode());
-            // 窗口调整
-            // Congestion Window 拥塞窗口 Send Window
-            if(TheMessageToACK.AllocatedSPLabel == null){
-                throw new IllegalArgumentException("AllocatedSPLabel is null");
-            }
-            SPLabel AllocatedSPLabel = TheMessageToACK.AllocatedSPLabel;
-            int MeasureRRT = (int) (getCurrentTime() - TheMessageToACK.StartTime);
-            // if(TheMessageToACK.getFrom().getNodeID() == 1 && TheMessageToACK.getTo().getNodeID() == 9){
-            //     // if(getCurrentTime() > 100000){
-            //     //     System.out.println("PAUSE");
-            //     // }
-            //     if(TheMessageToACK.AllocatedSPLabel.SenderInterface == 2){
-            //         TheTCPToACK.TheCCA.onAckEvent(TheMessageToACK.AllocatedSPLabel, MeasureRRT);
-            //     }else {
-            //         TheTCPToACK.TheCCA.onAckEvent(TheMessageToACK.AllocatedSPLabel, MeasureRRT);
-            //     }
-            // }else{
-            //     TheTCPToACK.TheCCA.onAckEvent(TheMessageToACK.AllocatedSPLabel, MeasureRRT);
-            // }
-            if(this.getNodeID() == L && TheMessageToACK.getTo().getNodeID() == DetectNodeID && AllocatedSPLabel.RecieverPort == TS_LSP_ReceiverPort){
-                TheTCPToACK.TheCCA.onAckEvent(TheMessageToACK.AllocatedSPLabel, MeasureRRT,true);
-            }else{
-                TheTCPToACK.TheCCA.onAckEvent(TheMessageToACK.AllocatedSPLabel, MeasureRRT,false);
-            }
-            // BytesInFlight
-            // System.out.println("Recv From: " + TheTCPToACK.Sender + " To: " + TheTCPToACK.Receiver + " SPLabel: " + AllocatedSPLabel  +" No:" + TheMessageToACK.FragmentNo + " Phase:" + ((PBFTVoteBlockTask)TheMessageToACK).getPhase());
-
-
-            TheTCPToACK.ACK_BytesInFlightAdapt(AllocatedSPLabel, TheMessageToACK.Payload, TheMessageToACK);
-            if(SendingQackQueue.containsKey(AllocatedSPLabel)&&!SendingQackQueue.get(AllocatedSPLabel).isEmpty()){
-                TCPMessageTask TheMessageToSend = SendingQackQueue.get(AllocatedSPLabel).peek();
-                MPTCP TheTCP = (MPTCP)TheMessageToSend.connection;
-                if(TheTCP.SEND_BytesInFlightAdapt(AllocatedSPLabel, TheMessageToSend.Payload, TheMessageToSend)){
-                    //顺利发送
-					int Priority = AllocatedSPLabel.SenderInterface;//终端发送端口优先级
+			TCP TheTCPToACK = TheMessageToACK.connection;
+			// 普通 TCP 不使用 MPTCP 子流标签，因此 AllocatedSPLabel 允许为空。
+			// ACK 始终负责取消 RTO；只有开启发送窗口约束时，下面的公共接口才会更新
+			// CWND/RWND/BytesInFlight。这样“关闭窗口”不会意外关闭可靠传输机制。
+			SPLabel AllocatedSPLabel = TheMessageToACK.AllocatedSPLabel;
+			int MeasureRRT = (int) (getCurrentTime() - TheMessageToACK.StartTime);
+			boolean timeSensitivePath = AllocatedSPLabel != null
+					&& this.getNodeID() == L
+					&& TheMessageToACK.getTo().getNodeID() == DetectNodeID
+					&& AllocatedSPLabel.RecieverPort == TS_LSP_ReceiverPort;
+			TheTCPToACK.onAckReceived(AllocatedSPLabel, MeasureRRT, timeSensitivePath);
+			TheTCPToACK.releaseSendWindow(AllocatedSPLabel, TheMessageToACK.Payload, TheMessageToACK);
+			if(SendingQackQueue.containsKey(AllocatedSPLabel)&&!SendingQackQueue.get(AllocatedSPLabel).isEmpty()){
+				TCPMessageTask TheMessageToSend = SendingQackQueue.get(AllocatedSPLabel).peek();
+				TCP TheTCP = TheMessageToSend.connection;
+				if(TheTCP.tryReserveSendWindow(AllocatedSPLabel, TheMessageToSend.Payload, TheMessageToSend)){
+					//顺利发送
+					int Priority = resolveTcpSenderInterface(AllocatedSPLabel);//终端发送端口优先级
 					long AllocatedTime = OccupyEndAvailableTransmissionTime(getCurrentTime(), Priority);// 先占有再发送
-                    sendTCPMessageTask(TheMessageToSend, EndMTUTransmissionDelay, AllocatedTime, true);
+					sendTCPMessageTask(TheMessageToSend, EndMTUTransmissionDelay, AllocatedTime, true);
 					SendingQackQueue.get(AllocatedSPLabel).remove(TheMessageToSend);
                 }else{
                     //CWND不足推迟发送
@@ -539,7 +606,8 @@ public abstract class End extends Node {
             }
             // ACK_BUFWindowControl(TheTCPToACK, TheMessageToACK.AllocatedSPLabel);
 
-            if(ENABLE_CRWND_LOG && this.getNodeID() == L && TheMessageToACK.getTo().getNodeID() == DetectNodeID){
+			if(ENABLE_CRWND_LOG && TheTCPToACK instanceof MPTCP
+					&& this.getNodeID() == L && TheMessageToACK.getTo().getNodeID() == DetectNodeID){
 				End LeaderEnd = (End)this;
 				TCP End2TCP = ((EndRoutingTable)LeaderEnd.getRoutingTable()).TCPs.get(DetectNodeID);
 				MPTCP End2MPTCP = ((MPTCP)End2TCP);
@@ -565,13 +633,22 @@ public abstract class End extends Node {
 			MTUMessage.get(messageTask.FragmentSource).add(messageTask.FragmentNo);
 			if(MTUMessage.get(messageTask.FragmentSource).size()==messageTask.TotalFragment){
 				MTUMessage.remove(messageTask.FragmentSource);
-                if (messageTask.FragmentSource instanceof TransactionBroadcastTask) {
+                if (messageTask.FragmentSource instanceof TransactionBatchBroadcastTask) {
+                    // 批量交易广播到达后，仍然逐笔走 receiveTransaction(...)：
+                    // 1. 这样不会绕开现有的 TxnSet / TxnPool 去重和入池逻辑；
+                    // 2. ISSHotStuff 的 RAW_ARRIVAL 记账、epoch gate 唤醒也能继续复用；
+                    // 3. 我们只改变“网络上一次发多少笔”，不改变“共识层如何逐笔观察交易到达”。
+                    for (Transaction transaction :
+                            ((TransactionBatchBroadcastTask) messageTask.FragmentSource).getTransactions()) {
+                        receiveTransaction(transaction);
+                    }
+                } else if (messageTask.FragmentSource instanceof TransactionBroadcastTask) {
                     // 交易广播是区块链业务层消息，但不是 PBFT/HotStuff 共识消息，统一在 End 层入池去重。
                     receiveTransaction(((TransactionBroadcastTask) messageTask.FragmentSource).getTransaction());
                 } else {
 				    this.receiveMessage(messageTask.FragmentSource);
                 }
-				ReceivedTaskSet.add(messageTask.FragmentSource);
+                rememberReceivedTaskCompletion(messageTask.FragmentSource);
 			}
 		}
         //TODO 接收加入传输时延EndMTUTransmissionDelay
@@ -690,6 +767,14 @@ public abstract class End extends Node {
             // 先记录交易，再锁定；这样先收到区块、后收到交易广播时不会把同一交易重复加入池子。
             TxnSet.add(transaction);
             TxnPool.add(transaction);
+            // 这条 hook 的语义是：
+            // “该交易并不是通过正常 receiveTransaction() 首次看到，而是因为某个 proposal / proposal-chain
+            // 被本节点观察到，才被动导入本地 TxnPool。”
+            //
+            // 默认 End 不关心这个来源差异；ISSHotStuff 会覆盖它，用来区分：
+            // 1. 真正通过交易流到达、应计入 epoch gate 的交易；
+            // 2. 仅因为别的 leader proposal 被导入本地池、但不应计入 gate 的交易。
+            onTransactionImportedByProposal(block, transaction);
             lockedForBlock.add(transaction);
             transactionLockOwners.computeIfAbsent(transaction, ignored -> new HashSet<>()).add(blockId);
             lockedTxnPool.add(transaction);
@@ -734,11 +819,16 @@ public abstract class End extends Node {
             if (transaction == null) {
                 continue;
             }
+            // collector 内部按 transactionId 全局去重：任意副本第一次 finality 时扣减 backlog，
+            // 后续其它副本提交同一交易不会重复增加 CommittedTransactionCount。
+            ISSProcessingRatioDiagnosisCollector.recordTransactionCommitted(transaction.getId(), getCurrentTime());
             // TxnSet 保留“已见”语义；TxnPool/锁结构清理，表示该交易已经被最终提交，不能再次打包。
             committedTxnSet.add(transaction);
             globallyCommittedTxnSet.add(transaction);
             TxnSet.add(transaction);
             TxnPool.remove(transaction);
+            // 子类若额外维护“当前待处理交易来源”之类的台账，需要在本地 finality 时一起清掉。
+            onTransactionCommittedLocally(transaction);
             lockedTxnPool.remove(transaction);
             Set<Integer> ownerBlockIds = transactionLockOwners.remove(transaction);
             if (ownerBlockIds == null) {
@@ -855,18 +945,59 @@ public abstract class End extends Node {
         if (transaction == null) {
             return false;
         }
-        if (committedTxnSet.contains(transaction)) {
+        if (committedTxnSet.contains(transaction) || globallyCommittedTxnSet.contains(transaction)) {
             TxnSet.add(transaction);
+            // 即使该交易已经提交，子类仍可能需要知道：
+            // “本次事件来自正常交易广播路径，而不是 proposal 导入路径”。
+            onTransactionObservedFromReceivePath(transaction);
             return false;
         }
         // TxnSet 是“已见交易”集合，TxnPool 是等待后续区块打包的交易池；重复交易只记录一次。
         if (!TxnSet.add(transaction)) {
+            // 对 ISSHotStuff 来说，这里非常关键：
+            // 交易可能先被某个 proposal 被动导入 TxnPool，后续才真正通过正常广播到达本节点。
+            // 虽然这时 TxnSet.add() 会失败，但来源必须从 “PROPOSAL_IMPORTED” 升级成 “RAW_ARRIVAL”。
+            onTransactionObservedFromReceivePath(transaction);
             return false;
         }
         TxnPool.add(transaction);
+        onTransactionObservedFromReceivePath(transaction);
         // 交易流默认开启后，BEST_EFFORT/BEST_EFFORT_WAIT leader 可能正等待交易；用 hook 唤醒共识层而不是让 End 了解具体协议。
         onTransactionAccepted(transaction);
         return true;
+    }
+
+    /**
+     * 正常交易广播路径上的观测 hook。
+     *
+     * 它和 onTransactionAccepted(...) 的区别是：
+     * - onTransactionAccepted 只在 TxnSet.add() 成功、也就是“第一次通过正常接收路径入池”时触发；
+     * - 这里即使交易已经先被 proposal 导入、导致 TxnSet.add() 失败，也仍会触发。
+     *
+     * 这样像 ISSHotStuff 这类需要区分“真实交易到达”与“proposal 被动导入”的协议，
+     * 才能在交易后到达时把来源从 imported 升级成 raw arrival。
+     */
+    protected void onTransactionObservedFromReceivePath(Transaction transaction) {
+        // 普通 End 不需要区分交易来源。
+    }
+
+    /**
+     * proposal / proposal-chain 把交易被动导入本地 TxnPool 时触发的 hook。
+     *
+     * 默认 End 不需要感知这个来源；ISSHotStuff 会覆盖它，维护“raw arrival / proposal imported”
+     * 两类来源的本地记账。
+     */
+    protected void onTransactionImportedByProposal(Block sourceBlock, Transaction transaction) {
+        // 普通 End 不需要区分交易来源。
+    }
+
+    /**
+     * 本地 finality 后的清理 hook。
+     *
+     * 默认 End 只清理通用的 TxnPool / lock 结构；子类若维护额外台账，可在这里同步删除。
+     */
+    protected void onTransactionCommittedLocally(Transaction transaction) {
+        // 普通 End 不维护额外台账。
     }
 
     protected void onTransactionAccepted(Transaction transaction) {
@@ -883,6 +1014,28 @@ public abstract class End extends Node {
                 continue;
             }
             TransactionTrafficSender.send(this, peer, transaction);
+        }
+    }
+
+    /**
+     * 批量广播一组已经在 ingress 本地累计好的交易。
+     *
+     * 这里保持和 broadcastTransaction(...) 一样的“只发给区块链 End，不发给 OuterEnd”语义，
+     * 差别只在于：
+     * - 单笔接口：一条交易 -> 对每个 peer 发送一条业务层消息；
+     * - 批量接口：一个窗口内的多条交易 -> 对每个 peer 只发送一条业务层消息。
+     *
+     * 这样批量化只发生在发送粒度，不改变接收侧的节点集合或拓扑语义。
+     */
+    public void broadcastTransactionBatch(Collection<Transaction> transactions) {
+        if (transactions == null || transactions.isEmpty()) {
+            return;
+        }
+        for (End peer : getSimulatedEnds()) {
+            if (peer.getNodeID() == this.getNodeID()) {
+                continue;
+            }
+            TransactionTrafficSender.sendBatch(this, peer, transactions);
         }
     }
 
@@ -977,22 +1130,23 @@ public abstract class End extends Node {
      *
      * @param task the message
      */
-    public void doSchedule(AbstractScheduledTask task) {
-        if(task instanceof Scheduled_End_RTT_ReTrans_Detect){
+	public void doSchedule(AbstractScheduledTask task) {
+		if(task instanceof Scheduled_End_RTT_ReTrans_Detect){
             TCPMessageTask TheTCPMessage = ((Scheduled_End_RTT_ReTrans_Detect)task).TheTCPMessageTask;
 			if(TheTCPMessage.ReSendFlag){//不进行二次重传
 				return;
 			}
-            // 暂时只支持 MPTCP
-            MPTCP PeerTCP = (MPTCP)TheTCPMessage.connection;
-            SPLabel TheSPLabel = TheTCPMessage.AllocatedSPLabel;
-            PeerTCP.TheCCA.LossPacketEvent(TheSPLabel);
+			TCP PeerTCP = TheTCPMessage.connection;
+			SPLabel TheSPLabel = TheTCPMessage.AllocatedSPLabel;
+			// 普通 TCP 与 MPTCP 共用丢包入口；窗口约束关闭时不会收缩 CWND，
+			// 但本次 RTO 重传仍会真实占用发送接口和网络链路。
+			PeerTCP.onPacketLoss(TheSPLabel);
 			// Resend
 			TCPMessageTask ReTransMes = (TCPMessageTask)TheTCPMessage.clone();
 			ReTransMes.ReSendFlag = true;
-			if(PeerTCP.SEND_BytesInFlightAdapt(TheSPLabel, ReTransMes.Payload, ReTransMes)){
+			if(PeerTCP.tryReserveSendWindow(TheSPLabel, ReTransMes.Payload, ReTransMes)){
 				//顺利发送
-				int Priority = TheSPLabel.SenderInterface;//终端发送端口优先级
+				int Priority = resolveTcpSenderInterface(TheSPLabel);//终端发送端口优先级
 				long AllocatedTime = OccupyEndAvailableTransmissionTime(getCurrentTime(), Priority);// 先占有再发送
 				sendTCPMessageTask(ReTransMes, EndMTUTransmissionDelay, AllocatedTime, true);
 			}else{

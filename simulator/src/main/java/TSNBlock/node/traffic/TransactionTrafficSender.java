@@ -7,8 +7,10 @@ import TSNBlock.node.routing.EndRoutingTable;
 import TSNBlock.node.routing.SP;
 import TSNBlock.node.routing.SPLabel;
 import TSNBlock.node.structure.Transaction;
+import TSNBlock.node.task.TransactionBatchBroadcastTask;
 import TSNBlock.node.task.TransactionBroadcastTask;
 
+import java.util.Collection;
 import java.util.Map;
 
 import static TSNBlock.settings.SimulationConfiguration.*;
@@ -34,13 +36,51 @@ public final class TransactionTrafficSender {
                 transaction,
                 getCurrentTime()
         );
-        task.StartTime = getCurrentTime();
-        if (routeSelection.allocatedSPLabel == null) {
-            task.EndSendMessage(getCurrentTime(), 0, routeSelection.connection instanceof MPTCP);
-        } else {
-            source.sendDataFragment(routeSelection.connection, routeSelection.allocatedSPLabel, task,
-                    getCurrentTime(), routeSelection.sendPort);
+        sendPreparedTask(source, routeSelection, task);
+    }
+
+    /**
+     * 发送“一次批量广播消息”。
+     *
+     * 注意这里不是逐笔复用 send(...) 再循环调用：
+     * - send(...) 循环会重新回到“1 条交易 = 1 条网络消息”的旧粒度；
+     * - 而 sendBatch(...) 的目标正是把一个窗口内累计的多条交易压缩成 1 条业务层广播消息，
+     *   再交给现有 TCP/MPTCP/MTU/ACK 模型去传输。
+     */
+    public static void sendBatch(End source, End destination, Collection<Transaction> transactions) {
+        if (transactions == null || transactions.isEmpty()) {
+            return;
         }
+        RouteSelection routeSelection = selectRoute(source, destination.getNodeID());
+        TransactionBatchBroadcastTask task = new TransactionBatchBroadcastTask(
+                source,
+                destination,
+                payloadForBatch(transactions),
+                routeSelection.connection,
+                routeSelection.allocatedSPLabel,
+                routeSelection.peerSP,
+                transactions,
+                getCurrentTime()
+        );
+        sendPreparedTask(source, routeSelection, task);
+    }
+
+    private static int payloadForBatch(Collection<Transaction> transactions) {
+        return Math.multiplyExact(transactions.size(), BLOCKCHAIN_TRANSACTION_PAYLOAD_BYTES);
+    }
+
+    private static void sendPreparedTask(End source, RouteSelection routeSelection, TransactionBroadcastTask task) {
+        task.StartTime = getCurrentTime();
+        // 普通 TCP 的 allocatedSPLabel 本来就为空，但仍必须走 MTU 分片和发送端带宽占用。
+        // 直接 EndSendMessage(..., 0) 会把整批交易变成零发送时延，进而绕开 1Gbps 链路模型。
+        source.sendDataFragment(routeSelection.connection, routeSelection.allocatedSPLabel, task,
+                getCurrentTime(), routeSelection.sendPort);
+    }
+
+    private static void sendPreparedTask(End source, RouteSelection routeSelection, TransactionBatchBroadcastTask task) {
+        task.StartTime = getCurrentTime();
+        source.sendDataFragment(routeSelection.connection, routeSelection.allocatedSPLabel, task,
+                getCurrentTime(), routeSelection.sendPort);
     }
 
     private static RouteSelection selectRoute(End source, int toNodeId) {

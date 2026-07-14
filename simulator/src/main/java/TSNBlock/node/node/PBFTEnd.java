@@ -56,6 +56,8 @@ public class PBFTEnd extends ElectEnd {
     public final HashSet<PBFTVoteBlockTask> theVoteBlockTasksWAITingPrimary = new HashSet<>();// 提前抵达选票缓存
     // 交易驱动出块模式下交易到达可能连续唤醒 leader；该标记避免同一高度重复发起多个 PBFT proposal。
     private boolean proposalInFlight = false;
+    // 同一个 block 的本地 commit/执行只能安排一次，避免 phase 3 迟到投票重复触发 execute continuation。
+    private final Set<Integer> commitExecutionScheduledBlockIds = new HashSet<>();
     /**
      * Instantiates a new Node.
      * @param nodeID            the node id
@@ -77,7 +79,13 @@ public class PBFTEnd extends ElectEnd {
 		this.theVoteCount.clear();
 		this.theVoteBlockTasksWAITingPrimary.clear();
         this.proposalInFlight = false;
+        this.commitExecutionScheduledBlockIds.clear();
 	}
+
+    @Override
+    protected String consensusTimeBreakdownProtocolLabel() {
+        return "PBFT";
+    }
 
     @Override
     protected boolean isBestEffortProposalLeader() {
@@ -110,10 +118,34 @@ public class PBFTEnd extends ElectEnd {
      * 含有
      * receivedBlock.add(createdBlock);
      */
-    private void raiseProposal(){
+    private void scheduleLeaderBuildAndRaiseProposal() {
         Set<Transaction> selectedTransactions = selectTransactionsForBlock();
+        long proposalStartTime = getCurrentTime();
+        // PBFT 交易驱动模式下，build task 一旦安排出去，就视为当前高度已经有一个 proposal 在路上，
+        // 避免 build delay 窗口里再次被 nextBlock() 重复排出同高度提案。
+        proposalInFlight = true;
+        runAfterConsensusProcessingDelay(
+                ConsensusProcessingStage.LEADER_BUILD_BLOCK,
+                selectedTransactions.size(),
+                0,
+                "PBFT leader build block height=" + (((End) this).getBlock().getHeight() + 1)
+                        + " node=" + this.getNodeID(),
+                () -> raiseProposal(proposalStartTime, selectedTransactions)
+        );
+    }
+
+    /**
+     * leader 构块时延结束后，才真正创建并广播 pre-prepare。
+     *
+     * 这里把 block.time 固定为 `proposalStartTime`，这样 PBFT 的最终共识时间会自然包含 leader 构块开销。
+     */
+    private void raiseProposal(long proposalStartTime, Set<Transaction> selectedTransactions){
+        if (((End) this).getBlock().getHeight() >= getEffectiveBlockStopHeightLimit()) {
+            proposalInFlight = false;
+            return;
+        }
         long blockSize = Block.calculatePackedBlockSize(selectedTransactions.size());
-        PBFTBlock createdBlock = new PBFTBlock((PBFTBlock) this.block, this, getCurrentTime(), blockSize, selectedTransactions);
+        PBFTBlock createdBlock = new PBFTBlock((PBFTBlock) this.block, this, proposalStartTime, blockSize, selectedTransactions);
         if(createdBlock.getHeight()%100 == 0){
             System.out.println("Simulation Height:" + createdBlock.getHeight());
 			MemoryMXBean memoryMXBean = ManagementFactory.getMemoryMXBean();
@@ -128,7 +160,6 @@ public class PBFTEnd extends ElectEnd {
         registerConsensusBlock(createdBlock);
         // leader 自己创建的 pending block 也要锁交易，否则下一轮出块可能重复选择同一批交易。
         lockTransactionsForBlock(createdBlock);
-        proposalInFlight = true;
         // leader 创建区块后进入 pre-prepare 阶段。
         makeFastPath(createdBlock, 1,null);
     }
@@ -172,7 +203,9 @@ public class PBFTEnd extends ElectEnd {
     private void packetBroadcast(DataBlock dataBlock, Integer phase, PBFTVoteBlockTask message){
         long RaiseTime;
         if(message == null){// pp阶段是没有前置消息
-            RaiseTime = getCurrentTime();
+            // 对 leader 自己新建的 proposal，RaiseTime 应锚定在“进入构块阶段的起点”，
+            // 这样后续 prepare/commit/finality 的时延统计才能把本地构块耗时一并算进去。
+            RaiseTime = dataBlock instanceof Block ? ((Block) dataBlock).getTime() : getCurrentTime();
         }else {
             RaiseTime = message.RaiseTime;
         }
@@ -231,10 +264,146 @@ public class PBFTEnd extends ElectEnd {
         // if(ENABLE_DEBBUGER_LOG)if(phase==1)DEBUGGER_TEXT_FILE.println("NodeFrom:"+this.nodeID+" NodeTo:"+electNode.getNodeID()+" Phase:"+phase+" Duration:"+getDistance(this,electNode));
     }
 
+    /**
+     * replica 收到合法 pre-prepare 后，不再立刻进入 prepare。
+     *
+     * 这里先模拟“验证 proposal / 校验交易 / 校验证明”的本地处理开销，
+     * 处理完成后才真正锁交易、广播 prepare，并释放之前缓存的 prepare/commit 投票。
+     */
+    private void scheduleReplicaProposalProcessing(PBFTVoteBlockTask message) {
+        Block block = message == null ? null : message.getBlock();
+        runAfterConsensusProcessingDelay(
+                ConsensusProcessingStage.REPLICA_PROCESS_PROPOSAL,
+                block == null ? 0 : block.getTransactionCount(),
+                0,
+                "PBFT replica process proposal height=" + (block == null ? -1 : block.getHeight())
+                        + " node=" + this.getNodeID(),
+                () -> finishReplicaProposalProcessing(message)
+        );
+    }
+
+    private void finishReplicaProposalProcessing(PBFTVoteBlockTask message) {
+        if (message == null) {
+            return;
+        }
+        Block block = message.getBlock();
+        if (block == null || !receivedBlock.contains(block)) {
+            return;
+        }
+        // pre-prepare 在 replica 真正处理完成后，才把交易锁进本地 pending 集，避免把处理时延偷成 0。
+        lockTransactionsForBlock(block);
+        if(ENABLE_SCHEDULED_PHASE_Debugger)DEBUGGER_TEXT_FILE.println("Simulation TO:"+this.nodeID+"phase1 end Time :" + (getCurrentTime()-message.RaiseTime));
+		if(RPP){
+			if(messageScheduled.get(1).containsKey(this.nodeID)){
+				makeFastPath(message.getBlock(),1, message);
+			}
+		}
+		makeFastPath(message.getBlock(),2, message);
+        releaseWaitingVotesForBlock(block);
+    }
+
+    /**
+     * PBFT 的 prepare/commit 验票采用独立的 O(1) 本地处理时延。
+     *
+     * 这条路径只在 phase 2/3 使用，并可通过 `ENABLE_PBFT_VOTE_PROCESSING_SIMULATION`
+     * 单独关闭，而不影响构块 / proposal 处理 / commit execute 三个阶段。
+     */
+    private void scheduleReplicaVoteProcessing(PBFTVoteTask voteTask) {
+        if (voteTask == null) {
+            return;
+        }
+        runAfterConsensusProcessingDelay(
+                ConsensusProcessingStage.PBFT_REPLICA_PROCESS_VOTE,
+                0,
+                0,
+                "PBFT replica process vote phase=" + voteTask.getPhase()
+                        + " height=" + (((Block) voteTask.getBlock()).getHeight())
+                        + " node=" + this.getNodeID(),
+                () -> countTheVote(voteTask, voteTask.getPhase())
+        );
+    }
+
+    private void releaseWaitingVotesForBlock(DataBlock dataBlock) {
+        if (dataBlock == null || theVoteBlockTasksWAITingPrimary.isEmpty()) {
+            return;
+        }
+        Iterator<PBFTVoteBlockTask> iterator = theVoteBlockTasksWAITingPrimary.iterator();
+        while (iterator.hasNext()) {
+            PBFTVoteBlockTask waitingVote = iterator.next();
+            if (waitingVote.getBlock() == dataBlock) {
+                scheduleReplicaVoteProcessing(waitingVote);
+                iterator.remove();
+            }
+        }
+    }
+
+    /**
+     * phase 3 达到阈值后，PBFT 不再立刻把块记为本地完成；
+     * 而是先模拟执行/提交该块里的交易，再统一进入 finality / TxnPool 清理 / 统计输出。
+     */
+    private void scheduleReplicaCommitExecution(Block block, long raiseTime) {
+        if (block == null || !commitExecutionScheduledBlockIds.add(block.getId())) {
+            return;
+        }
+        runAfterConsensusProcessingDelay(
+                ConsensusProcessingStage.REPLICA_COMMIT_EXECUTE,
+                block.getTransactionCount(),
+                0,
+                "PBFT replica commit execute height=" + block.getHeight()
+                        + " node=" + this.getNodeID(),
+                () -> finishReplicaCommitExecution(block, raiseTime)
+        );
+    }
+
+    private void finishReplicaCommitExecution(Block block, long raiseTime) {
+        try {
+            if (block == null || acceptedBlock.contains(block)) {
+                return;
+            }
+            receiveBlock(block);
+            if (this.nodeID == L) {
+                proposalInFlight = false;
+            }
+            if(ENABLE_DEBBUGER_LOG)DEBUGGER_TEXT_FILE.println("共识完成 节点"+this.nodeID+"完成时间："+getCurrentTime());
+            recordConsensusFinality(block, getCurrentTime() - raiseTime);
+            if(ENABLE_SCHEDULED_PHASE_Debugger)DEBUGGER_TEXT_FILE.println("Simulation TO:"+this.nodeID+"phase3 end Time :" + (getCurrentTime()-raiseTime));
+            if(isBestEffortLikeMode()){
+                if(this.nodeID == L) {
+					long leaderRaiseTime;
+					if (MESSAGESCHEDULEDMODE){
+						leaderRaiseTime = Math.max((getCurrentTime()/10000+1)*10000,EndAvailableTransmissionTime.get(1));
+					}else{
+						leaderRaiseTime = getCurrentTime();
+					}
+					putTaskAbsoluteTime(new LeaderRaisePBFTProposalTask(this,leaderRaiseTime),leaderRaiseTime);
+				}
+            }
+            if (BlockConsensus.get(block) == Math.toIntExact(getCurrentTime() - raiseTime)) {
+                System.out.println("ConsensusTime:" + (getCurrentTime() - raiseTime));
+            }
+        } finally {
+            if (block != null) {
+                commitExecutionScheduledBlockIds.remove(block.getId());
+            }
+        }
+    }
+
 	private void SendPBFTMessageTS(int ToNodeID, int phase, long ScheduledTime, DataBlock dataBlock, long RaiseTime){
 		TCP ThePeerTCP = ((EndRoutingTable)this.getRoutingTable()).TCPs.get(ToNodeID);
 		SP ThePeerSP = null;
 		SPLabel AllocatedSPLabel = null;
+		int SendPort = 0;
+		int Payload;
+		if (phase == 1) {
+			// pre-prepare 携带完整区块，网络 payload 使用动态块大小；调度模式仍以 DATA_SIZE_PP 上限做预算。
+			Payload = dataBlock instanceof Block ? proposalPayloadSize((Block) dataBlock) : DATA_SIZE_PP;
+		} else if (phase == 2) {
+			Payload = DATA_SIZE_P;
+		} else if (phase == 3) {
+			Payload = DATA_SIZE_C;
+		}else {
+			throw new IllegalArgumentException("phase 非法 phase：" + phase);
+		}
 		if(PeerMPTCPMode){
 			// 在多条 MPTCP 子流中优先选择当前可发送时间最早的一组端口。
 			MPTCP ThePeerMPTCP = ((MPTCP)ThePeerTCP);
@@ -264,19 +433,7 @@ public class PBFTEnd extends ElectEnd {
 				}
 			}
 
-			// TODO 现在必须使用MPTCP
-			int Payload;
-			if (phase == 1) {
-				// pre-prepare 携带完整区块，网络 payload 使用动态块大小；调度模式仍以 DATA_SIZE_PP 上限做预算。
-				Payload = dataBlock instanceof Block ? proposalPayloadSize((Block) dataBlock) : DATA_SIZE_PP;
-			} else if (phase == 2) {
-				Payload = DATA_SIZE_P;
-			} else if (phase == 3) {
-				Payload = DATA_SIZE_C;
-			}else {
-				throw new IllegalArgumentException("phase 非法 phase：" + phase);
-			}
-			int SendPort = Priority + MPTCP_Start_Port -1;
+			SendPort = Priority + MPTCP_Start_Port -1;
 			//TS->HBW->Basic
 			AllocatedSPLabel = ThePeerMPTCP.SPort_RPort2SPLabel.get(SendPort).get(TS_LSP_ReceiverPort);
 			if(ThePeerMPTCP.SPUnits.get(AllocatedSPLabel) != null){//有TS走TS,没有用Basic
@@ -285,10 +442,13 @@ public class PBFTEnd extends ElectEnd {
 				AllocatedSPLabel = ThePeerMPTCP.SPort_RPort2SPLabel.get(SendPort).get(Basic_LSP_ReceiverPort);
 				ThePeerSP = null;
 			}
-			PBFTVoteBlockTask messageTask = new PBFTVoteBlockTask(this, (PBFTEnd) NODE_MAP.get(ToNodeID), Payload, ((Block)dataBlock), makeVoteProcessDuration, phase, RaiseTime, ThePeerSP, AllocatedSPLabel);
-			messageTask.StartTime = ScheduledTime;
-			sendDataFragment(ThePeerTCP, AllocatedSPLabel, messageTask, ScheduledTime, SendPort);
 		}
+		// 普通 TCP 分支保留 null SPLabel/PeerSP，sendDataFragment 会固定选择基础物理接口。
+		// PBFT 三个 phase 都必须走这里，否则关闭 MPTCP 后会出现“协议仍运行但完全不发消息”。
+		PBFTVoteBlockTask messageTask = new PBFTVoteBlockTask(this, (PBFTEnd) NODE_MAP.get(ToNodeID),
+				Payload, ((Block)dataBlock), makeVoteProcessDuration, phase, RaiseTime, ThePeerSP, AllocatedSPLabel);
+		messageTask.StartTime = ScheduledTime;
+		sendDataFragment(ThePeerTCP, AllocatedSPLabel, messageTask, ScheduledTime, SendPort);
 	}
     /**
      * countTheVote
@@ -317,34 +477,7 @@ public class PBFTEnd extends ElectEnd {
             // System.out.println("Consensus NodeID:" + nodeID + " Time:" + getCurrentTime());
             // commit 阶段达到 2f 后，本节点认为该块完成共识并进入统一上链统计。
             if(this.theVoteCount.get(Vote.getBlock()).get(phase)==((int)Math.floor(((NUM_OF_NODES-1)/3.0))*2)){//theVoteCount足够票数后BlockConsensus计票，BlockConsensus足够后BlockConsensus计时
-				// System.out.println("Consensus NodeID:" + nodeID + " Time:" + getCurrentTime());
-
-				receiveBlock((Block)Vote.getBlock());
-                if (this.nodeID == L) {
-                    proposalInFlight = false;
-                }
-                // BLOCK_CONSENSUS_TEXT_FILE.println("共识完成 节点"+this.nodeID+"完成时间："+getCurrentTime()%PBFTBLOCKINTERVAL);
-                if(ENABLE_DEBBUGER_LOG)DEBUGGER_TEXT_FILE.println("共识完成 节点"+this.nodeID+"完成时间："+getCurrentTime());
-                // 节点共识时间(一个节点完成共识的时间)
-                recordConsensusFinality((Block) Vote.getBlock(), getCurrentTime() - Vote.RaiseTime);
-                if(ENABLE_SCHEDULED_PHASE_Debugger)DEBUGGER_TEXT_FILE.println("Simulation TO:"+this.nodeID+"phase3 end Time :" + (getCurrentTime()-Vote.RaiseTime));
-                if(isBestEffortLikeMode()){
-                    if(this.nodeID == L) {
-						long leaderRaiseTime;
-						if (MESSAGESCHEDULEDMODE){
-							leaderRaiseTime = Math.max((getCurrentTime()/10000+1)*10000,EndAvailableTransmissionTime.get(1));
-						}else{
-							leaderRaiseTime = getCurrentTime();
-						}
-						putTaskAbsoluteTime(new LeaderRaisePBFTProposalTask(this,leaderRaiseTime),leaderRaiseTime);
-						// int ConsensusTime = Math.toIntExact((getCurrentTime() - Vote.RaiseTime));
-						// System.out.println("ConsensusTime:" + ConsensusTime);
-						// BlockConsensus.put((Block) Vote.getBlock(), ConsensusTime);
-					}
-                }
-                if (BlockConsensus.get((Block) Vote.getBlock()) == Math.toIntExact(getCurrentTime() - Vote.RaiseTime)) {
-                    System.out.println("ConsensusTime:" + (getCurrentTime() - Vote.RaiseTime));
-                }
+                scheduleReplicaCommitExecution((Block) Vote.getBlock(), Vote.RaiseTime);
             }
         }
     }
@@ -413,7 +546,7 @@ public class PBFTEnd extends ElectEnd {
                 return;
             }
 
-            this.raiseProposal();
+            this.scheduleLeaderBuildAndRaiseProposal();
 
             if(ENABLE_HOP_MEASURE)HOPMEASURE_TEXT_FILE.flush();
             System.out.println("CurrentTime: " + getCurrentTime() + "Next LeaderRaiseTime:" + LeaderRaiseTime);
@@ -462,25 +595,7 @@ public class PBFTEnd extends ElectEnd {
                     this.theVoteCount.put(dataBlock, tempPhase);
                     // System.out.println("Vote.GetBlock():"+dataBlock);
                     if (this.consensusAlgo.isReceivedBlockValid((Block) dataBlock, this.block)) {// 合法块
-                        // pre-prepare 是 PBFT 中真正携带新区块的阶段，校验通过后锁定交易，防止本节点重复打包 pending 交易。
-                        lockTransactionsForBlock((Block) dataBlock);
-                        if(ENABLE_SCHEDULED_PHASE_Debugger)DEBUGGER_TEXT_FILE.println("Simulation TO:"+this.nodeID+"phase1 end Time :" + (getCurrentTime()-((PBFTVoteBlockTask) message).RaiseTime));
-						if(RPP){
-							if(messageScheduled.get(1).containsKey(this.nodeID)){
-								makeFastPath(((PBFTVoteBlockTask) message).getBlock(),1, (PBFTVoteBlockTask)message);
-							}
-						}
-						makeFastPath(((PBFTVoteBlockTask) message).getBlock(),2, (PBFTVoteBlockTask)message);
-                        // 释放提前收到的投票
-                        if(!theVoteBlockTasksWAITingPrimary.isEmpty()){
-                            for(PBFTVoteTask messageWAITing:theVoteBlockTasksWAITingPrimary){
-                                if(messageWAITing.getBlock() == dataBlock){
-                                    countTheVote(messageWAITing, messageWAITing.getPhase());
-                                    // DEBUGGER_TEXT_FILE.println("WARN释放提前收到的投票:" + messageWAITing);
-                                }
-                            }
-                            theVoteBlockTasksWAITingPrimary.clear();
-                        }
+                        scheduleReplicaProposalProcessing((PBFTVoteBlockTask) message);
                         return;
                     }else{// 应该没有 非法块
                         theVoteCount.remove(dataBlock);
@@ -489,7 +604,10 @@ public class PBFTEnd extends ElectEnd {
                     }
                 }
                 if ((receivedBlock.contains(dataBlock))) {// 收到p,c合法块
-					countTheVote((PBFTVoteTask)message, ((PBFTVoteTask)message).getPhase());
+                    int phase = ((PBFTVoteTask) message).getPhase();
+                    if (phase == 2 || phase == 3) {
+					    scheduleReplicaVoteProcessing((PBFTVoteTask) message);
+                    }
                 }else{// 应该没有 非法块
                     if(this.consensusAlgo.isReceivedBlockValid((Block) dataBlock, this.block)){//合法但是还没收到pp,无法确认
                         // 网络乱序时 prepare/commit 可能先到，先缓存，等 pre-prepare 注册区块后再计票。

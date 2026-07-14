@@ -96,4 +96,65 @@ public class MPTCP extends TCP{
 			// throw new IllegalArgumentException("BytesInFlight小于零： " + MPTCP_BytesInFlight.get(ACK_SPLabel) );
 		}
 	}
+
+	@Override
+	public boolean tryReserveSendWindow(SPLabel sendSPLabel, int payload, TCPMessageTask task) {
+		if (!ENABLE_TCP_SEND_WINDOW_CONSTRAINT) {
+			return true;
+		}
+		if (sendSPLabel == null) {
+			throw new IllegalArgumentException("MPTCP 发送缺少 SPLabel");
+		}
+		double congestionWindow = TheCCA.subflows.get(sendSPLabel).cwnd;
+		int receiveWindow = MPTCP_RWND.get(sendSPLabel);
+		double effectiveWindow = Math.min(congestionWindow, receiveWindow);
+		int bytesInFlight = MPTCP_BytesInFlight.get(sendSPLabel);
+		if (bytesInFlight + payload > effectiveWindow) {
+			return false;
+		}
+		MPTCP_BytesInFlight.put(sendSPLabel, bytesInFlight + payload);
+		return true;
+	}
+
+	@Override
+	public void releaseSendWindow(SPLabel ackSPLabel, int payload, TCPMessageTask task) {
+		if (!ENABLE_TCP_SEND_WINDOW_CONSTRAINT) {
+			return;
+		}
+		if (ackSPLabel == null) {
+			throw new IllegalArgumentException("MPTCP ACK 缺少 SPLabel");
+		}
+		int remaining = MPTCP_BytesInFlight.get(ackSPLabel) - payload;
+		if (remaining < 0) {
+			throw new IllegalStateException("MPTCP BytesInFlight小于零：" + remaining);
+		}
+		MPTCP_BytesInFlight.put(ackSPLabel, remaining);
+	}
+
+	@Override
+	public void onAckReceived(SPLabel ackSPLabel, int measuredRtt, boolean timeSensitivePath) {
+		if (!ENABLE_TCP_SEND_WINDOW_CONSTRAINT) {
+			return;
+		}
+		if (ackSPLabel == null) {
+			throw new IllegalArgumentException("MPTCP ACK 缺少 SPLabel");
+		}
+		TheCCA.onAckEvent(ackSPLabel, measuredRtt, timeSensitivePath);
+	}
+
+	@Override
+	public void onPacketLoss(SPLabel sendSPLabel) {
+		if (ENABLE_TCP_SEND_WINDOW_CONSTRAINT) {
+			TheCCA.LossPacketEvent(sendSPLabel);
+		}
+
+	}
+
+	@Override
+	public int getBaseRtt(SPLabel sendSPLabel) {
+		if (sendSPLabel == null) {
+			throw new IllegalArgumentException("MPTCP RTO 缺少 SPLabel");
+		}
+		return Math.max(1, TheCCA.subflows.get(sendSPLabel).baseRTT);
+	}
 }

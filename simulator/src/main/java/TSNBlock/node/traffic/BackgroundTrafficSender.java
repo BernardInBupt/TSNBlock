@@ -38,12 +38,9 @@ public final class BackgroundTrafficSender {
                 "GENERAL_REQUEST"
         );
         task.StartTime = getCurrentTime();
-        if (routeSelection.allocatedSPLabel == null) {
-            task.EndSendMessage(getCurrentTime(), 0, routeSelection.connection instanceof MPTCP);
-        } else {
-            source.sendDataFragment(routeSelection.connection, routeSelection.allocatedSPLabel, task,
-                    getCurrentTime(), routeSelection.sendPort);
-        }
+        // 单路径 TCP 同样需要真实分片和发送端串行化；null SPLabel 只表示“不选择 MPTCP 子流”。
+        source.sendDataFragment(routeSelection.connection, routeSelection.allocatedSPLabel, task,
+                getCurrentTime(), routeSelection.sendPort);
     }
 
     private static RouteSelection selectRoute(End source, int toNodeId) {

@@ -6,14 +6,20 @@ import TSNBlock.node.routing.EndRoutingTable;
 import TSNBlock.node.routing.SP;
 import TSNBlock.node.routing.SPLabel;
 import TSNBlock.node.structure.HotStuffBlock;
+import TSNBlock.node.structure.ISSHotStuffBlock;
 import TSNBlock.node.structure.QuorumCertificate;
 import TSNBlock.node.structure.Transaction;
 import TSNBlock.node.task.AbstractMessageTask;
+import TSNBlock.node.task.ConsensusProcessingStage;
+import TSNBlock.node.task.ConsensusProcessingSubject;
 import TSNBlock.node.task.HotStuffGenesisTask;
 import TSNBlock.node.task.HotStuffProposalTask;
 import TSNBlock.node.task.HotStuffVoteTask;
+import TSNBlock.simulator.ConsensusTimeBreakdownCollector;
+import TSNBlock.simulator.ISSProcessingRatioDiagnosisCollector;
 
 import java.util.*;
+import java.util.function.BooleanSupplier;
 
 import static TSNBlock.settings.SimulationConfiguration.*;
 import static TSNBlock.simulator.Main.HOTSTUFF_COMMIT_SUMMARY_FILE;
@@ -54,6 +60,11 @@ public class HotStuffEnd extends ElectEnd {
         super.reset();
         localState.resetState();
         printedCommitHeights.clear();
+    }
+
+    @Override
+    protected String consensusTimeBreakdownProtocolLabel() {
+        return "HOTSTUFF";
     }
 
     @Override
@@ -131,23 +142,58 @@ public class HotStuffEnd extends ElectEnd {
                             + ", node=" + this.getNodeID()
             );
         }
-        proposeBlock(view);
+        scheduleProposalBuild(view);
     }
 
-    private void proposeBlock(long view) {
+    /**
+     * leader 进入某个 view 后，先消耗“本地构块”时延，再真正创建并广播 proposal。
+     *
+     * 这里刻意在构块开始时就先取一份交易快照，并把它一路带到 continuation：
+     * 1. 构块复杂度应由“这次实际准备打进块里的交易数”决定；
+     * 2. 这更贴近“leader 先选交易、再做哈希/Merkle/封装”的建模语义；
+     * 3. 对当前 HotStuff 单主节点路径和 ISS 分 bucket 路径，都不会引入跨 leader 抢同一批交易的新风险。
+     */
+    private void scheduleProposalBuild(long view) {
+        Set<Transaction> selectedTransactions = selectTransactionsForBlock();
+        long proposalStartTime = getCurrentTime();
+        runAfterConsensusProcessingDelay(
+                ConsensusProcessingStage.LEADER_BUILD_BLOCK,
+                ConsensusProcessingSubject.REAL,
+                selectedTransactions.size(),
+                0,
+                "HotStuff leader build block view=" + view + " node=" + this.getNodeID(),
+                () -> proposeBlock(view, proposalStartTime, selectedTransactions)
+        );
+    }
+
+    private void proposeBlock(long view, long proposalStartTime, Set<Transaction> selectedTransactions) {
         // Chain HotStuff 的新提案总是扩展 highQC 证明过的最高区块。
         HotStuffBlock parent = localState.highQC == null ? null : localState.highQC.getCertifiedBlock();
-        Set<Transaction> selectedTransactions = selectTransactionsForBlock();
         long blockSize = HotStuffBlock.calculatePackedBlockSize(selectedTransactions.size());
-        HotStuffBlock proposalBlock = new HotStuffBlock(parent, this, getCurrentTime(), blockSize, selectedTransactions, view, localState.highQC);
+        HotStuffBlock proposalBlock = new HotStuffBlock(
+                parent,
+                this,
+                proposalStartTime,
+                blockSize,
+                selectedTransactions,
+                view,
+                localState.highQC
+        );
         registerConsensusBlock(proposalBlock);
         registerKnownBlock(localState, proposalBlock);
+        ISSProcessingRatioDiagnosisCollector.recordProposalBroadcast(
+                consensusTimeBreakdownProtocolLabel(),
+                this.getNodeID(),
+                proposalBlock.getId(),
+                ConsensusProcessingSubject.REAL,
+                proposalBlock.getTransactionCount(),
+                -1,
+                -1,
+                0,
+                getCurrentTime()
+        );
         // leader 创建 proposal 后立即锁定交易，pending 共识期间不会再次被本节点打包。
         lockTransactionsForBlock(proposalBlock);
-        // leader 本地处理自己的 b.justify，和 replica 收到 proposal 后的路径保持一致。
-        processProposalJustify(localState, proposalBlock);
-        // leader 本地也观察自己的 proposal，这样主节点能完成并打印本地 commit。
-        tryCommit(proposalBlock);
         List<End> peers = new ArrayList<>(getPeers());
         Collections.sort(peers);
         for (End peer : peers) {
@@ -165,16 +211,13 @@ public class HotStuffEnd extends ElectEnd {
         HotStuffBlock proposalBlock = proposalTask.getProposalBlock();
         registerKnownBlock(localState, proposalBlock);
         localState.currentView = Math.max(localState.currentView, proposalBlock.getView());
-        // 先执行原文 safeNode 判断，通过后再处理 b.justify。
-        if (!isSafeToVote(localState, proposalBlock)) {
-            return;
-        }
-        processProposalJustify(localState, proposalBlock);
-        // proposal 通过 safeNode 后才锁交易；若父链随消息第一次到达，也一起锁住未提交祖先块交易。
-        lockTransactionsForProposalChain(proposalBlock);
-        // 每次看到新 proposal 都检查是否形成 b* <- b'' <- b' <- b 的 3-chain commit。
-        tryCommit(proposalBlock);
-        sendVoteToNextLeader(proposalBlock);
+        scheduleProposalProcessingAndVote(
+                localState,
+                proposalBlock,
+                () -> sendVoteToNextLeader(proposalBlock),
+                () -> true,
+                "HotStuff replica process proposal view=" + proposalBlock.getView()
+        );
     }
 
     private void handleVote(HotStuffVoteTask voteTask) {
@@ -187,26 +230,20 @@ public class HotStuffEnd extends ElectEnd {
             voters.add(votedBlock.getProposer().getNodeID());
             return;
         }
-        // 下一 view 的 leader 收集 2f+1 票后形成 QC，并用它驱动下一轮提案。
-        QuorumCertificate qc = collectVoteAndBuildQC(localState, votedBlock);
-        if (qc == null) {
-            return;
-        }
-        long nextProposalView = votedBlock.getView() + 1;
-        localState.currentView = Math.max(localState.currentView, nextProposalView);
-        if (isBestEffortLikeMode() && !shouldStartBestEffortBlock()) {
-            return;
-        }
-        nextView(nextProposalView);
+        // 下一 view 的 leader 收集 2f+1 票后，先聚合 QC，再推进下一轮提案。
+        scheduleQcBuildIfReady(localState, votedBlock);
     }
 
     private void onProposalAcceptedLocally(HotStuffBlock proposal) {
-        // leader 对自己的 proposal 也投一票，避免少算本节点投票。
-        if (!isSafeToVote(localState, proposal)) {
-            return;
-        }
-        localState.lastVotedView = Math.max(localState.lastVotedView, proposal.getView());
-        sendVoteToNextLeader(proposal);
+        // leader 对自己的 proposal 不再“同步立刻投票”；
+        // 它也必须先完成和 replica 相同的 proposal 处理时延，然后才能投票给下一 view leader。
+        scheduleProposalProcessingAndVote(
+                localState,
+                proposal,
+                () -> sendVoteToNextLeader(proposal),
+                () -> true,
+                "HotStuff leader self-process proposal view=" + proposal.getView()
+        );
     }
 
     private void sendProposalToPeer(HotStuffEnd peer, HotStuffBlock proposal) {
@@ -254,6 +291,329 @@ public class HotStuffEnd extends ElectEnd {
                 routeSelection.allocatedSPLabel
         );
         dispatchConsensusTask(task, routeSelection);
+    }
+
+    /**
+     * 统一安排“proposal 到达节点后，本地先处理，再投票”的 continuation。
+     *
+     * 这里把 HotStuff 与 ISSHotStuff 共享的 proposal 处理主干都沉到一起：
+     * 1. 先等 replica process proposal 时延；
+     * 2. 再做 safeNode / justify 吸收 / 锁交易 / 3-chain commit 检查；
+     * 3. 最后才真正发 vote。
+     *
+     * 调用方只需要提供：
+     * - proposal 处理结束后，票应该发给谁；
+     * - 若子类还有 epoch/segment 级 stale 条件，也可通过 stillRelevant 额外兜住。
+     */
+    protected final void scheduleProposalProcessingAndVote(
+            HotStuffCoreState state,
+            HotStuffBlock proposalBlock,
+            Runnable voteContinuation,
+            BooleanSupplier stillRelevant,
+            String debugDescription
+    ) {
+        runAfterConsensusProcessingDelay(
+                ConsensusProcessingStage.REPLICA_PROCESS_PROPOSAL,
+                processingSubjectForBlock(proposalBlock),
+                proposalBlock == null ? 0 : proposalBlock.getTransactionCount(),
+                0,
+                debugDescription,
+                () -> finishProposalProcessingAndVote(state, proposalBlock, voteContinuation, stillRelevant)
+        );
+    }
+
+    private void finishProposalProcessingAndVote(
+            HotStuffCoreState state,
+            HotStuffBlock proposalBlock,
+            Runnable voteContinuation,
+            BooleanSupplier stillRelevant
+    ) {
+        if (proposalBlock == null || !stillRelevant.getAsBoolean() || !isProposalProcessingStillRelevant(state, proposalBlock)) {
+            return;
+        }
+        // proposal 处理时延结束后，才真正执行原文 safeNode 规则；
+        // 若此时已经不安全或已经落后到无需再投票，就直接丢弃 continuation。
+        if (!isSafeToVote(state, proposalBlock)) {
+            return;
+        }
+        processProposalJustify(state, proposalBlock);
+        if (shouldLockTransactionsForProcessedProposal(proposalBlock)) {
+            // proposal 通过 safeNode 后才锁交易；若父链随消息第一次到达，也一起锁住未提交祖先块交易。
+            lockTransactionsForProposalChain(proposalBlock);
+        }
+        // 每次 proposal 真正被本节点“处理完成”后，再检查是否形成 b* <- b'' <- b' <- b 的 3-chain commit。
+        // tryCommit(...) 只是在当前时刻触发/安排独立的 commit-execute continuation：
+        // - 非零交易块会创建未来任务；
+        // - 零交易块虽然立即完成，但不会消耗仿真时间；
+        // - 无论哪种情况，本方法都不会等待 commit 完成，下面的 vote 与后续 QC 仍继续推进。
+        // 因此协议并不是“QC -> commit 完成 -> 下一轮”，而是“QC/下一轮共识与 commit 并行推进”。
+        tryCommit(state, proposalBlock);
+        if (proposalBlock.getView() <= state.lastVotedView) {
+            return;
+        }
+        state.lastVotedView = proposalBlock.getView();
+        voteContinuation.run();
+    }
+
+    /**
+     * 若当前 block 的 vote 已经达到阈值，则安排一次 QC 聚合处理任务。
+     *
+     * 这里故意把“票数达到阈值”和“QC 真正构造完成”拆成两个时刻：
+     * - 阈值达到的瞬间只说明 leader 现在具备了聚合 QC 的前提；
+     * - 但它仍要先消耗本地聚合时延，结束后才能吸收 highQC 并推进下一轮 proposal。
+     */
+    protected final void scheduleQcBuildIfReady(HotStuffCoreState state, HotStuffBlock votedBlock) {
+        if (votedBlock == null) {
+            return;
+        }
+        Set<Integer> voters = state.voteCollectors.computeIfAbsent(votedBlock.getId(), ignored -> new HashSet<>());
+        if (state.quorumCertificates.containsKey(votedBlock.getId())) {
+            return;
+        }
+        if (voters.size() < quorumSize()) {
+            return;
+        }
+        if (!state.qcBuildScheduledBlockIds.add(votedBlock.getId())) {
+            return;
+        }
+        ISSProcessingRatioDiagnosisCollector.recordQuorumReached(
+                consensusTimeBreakdownProtocolLabel(),
+                this.getNodeID(),
+                votedBlock.getId(),
+                getCurrentTime()
+        );
+        runAfterConsensusProcessingDelay(
+                ConsensusProcessingStage.LEADER_BUILD_QC,
+                processingSubjectForBlock(votedBlock),
+                0,
+                quorumSize(),
+                "HotStuff/ISS build QC block=" + votedBlock.getId() + " view=" + votedBlock.getView(),
+                () -> finishQcBuild(state, votedBlock)
+        );
+    }
+
+    private void finishQcBuild(HotStuffCoreState state, HotStuffBlock votedBlock) {
+        try {
+            if (votedBlock == null || !isQcBuildStillRelevant(state, votedBlock)) {
+                return;
+            }
+            QuorumCertificate qc = collectVoteAndBuildQC(state, votedBlock);
+            if (qc == null) {
+                return;
+            }
+            ISSProcessingRatioDiagnosisCollector.recordQcBuilt(
+                    consensusTimeBreakdownProtocolLabel(),
+                    this.getNodeID(),
+                    votedBlock.getId(),
+                    getCurrentTime()
+            );
+            onQuorumCertificateBuilt(state, votedBlock, qc);
+        } finally {
+            if (votedBlock != null) {
+                state.qcBuildScheduledBlockIds.remove(votedBlock.getId());
+            }
+        }
+    }
+
+    /**
+     * 共享 3-chain commit 触发入口。
+     *
+     * 普通 HotStuff 保持原语义：先模拟本地 commit/执行时延，处理完成后再登记 finality。
+     * ISSHotStuff 则通过 {@link #shouldFinalizeCommitBeforeExecution(HotStuffCoreState, HotStuffBlock)}
+     * 选择“逻辑提交与后台执行解耦”：一旦 3-chain 已经证明区块提交，就立即登记交易、清理交易池并推进
+     * contiguous commit / 下一 epoch；原有 Tcommit(n) 仍作为后台本地执行任务保留，但不再卡住 epoch 周期。
+     *
+     * 这里还必须在调度前检查 acceptedBlock。后台执行任务完成后会移除 in-flight 标记，如果随后又收到旧 proposal，
+     * 仅依赖 in-flight 集合会让同一个已提交块再次创建 commit task；acceptedBlock 是跨任务生命周期的最终去重边界。
+     */
+    protected final void tryCommit(HotStuffCoreState state, HotStuffBlock proposalBlock) {
+        HotStuffBlock committedBlock = findThreeChainCommittedBlock(proposalBlock);
+        if (committedBlock == null || acceptedBlock.contains(committedBlock)) {
+            return;
+        }
+        if (shouldFinalizeCommitBeforeExecution(state, committedBlock)) {
+            if (!finalizeCommittedBlock(state, committedBlock, proposalBlock)) {
+                return;
+            }
+            // 必须先完成 ISS 的逻辑提交再安排后台执行。即使 Tcommit(n)=0，下面的 continuation 同步执行时
+            // 也只能表示“后台执行已完成”，不能反过来成为进入下一 epoch 的前置条件。
+            scheduleCommitExecution(state, committedBlock, proposalBlock);
+            return;
+        }
+        scheduleCommitExecution(state, committedBlock, proposalBlock);
+    }
+
+    private void scheduleCommitExecution(
+            HotStuffCoreState state,
+            HotStuffBlock committedBlock,
+            HotStuffBlock proposalBlock
+    ) {
+        if (!state.commitExecutionScheduledBlockIds.add(committedBlock.getId())) {
+            return;
+        }
+        runAfterConsensusProcessingDelay(
+                ConsensusProcessingStage.REPLICA_COMMIT_EXECUTE,
+                committedBlock.getTransactionCount(),
+                0,
+                "HotStuff/ISS commit execute block=" + committedBlock.getId() + " height=" + committedBlock.getHeight(),
+                () -> finishCommitExecution(state, committedBlock, proposalBlock)
+        );
+    }
+
+    private void finishCommitExecution(
+            HotStuffCoreState state,
+            HotStuffBlock committedBlock,
+            HotStuffBlock proposalBlock
+    ) {
+        try {
+            if (committedBlock == null) {
+                return;
+            }
+            if (shouldFinalizeCommitBeforeExecution(state, committedBlock)) {
+                // ISS 的交易登记、TxnPool 清理、连续提交和下一 epoch 调度已经在识别 commit 的时刻完成。
+                // 此处故意不再调用 receiveBlock()/finality callback；这个未来事件只保留 Tcommit(n) 的
+                // 后台执行时间语义，并在 finally 中释放 in-flight guard，避免同一块被二次提交。
+                return;
+            }
+            finalizeCommittedBlock(state, committedBlock, proposalBlock);
+        } finally {
+            if (committedBlock != null) {
+                state.commitExecutionScheduledBlockIds.remove(committedBlock.getId());
+            }
+        }
+    }
+
+    /**
+     * 在当前仿真时刻完成一次且仅一次逻辑 finality。
+     *
+     * 该 helper 同时服务两种时序：普通 HotStuff 在 commit/执行任务结束后调用；ISSHotStuff 在识别
+     * 3-chain commit 时立即调用。统一入口保证 receiveBlock、交易登记、统计回调和去重顺序完全一致，
+     * 避免“立即提交”和“延迟提交”两条路径各自维护一份容易漂移的代码。
+     */
+    private boolean finalizeCommittedBlock(
+            HotStuffCoreState state,
+            HotStuffBlock committedBlock,
+            HotStuffBlock proposalBlock
+    ) {
+        if (committedBlock == null
+                || acceptedBlock.contains(committedBlock)
+                || !isCommitExecutionStillRelevant(state, committedBlock)) {
+            return false;
+        }
+        receiveBlock(committedBlock);
+        long consensusTime = getCurrentTime() - committedBlock.getTime();
+        onCommittedBlockFinalized(state, committedBlock, proposalBlock, consensusTime);
+        return true;
+    }
+
+    /**
+     * proposal 处理 continuation 的子类 stale guard。
+     *
+     * 普通 HotStuff 默认始终允许继续；
+     * ISSHotStuff 会补充“epoch 是否已经过时、slot 是否已经决定”等更细粒度的剪枝。
+     */
+    protected boolean isProposalProcessingStillRelevant(HotStuffCoreState state, HotStuffBlock proposalBlock) {
+        return true;
+    }
+
+    /**
+     * 某类 proposal 是否会在“处理完成后”锁住交易。
+     *
+     * 普通 HotStuff 的 proposal 都会锁交易；
+     * ISSHotStuff 的 dummy / timeout-placeholder 不应消耗交易池，因此会覆盖这个方法返回 false。
+     */
+    protected boolean shouldLockTransactionsForProcessedProposal(HotStuffBlock proposalBlock) {
+        return true;
+    }
+
+    /**
+     * 把共享 HotStuff 处理 helper 看到的 block 转换成纯诊断分类。
+     * ISSHotStuffBlock 仍沿用父类的 proposal/QC 调度骨架，因此在这里统一识别，
+     * 避免 ISS 为 proposal-processing 和 QC-processing 再复制一套延迟代码。
+     */
+    protected ConsensusProcessingSubject processingSubjectForBlock(HotStuffBlock proposalBlock) {
+        if (proposalBlock instanceof ISSHotStuffBlock issBlock) {
+            if (issBlock.isTailDummy()) {
+                return ConsensusProcessingSubject.TAIL_DUMMY;
+            }
+            if (issBlock.isTimeoutPlaceholder()) {
+                return ConsensusProcessingSubject.TIMEOUT_PLACEHOLDER;
+            }
+        }
+        return ConsensusProcessingSubject.REAL;
+    }
+
+    /**
+     * QC 聚合 continuation 的子类 stale guard。
+     * 普通 HotStuff 默认始终允许继续；ISSHotStuff 会补 epoch/segment 级剪枝。
+     */
+    protected boolean isQcBuildStillRelevant(HotStuffCoreState state, HotStuffBlock votedBlock) {
+        return true;
+    }
+
+    /**
+     * commit/执行 continuation 的子类 stale guard。
+     * 普通 HotStuff 默认只要块还没被 accept 就允许继续；ISSHotStuff 会补 slot/epoch 级语义。
+     */
+    protected boolean isCommitExecutionStillRelevant(HotStuffCoreState state, HotStuffBlock committedBlock) {
+        return true;
+    }
+
+    /**
+     * 是否在本地 commit/执行耗时结束前就完成逻辑 finality。
+     *
+     * 默认 false 保持普通 HotStuff 的旧行为。ISSHotStuff 会覆盖为 true，因为 ISS 的下一 epoch 只应依赖
+     * 已经由 3-chain 证明的逻辑提交和连续序号，而不应等待本地交易执行全部完成。注意，这个开关只改变
+     * finality continuation 的因果边界，不会删除 REPLICA_COMMIT_EXECUTE 任务或缩短其模拟耗时。
+     *
+     * 对普通 HotStuff 而言，返回 false 只表示“该块的本地 finality 要等执行完成”，不表示 view 被阻塞。
+     * view 仍由 onQuorumCertificateBuilt(...) 独立推进，commit continuation 不参与 nextView(...) 的条件判断。
+     */
+    protected boolean shouldFinalizeCommitBeforeExecution(
+            HotStuffCoreState state,
+            HotStuffBlock committedBlock
+    ) {
+        return false;
+    }
+
+    /**
+     * QC 真正构造完成后的回调。
+     *
+     * 普通 HotStuff 的默认动作是：
+     * 1. 吸收该 QC；
+     * 2. 把 currentView 推到下一轮；
+     * 3. 再按 BEST_EFFORT / BEST_EFFORT_WAIT 判定是否立即继续 proposal。
+     *
+     * ISSHotStuff 会覆盖它，把 continuation 接到 segment-local 的下一 slot proposal 上。
+     */
+    protected void onQuorumCertificateBuilt(
+            HotStuffCoreState state,
+            HotStuffBlock votedBlock,
+            QuorumCertificate qc
+    ) {
+        long nextProposalView = votedBlock.getView() + 1;
+        state.currentView = Math.max(state.currentView, nextProposalView);
+        if (isBestEffortLikeMode() && !shouldStartBestEffortBlock()) {
+            return;
+        }
+        nextView(nextProposalView);
+    }
+
+    /**
+     * 区块完成逻辑 finality 后的回调。
+     *
+     * 普通 HotStuff 中，该时刻仍等于本地 commit/执行处理完成时刻；ISSHotStuff 中，该时刻提前到
+     * 3-chain commit 被识别的时刻。方法名使用 Finalized 而不是 ExecutionFinished，避免误导调用方把
+     * ISS 的下一 epoch 再次绑定到后台执行任务。
+     */
+    protected void onCommittedBlockFinalized(
+            HotStuffCoreState state,
+            HotStuffBlock committedBlock,
+            HotStuffBlock proposalBlock,
+            long consensusTime
+    ) {
+        recordHotStuffCommit(committedBlock, consensusTime);
+        printLeaderCommitHeight(committedBlock, proposalBlock, consensusTime);
     }
 
     /**
@@ -444,22 +804,10 @@ public class HotStuffEnd extends ElectEnd {
      */
     protected final void dispatchConsensusTask(AbstractMessageTask task, RouteSelection routeSelection) {
         task.StartTime = getCurrentTime();
-        if (routeSelection.allocatedSPLabel == null) {
-            task.EndSendMessage(getCurrentTime(), 0);
-        } else {
-            sendDataFragment(routeSelection.connection, routeSelection.allocatedSPLabel, task, getCurrentTime(), routeSelection.sendPort);
-        }
-    }
-
-    private void tryCommit(HotStuffBlock proposalBlock) {
-        HotStuffBlock committedBlock = findThreeChainCommittedBlock(proposalBlock);
-        if (committedBlock == null) {
-            return;
-        }
-        receiveBlock(committedBlock);
-        long consensusTime = getCurrentTime() - committedBlock.getTime();
-        recordHotStuffCommit(committedBlock, consensusTime);
-        printLeaderCommitHeight(committedBlock, proposalBlock, consensusTime);
+        // 普通 TCP 没有 SPLabel，但绝不能因此走零时延直发。所有 HotStuff/ISS 消息都进入
+        // 同一套真实分片路径，ConsensusTimeBreakdown 也就能继续记录实际发送端占用。
+        sendDataFragment(routeSelection.connection, routeSelection.allocatedSPLabel, task,
+                getCurrentTime(), routeSelection.sendPort);
     }
 
     private void recordHotStuffCommit(HotStuffBlock committedBlock, long commitTime) {
@@ -531,6 +879,10 @@ public class HotStuffEnd extends ElectEnd {
         protected final Map<Integer, QuorumCertificate> quorumCertificates = new HashMap<>();
         protected final Set<Long> proposedViews = new HashSet<>();
         protected final Set<Long> certifiedViews = new HashSet<>();
+        // 某个 block 一旦达到 quorum，不应因为迟到 vote 或重复 self-vote 再重复安排 QC 聚合任务。
+        protected final Set<Integer> qcBuildScheduledBlockIds = new HashSet<>();
+        // 同一个已识别的 committed block 也只能安排一次“执行后再 finality”的处理任务。
+        protected final Set<Integer> commitExecutionScheduledBlockIds = new HashSet<>();
 
         protected long currentView = 0L;
         protected long lastVotedView = -1L;
@@ -543,6 +895,8 @@ public class HotStuffEnd extends ElectEnd {
             quorumCertificates.clear();
             proposedViews.clear();
             certifiedViews.clear();
+            qcBuildScheduledBlockIds.clear();
+            commitExecutionScheduledBlockIds.clear();
             currentView = 0L;
             lastVotedView = -1L;
             highQC = null;

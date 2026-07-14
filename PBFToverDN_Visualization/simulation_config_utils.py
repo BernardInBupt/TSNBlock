@@ -31,6 +31,7 @@ class JavaNumericExpressionEvaluator(ast.NodeVisitor):
     - 常量名引用
     - 一元正负号
     - + - * /
+    - Integer.getInteger(property, default) / Long.getLong(property, default)
 
     特别处理：
     - `/` 两侧都是整数时，模拟 Java 的整数除法，采用朝 0 截断；
@@ -74,6 +75,27 @@ class JavaNumericExpressionEvaluator(ast.NodeVisitor):
                 return int(left / right)
             return left / right
         raise ValueError(f"Unsupported binary operator: {ast.dump(node)}")
+
+    def visit_Call(self, node: ast.Call):
+        """
+        解析 Java 配置中“允许 JVM property 覆盖，否则使用源码默认值”的数值写法。
+
+        Python 可视化脚本是离线读取已生成 CSV，不运行 Java JVM，因此无法也不应该猜测某次运行时
+        property 的真实覆盖值；实际运行配置应优先由同目录 static1.json / CSV 元数据表达。这里仅返回
+        Java 调用的第二个 default 参数，使源码默认配置仍能被旧脚本读取，同时拒绝其它任意函数调用。
+        """
+
+        if not isinstance(node.func, ast.Attribute) or not isinstance(node.func.value, ast.Name):
+            raise ValueError(f"Unsupported function call: {ast.dump(node)}")
+        owner = node.func.value.id
+        method = node.func.attr
+        supported_call = (owner, method) in {
+            ("Integer", "getInteger"),
+            ("Long", "getLong"),
+        }
+        if not supported_call or len(node.args) != 2 or node.keywords:
+            raise ValueError(f"Unsupported function call: {ast.dump(node)}")
+        return self.visit(node.args[1])
 
     def generic_visit(self, node):
         raise ValueError(f"Unsupported expression node: {ast.dump(node)}")

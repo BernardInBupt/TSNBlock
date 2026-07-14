@@ -6,6 +6,12 @@ import TSNBlock.node.structure.Block;
 import TSNBlock.node.structure.Transaction;
 import TSNBlock.node.task.AbstractMessageTask;
 import TSNBlock.node.task.BestEffortNextBlockTask;
+import TSNBlock.node.task.ConsensusLocalProcessingTask;
+import TSNBlock.node.task.ConsensusProcessingStage;
+import TSNBlock.node.task.ConsensusProcessingSubject;
+import TSNBlock.node.task.AbstractScheduledTask;
+import TSNBlock.simulator.ConsensusTimeBreakdownCollector;
+import TSNBlock.simulator.ISSProcessingRatioDiagnosisCollector;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -13,7 +19,18 @@ import java.util.Map;
 import static TSNBlock.settings.SimulationConfiguration.BEST_EFFORT_EMPTY_BLOCK_WAIT_TIME;
 import static TSNBlock.settings.SimulationConfiguration.BEST_EFFORT_WAIT_MIN_TRANSACTIONS;
 import static TSNBlock.settings.SimulationConfiguration.Block_Consensus_Mode;
+import static TSNBlock.settings.SimulationConfiguration.CONSENSUS_LEADER_BUILD_BLOCK_BASE_TIME;
+import static TSNBlock.settings.SimulationConfiguration.CONSENSUS_LEADER_BUILD_BLOCK_PER_TX_TIME;
+import static TSNBlock.settings.SimulationConfiguration.CONSENSUS_LEADER_BUILD_QC_BASE_TIME;
+import static TSNBlock.settings.SimulationConfiguration.CONSENSUS_LEADER_BUILD_QC_PER_VOTE_TIME;
+import static TSNBlock.settings.SimulationConfiguration.CONSENSUS_REPLICA_COMMIT_EXECUTE_BASE_TIME;
+import static TSNBlock.settings.SimulationConfiguration.CONSENSUS_REPLICA_COMMIT_EXECUTE_PER_TX_TIME;
+import static TSNBlock.settings.SimulationConfiguration.CONSENSUS_REPLICA_PROCESS_PROPOSAL_BASE_TIME;
+import static TSNBlock.settings.SimulationConfiguration.CONSENSUS_REPLICA_PROCESS_PROPOSAL_PER_TX_TIME;
+import static TSNBlock.settings.SimulationConfiguration.ENABLE_CONSENSUS_PROCESSING_SIMULATION;
+import static TSNBlock.settings.SimulationConfiguration.ENABLE_PBFT_VOTE_PROCESSING_SIMULATION;
 import static TSNBlock.settings.SimulationConfiguration.NUM_OF_NODES;
+import static TSNBlock.settings.SimulationConfiguration.PBFT_REPLICA_PROCESS_VOTE_BASE_TIME;
 import static TSNBlock.simulator.Main.DEBUGGER_TEXT_FILE;
 import static TSNBlock.simulator.Timer.getCurrentTime;
 import static TSNBlock.simulator.Timer.putTaskAbsoluteTime;
@@ -125,6 +142,137 @@ public abstract class ElectEnd extends End {
         OverTimeTimes++;
     }
 
+    @Override
+    public void doSchedule(AbstractScheduledTask task) {
+        if (task instanceof ConsensusLocalProcessingTask) {
+            ((ConsensusLocalProcessingTask) task).executeContinuation();
+            return;
+        }
+        super.doSchedule(task);
+    }
+
+    /**
+     * 统一安排“本地处理完成后的 continuation”。
+     *
+     * 这里建模的是节点 CPU / 本地执行时延，而不是网络传输时延：
+     * - 若总开关关闭，或该阶段算出来的时延为 0，则 continuation 立即执行；
+     * - 否则 continuation 会被包装成一个本地处理任务，安排到 future event list 的未来时刻。
+     *
+     * 当前只做“因果阻塞”：
+     * - 本动作要先处理完，后继动作才能发生；
+     * - 但不会额外把同一节点上所有别的共识事件也塞进一条串行 CPU 队列里。
+     */
+    protected final void runAfterConsensusProcessingDelay(
+            ConsensusProcessingStage stage,
+            int transactionCount,
+            int voteCount,
+            String debugDescription,
+            Runnable continuation
+    ) {
+        runAfterConsensusProcessingDelay(
+                stage,
+                ConsensusProcessingSubject.OTHER,
+                transactionCount,
+                voteCount,
+                debugDescription,
+                continuation
+        );
+    }
+
+    /**
+     * 带诊断 subject 的本地处理入口。
+     *
+     * subject 只用于把同一套处理公式区分成真实块、tail dummy 和 timeout placeholder；
+     * 它不会进入任务对象，也不会影响 processingDelay 或 continuation 的调度时刻。
+     */
+    protected final void runAfterConsensusProcessingDelay(
+            ConsensusProcessingStage stage,
+            ConsensusProcessingSubject subject,
+            int transactionCount,
+            int voteCount,
+            String debugDescription,
+            Runnable continuation
+    ) {
+        long processingDelay = consensusProcessingDelay(stage, transactionCount, voteCount);
+        if (processingDelay <= 0L) {
+            continuation.run();
+            return;
+        }
+        long processingStartTime = getCurrentTime();
+        long scheduledTime = processingStartTime + processingDelay;
+        // 这里记录的是“本地处理阶段本身”的时间切片，而不是它完成后 continuation 继续触发的协议动作时间。
+        // BEST_EFFORT_WAIT 等待交易的空转期不会走进这个 helper，因此天然不会被误计入处理时间。
+        ConsensusTimeBreakdownCollector.recordProcessingSpan(
+                consensusTimeBreakdownProtocolLabel(),
+                this.getNodeID(),
+                stage,
+                subject,
+                processingStartTime,
+                scheduledTime
+        );
+        ISSProcessingRatioDiagnosisCollector.recordProcessingSpan(
+                consensusTimeBreakdownProtocolLabel(),
+                this.getNodeID(),
+                stage,
+                subject,
+                transactionCount,
+                voteCount,
+                processingStartTime,
+                scheduledTime
+        );
+        putTaskAbsoluteTime(
+                new ConsensusLocalProcessingTask(
+                        this,
+                        stage,
+                        processingDelay,
+                        scheduledTime,
+                        debugDescription,
+                        continuation
+                ),
+                scheduledTime
+        );
+    }
+
+    /**
+     * 统一计算某个共识本地处理阶段的时延。
+     *
+     * 公式全部集中从 SimulationConfiguration 读取，便于：
+     * 1. HotStuff / ISSHotStuff / PBFT 共用同一组参数；
+     * 2. 以后只改配置就能整体调大/调小处理开销；
+     * 3. 关闭开关时能整齐回退到旧语义。
+     */
+    protected final long consensusProcessingDelay(
+            ConsensusProcessingStage stage,
+            int transactionCount,
+            int voteCount
+    ) {
+        if (!ENABLE_CONSENSUS_PROCESSING_SIMULATION) {
+            return 0L;
+        }
+        int sanitizedTransactionCount = Math.max(0, transactionCount);
+        int sanitizedVoteCount = Math.max(0, voteCount);
+        return switch (stage) {
+            case LEADER_BUILD_BLOCK ->
+                    CONSENSUS_LEADER_BUILD_BLOCK_BASE_TIME
+                            + CONSENSUS_LEADER_BUILD_BLOCK_PER_TX_TIME * (long) sanitizedTransactionCount;
+            case REPLICA_PROCESS_PROPOSAL ->
+                    CONSENSUS_REPLICA_PROCESS_PROPOSAL_BASE_TIME
+                            + CONSENSUS_REPLICA_PROCESS_PROPOSAL_PER_TX_TIME * (long) sanitizedTransactionCount;
+            case LEADER_BUILD_QC ->
+                    CONSENSUS_LEADER_BUILD_QC_BASE_TIME
+                            + CONSENSUS_LEADER_BUILD_QC_PER_VOTE_TIME * (long) sanitizedVoteCount;
+            case REPLICA_COMMIT_EXECUTE ->
+                    sanitizedTransactionCount <= 0
+                            ? 0L
+                            : CONSENSUS_REPLICA_COMMIT_EXECUTE_BASE_TIME
+                            + CONSENSUS_REPLICA_COMMIT_EXECUTE_PER_TX_TIME * (long) sanitizedTransactionCount;
+            case PBFT_REPLICA_PROCESS_VOTE ->
+                    ENABLE_PBFT_VOTE_PROCESSING_SIMULATION
+                            ? PBFT_REPLICA_PROCESS_VOTE_BASE_TIME
+                            : 0L;
+        };
+    }
+
     public void runBestEffortNextBlock(boolean allowEmptyBlock) {
         boolean previousAllowEmpty = bestEffortAllowEmptyBlockOnce;
         bestEffortAllowEmptyBlockOnce = allowEmptyBlock;
@@ -133,6 +281,16 @@ public abstract class ElectEnd extends End {
         } finally {
             bestEffortAllowEmptyBlockOnce = previousAllowEmpty;
         }
+    }
+
+    /**
+     * 供共享统计框架识别当前节点属于哪个共识协议。
+     *
+     * 普通 HotStuff / ISSHotStuff / PBFT 会各自覆盖这个方法，
+     * 避免统计层去猜测运行时类名或直接依赖 ALGO 字符串。
+     */
+    protected String consensusTimeBreakdownProtocolLabel() {
+        return this.getClass().getSimpleName().toUpperCase();
     }
 
     protected boolean shouldStartBestEffortBlock() {

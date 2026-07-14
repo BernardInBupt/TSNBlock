@@ -38,6 +38,9 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.*;
 import static TSNBlock.network.protocol.MPLS.*;
 import static TSNBlock.node.node.DNNetDev.ConsumeTime;
@@ -65,7 +68,7 @@ public class Main {
     /**
      * The constant to be used as the simulation seed.
      */
-    public static Random random = new Random();
+    public static Random random = new Random(EXPERIMENT_RUN_SEED + 2L);
     public static Map<Integer,Map<Integer, Map<Integer, Map<Integer, QueueTime>>>> MESSAGEQUEUETIME = new HashMap<>();// 仿真的排队时间
 
     /**
@@ -114,9 +117,54 @@ public class Main {
     //https://www.yiibai.com/java/lang/classloader_getsystemresource.html
     static {
         try {
-            OUT_FILE_URI = new URI("file:"+Thread.currentThread().getContextClassLoader().getResource("").getPath()+"/output");// 只需要改好这个路径，就能得到设定的输出
-        } catch (URISyntaxException e) {
+            OUT_FILE_URI = initializeOutFileUri();
+        } catch (Exception e) {
             e.printStackTrace();
+            throw new ExceptionInInitializerError(e);
+        }
+    }
+
+    /**
+     * 统一计算实验输出目录，并强制把它落到一个真实存在的绝对路径上。
+     *
+     * 之前这里直接把 classloader resource path 拼成 "file:..." 字符串：
+     * 1. 在 IDE 的 classes 目录下通常还能工作；
+     * 2. 但切到 installDist/lib/* 这种启动方式后，resource 可能来自 jar 或带有平台相关前缀，
+     *    再交给 new File(URI) 时就可能出现 "URI is not absolute"。
+     *
+     * 这里改成“先拿 Main.class 的代码来源，再基于真实文件系统路径生成 output 目录”，
+     * 这样不管是从 classes 目录启动，还是从 installDist 下的 jar 启动，都能稳定得到可写目录。
+     */
+    private static URI initializeOutFileUri() throws Exception {
+        try {
+            // 批量诊断实验必须把每个 run 写进独立目录，否则默认的 *1.csv 会被下一轮覆盖。
+            // 普通运行不传 -Dtsn.study.outputDir 时仍沿用原来的 installDist/lib/output 位置。
+            if (!STUDY_OUTPUT_DIR.isBlank()) {
+                Path explicitOutputPath = Paths.get(STUDY_OUTPUT_DIR).toAbsolutePath().normalize();
+                Files.createDirectories(explicitOutputPath);
+                return explicitOutputPath.toUri();
+            }
+            Path codeSourcePath = Paths.get(Main.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+            // classes 方式启动时 codeSourcePath 本身就是目录；
+            // installDist 方式启动时它通常是 simulator.jar，因此需要退到 jar 所在目录再建 output。
+            Path outputPath = Files.isDirectory(codeSourcePath)
+                    ? codeSourcePath.resolve("output")
+                    : codeSourcePath.getParent().resolve("output");
+            outputPath = outputPath.toAbsolutePath().normalize();
+            Files.createDirectories(outputPath);
+            return outputPath.toUri();
+        } catch (Exception primaryException) {
+            // 兜底路径仍放在当前工程可预期的位置，避免输出初始化失败直接阻断实验排查。
+            Path fallbackOutputPath = Paths.get(
+                    System.getProperty("user.dir"),
+                    "build",
+                    "classes",
+                    "java",
+                    "main",
+                    "output"
+            ).toAbsolutePath().normalize();
+            Files.createDirectories(fallbackOutputPath);
+            return fallbackOutputPath.toUri();
         }
     }
 
@@ -171,6 +219,32 @@ public class Main {
      */
     public static PrintWriter HOTSTUFF_COMMIT_SUMMARY_FILE;
     /**
+     * ISS epoch 启动摘要。
+     *
+     * 当前固定输出：
+     * - TxnPoolTxnCount：净待处理交易数，只统计真实通过交易广播到达、且尚未最终提交的交易；
+     * - EpochGateTxnCount：本地确认 A 轮全部 commit 后，到本节点真正启动 A+1 前累计看到的 gate 交易数；
+     * - CurrentPackableTxnCount：此刻当前 owner segment 真正还能立即 proposal 的交易数；
+     * - GlobalLockedTxnCount：当前全局 claim 锁住的唯一交易数；
+     * - ProposalImportedTxnCount：仅通过 proposal 导入、尚未经正常交易广播确认的交易数。
+     *
+     * 这样后续分析“是阈值触发还是超时触发”“为什么 gate 很大但单块交易数却塌到 1”
+     * 时，就不必再只靠 DEBUGGER 文本里的人类可读日志手工摘数。
+     */
+    public static PrintWriter ISS_EPOCH_LAUNCH_SUMMARY_FILE;
+    /**
+     * 共识时间构成统计 CSV。
+     *
+     * 它和 HotStuffCommitSummary / ISSEpochLaunchSummary 不同：
+     * - 那两份是“结果摘要”；
+     * - 这份是“过程时间构成”，按固定 10 个区间累计处理时间和广播通信时间。
+     */
+    public static PrintWriter CONSENSUS_TIME_BREAKDOWN_FILE;
+    /**
+     * ProcessingRatio 根因诊断 CSV。它与旧时间构成 CSV 并行输出，避免改变既有可视化输入格式。
+     */
+    public static PrintWriter ISS_PROCESSING_RATIO_DIAGNOSIS_FILE;
+    /**
      * 重传信息
      */
     public static PrintWriter RETRANSMISSION_TEXT_FILE;
@@ -185,6 +259,44 @@ public class Main {
     public static int currentBlockHeight = 1;
     public static boolean IsMaxChain = false;
     public static final ExponentialProbablility ExponentialGenerator = new ExponentialProbablility();
+
+    /**
+     * 提交摘要 CSV 的表头。
+     *
+     * HotStuff 继续保留旧的三列格式，避免打破已有历史数据与外部分析脚本；
+     * ISSHotStuff 额外补一列 Epoch，便于 Python 直接做 epoch 级聚合可视化。
+     */
+    private static String hotStuffCommitSummaryHeader() {
+        if ("TSNBlock.node.consensus.ISSHotStuff".equals(ALGO)) {
+            return "Height,Time,TxnCount,Epoch";
+        }
+        return "Height,Time,TxnCount";
+    }
+
+    /**
+     * ISS epoch 启动摘要 CSV 的表头。
+     */
+    private static String issEpochLaunchSummaryHeader() {
+        return "Epoch,Time,OwnerLeader,OwnerSegment,TxnPoolTxnCount,EpochGateTxnCount,CurrentPackableTxnCount,GlobalLockedTxnCount,ProposalImportedTxnCount";
+    }
+
+    /**
+     * 共识时间构成统计 CSV 的表头。
+     *
+     * 时间列继续沿用仿真器的原始微秒时间单位，便于和现有 Time 字段直接对齐。
+     * 比例列是 unitless ratio。累计工作量或 dummy 端到端跨度允许与其它任务重叠，
+     * 因此个别比例可能超过 1，不能把所有比例列直接相加解释成互斥时间分区。
+     */
+    private static String consensusTimeBreakdownHeader() {
+        return "Protocol,NodeId,IntervalIndex,IntervalStartTime,IntervalEndTime,"
+                + "LeaderBuildBlockTime,ReplicaProcessProposalTime,LeaderBuildQcTime,ReplicaCommitExecuteTime,PbftReplicaProcessVoteTime,ProcessingTime,"
+                + "ProposalBroadcastTime,PbftPrePrepareBroadcastTime,PbftPrepareBroadcastTime,PbftCommitBroadcastTime,CommunicationTime,"
+                + "DummyConsensusTime,DummyConsensusCount,ProcessingRatio,CommunicationRatio,DummyConsensusRatio";
+    }
+
+    private static String issProcessingRatioDiagnosisHeader() {
+        return ISSProcessingRatioDiagnosisCollector.csvHeader();
+    }
     /**
      * How much is The unclePayment.
      *
@@ -200,6 +312,8 @@ public class Main {
         /*
           OUT FILE Initialization
          */
+        ConsensusTimeBreakdownCollector.reset(BFT_STOP_TIME);
+        ISSProcessingRatioDiagnosisCollector.reset(BFT_STOP_TIME);
         try {
             ROUTING_TEXT_FILE = new PrintWriter(
                     new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./ROUTING%d.txt",SimulationEpoch))))));
@@ -228,6 +342,14 @@ public class Main {
                         new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./BlockConsensus%d.txt",SimulationEpoch))))));
                 HOTSTUFF_COMMIT_SUMMARY_FILE = new PrintWriter(
                         new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./HotStuffCommitSummary%d.csv",SimulationEpoch))))));
+                CONSENSUS_TIME_BREAKDOWN_FILE = new PrintWriter(
+                        new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./ConsensusTimeBreakdown%d.csv",SimulationEpoch))))));
+                ISS_PROCESSING_RATIO_DIAGNOSIS_FILE = new PrintWriter(
+                        new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./ISSProcessingRatioDiagnosis%d.csv",SimulationEpoch))))));
+                if ("TSNBlock.node.consensus.ISSHotStuff".equals(ALGO)) {
+                    ISS_EPOCH_LAUNCH_SUMMARY_FILE = new PrintWriter(
+                            new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./ISSEpochLaunchSummary%d.csv",SimulationEpoch))))));
+                }
                 RETRANSMISSION_TEXT_FILE = new PrintWriter(
                         new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./Retransmission%d.txt",SimulationEpoch))))));
                 if(MESSAGESCHEDULEDMODE){
@@ -245,8 +367,20 @@ public class Main {
             e.printStackTrace();
         }
         if (HOTSTUFF_COMMIT_SUMMARY_FILE != null) {
-            HOTSTUFF_COMMIT_SUMMARY_FILE.println("Height,Time,TxnCount");
+            HOTSTUFF_COMMIT_SUMMARY_FILE.println(hotStuffCommitSummaryHeader());
             HOTSTUFF_COMMIT_SUMMARY_FILE.flush();
+        }
+        if (CONSENSUS_TIME_BREAKDOWN_FILE != null) {
+            CONSENSUS_TIME_BREAKDOWN_FILE.println(consensusTimeBreakdownHeader());
+            CONSENSUS_TIME_BREAKDOWN_FILE.flush();
+        }
+        if (ISS_PROCESSING_RATIO_DIAGNOSIS_FILE != null) {
+            ISS_PROCESSING_RATIO_DIAGNOSIS_FILE.println(issProcessingRatioDiagnosisHeader());
+            ISS_PROCESSING_RATIO_DIAGNOSIS_FILE.flush();
+        }
+        if (ISS_EPOCH_LAUNCH_SUMMARY_FILE != null) {
+            ISS_EPOCH_LAUNCH_SUMMARY_FILE.println(issEpochLaunchSummaryHeader());
+            ISS_EPOCH_LAUNCH_SUMMARY_FILE.flush();
         }
         printNetProtocolSetting();
 		ROUTING_TEXT_FILE_FLAG = true;
@@ -261,6 +395,8 @@ public class Main {
     }
 
 	public static void OutFileInitialOne(){
+        ConsensusTimeBreakdownCollector.reset(BFT_STOP_TIME);
+        ISSProcessingRatioDiagnosisCollector.reset(BFT_STOP_TIME);
 		try {
 			ROUTING_TEXT_FILE = new PrintWriter(
 					new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./ROUTING%d.txt",SimulationEpoch))))));
@@ -270,6 +406,14 @@ public class Main {
 					new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./BlockConsensus%d.txt",SimulationEpoch))))));
             HOTSTUFF_COMMIT_SUMMARY_FILE = new PrintWriter(
                     new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./HotStuffCommitSummary%d.csv",SimulationEpoch))))));
+            CONSENSUS_TIME_BREAKDOWN_FILE = new PrintWriter(
+                    new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./ConsensusTimeBreakdown%d.csv",SimulationEpoch))))));
+            ISS_PROCESSING_RATIO_DIAGNOSIS_FILE = new PrintWriter(
+                    new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./ISSProcessingRatioDiagnosis%d.csv",SimulationEpoch))))));
+            if ("TSNBlock.node.consensus.ISSHotStuff".equals(ALGO)) {
+                ISS_EPOCH_LAUNCH_SUMMARY_FILE = new PrintWriter(
+                        new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./ISSEpochLaunchSummary%d.csv",SimulationEpoch))))));
+            }
 			CONSENSUS_PRE_TEXT_FILE = new PrintWriter(
 						new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./ConsensusPRE%d.txt",SimulationEpoch))))));
 			STATIC_JSON_FILE = new PrintWriter(
@@ -278,8 +422,20 @@ public class Main {
 			e.printStackTrace();
 		}
         if (HOTSTUFF_COMMIT_SUMMARY_FILE != null) {
-            HOTSTUFF_COMMIT_SUMMARY_FILE.println("Height,Time,TxnCount");
+            HOTSTUFF_COMMIT_SUMMARY_FILE.println(hotStuffCommitSummaryHeader());
             HOTSTUFF_COMMIT_SUMMARY_FILE.flush();
+        }
+        if (CONSENSUS_TIME_BREAKDOWN_FILE != null) {
+            CONSENSUS_TIME_BREAKDOWN_FILE.println(consensusTimeBreakdownHeader());
+            CONSENSUS_TIME_BREAKDOWN_FILE.flush();
+        }
+        if (ISS_PROCESSING_RATIO_DIAGNOSIS_FILE != null) {
+            ISS_PROCESSING_RATIO_DIAGNOSIS_FILE.println(issProcessingRatioDiagnosisHeader());
+            ISS_PROCESSING_RATIO_DIAGNOSIS_FILE.flush();
+        }
+        if (ISS_EPOCH_LAUNCH_SUMMARY_FILE != null) {
+            ISS_EPOCH_LAUNCH_SUMMARY_FILE.println(issEpochLaunchSummaryHeader());
+            ISS_EPOCH_LAUNCH_SUMMARY_FILE.flush();
         }
 		printNetProtocolSetting();
 		ROUTING_TEXT_FILE_FLAG = true;
@@ -325,7 +481,7 @@ public class Main {
      * The entry point.
      */
     public static void main(String[] args) throws IOException, InterruptedException {
-        ExperimentZero();
+        runSelectedExperimentProfile();
 		// ExperimentOne(50);
 		// ExperimentTwo(50);
 		// PackageMemoryScanner.scanPackageMemory("TSNBlock");
@@ -333,6 +489,28 @@ public class Main {
 		// ExperimentFour(30);
 
 	}
+
+    /**
+     * 根据当前配置选择 `ExperimentA` 或 `ExperimentB`。
+     *
+     * 当前不再让 `main()` 直接写死某一个实验函数；
+     * 这样只需要修改 `SimulationConfiguration.SELECTED_BFT_EXPERIMENT_PROFILE`，
+     * 就能稳定切换默认实验，而不必再去改入口代码。
+     */
+    private static void runSelectedExperimentProfile() throws InterruptedException {
+        validateSelectedExperimentProfile();
+        if (EXPERIMENT_PROFILE_A.equals(SELECTED_BFT_EXPERIMENT_PROFILE)) {
+            ExperimentA();
+            return;
+        }
+        if (EXPERIMENT_PROFILE_B.equals(SELECTED_BFT_EXPERIMENT_PROFILE)) {
+            ExperimentB();
+            return;
+        }
+        throw new IllegalStateException(
+                "Unsupported experiment profile: " + SELECTED_BFT_EXPERIMENT_PROFILE
+        );
+    }
 
     /**
      * 初始化 MTU/分片调试映射。
@@ -368,7 +546,12 @@ public class Main {
      * 先把 stop/abort 诊断落盘，再把异常继续抛给上层处理。
      */
     private static void flushExperimentOutputFiles() {
+        dumpConsensusTimeBreakdownIfNeeded();
+        dumpIssProcessingRatioDiagnosisIfNeeded();
         flushWriterQuietly(HOTSTUFF_COMMIT_SUMMARY_FILE);
+        flushWriterQuietly(ISS_EPOCH_LAUNCH_SUMMARY_FILE);
+        flushWriterQuietly(CONSENSUS_TIME_BREAKDOWN_FILE);
+        flushWriterQuietly(ISS_PROCESSING_RATIO_DIAGNOSIS_FILE);
         flushWriterQuietly(NODE_CONSENSUS_TEXT_FILE);
         flushWriterQuietly(BLOCK_CONSENSUS_TEXT_FILE);
         flushWriterQuietly(RETRANSMISSION_TEXT_FILE);
@@ -393,7 +576,12 @@ public class Main {
             OUT_JSON_FILE.print("]");
             OUT_JSON_FILE.flush();
         }
+        dumpConsensusTimeBreakdownIfNeeded();
+        dumpIssProcessingRatioDiagnosisIfNeeded();
         closeWriterQuietly(HOTSTUFF_COMMIT_SUMMARY_FILE);
+        closeWriterQuietly(ISS_EPOCH_LAUNCH_SUMMARY_FILE);
+        closeWriterQuietly(CONSENSUS_TIME_BREAKDOWN_FILE);
+        closeWriterQuietly(ISS_PROCESSING_RATIO_DIAGNOSIS_FILE);
         closeWriterQuietly(NODE_CONSENSUS_TEXT_FILE);
         closeWriterQuietly(BLOCK_CONSENSUS_TEXT_FILE);
         closeWriterQuietly(RETRANSMISSION_TEXT_FILE);
@@ -407,6 +595,28 @@ public class Main {
         closeWriterQuietly(CUSTOM_TEXT_FILE);
         closeWriterQuietly(PROPAGATION_TEXT_FILE);
         closeWriterQuietly(BLOCK_TEXT_FILE);
+    }
+
+    /**
+     * 共识时间构成 CSV 不是边跑边逐条写，而是在 stop/finally 时统一导出一次。
+     *
+     * 这样可以保证：
+     * 1. 区间比例列只在最终知道区间边界后再计算；
+     * 2. 运行期只维护很小的聚合状态，不会像逐事件日志那样膨胀；
+     * 3. 中途异常时，只要走到 flush/finally，也能把当前已经累计到的统计完整落盘。
+     */
+    private static void dumpConsensusTimeBreakdownIfNeeded() {
+        if (CONSENSUS_TIME_BREAKDOWN_FILE != null) {
+            ConsensusTimeBreakdownCollector.dumpCsv(CONSENSUS_TIME_BREAKDOWN_FILE);
+            CONSENSUS_TIME_BREAKDOWN_FILE.flush();
+        }
+    }
+
+    private static void dumpIssProcessingRatioDiagnosisIfNeeded() {
+        if (ISS_PROCESSING_RATIO_DIAGNOSIS_FILE != null) {
+            ISSProcessingRatioDiagnosisCollector.dumpCsv(ISS_PROCESSING_RATIO_DIAGNOSIS_FILE);
+            ISS_PROCESSING_RATIO_DIAGNOSIS_FILE.flush();
+        }
     }
 	// 时间太久
 	public class PackageMemoryScanner {
@@ -917,27 +1127,136 @@ public class Main {
 
     }
     //* 分函数 *//
+    /**
+     * ExperimentA：基线长实验入口。
+     *
+     * 这里显式做两层事情：
+     * 1. 先把“时变流量窗口 / BFT 截止时间 / 交易流倍率”切到 A 档；
+     * 2. 再复用统一的 100 节点 BFT 实验主体。
+     *
+     * 用 try/finally 恢复 profile 的原因是：
+     * - 这些字段不是 compile-time final，而是运行期可覆写字段；
+     * - 如果实验中途异常而不恢复，下一次同 JVM rerun 会带着上一次的 profile 残留继续跑。
+     */
+    public static void ExperimentA() throws InterruptedException {
+        DynamicExperimentConfigurationSnapshot profileSnapshot =
+                captureCurrentDynamicExperimentConfiguration();
+        try {
+            applyExperimentAProfile();
+            runSharedBftExperiment100("ExperimentA");
+        } finally {
+            restoreDynamicExperimentConfiguration(profileSnapshot);
+        }
+    }
+
+    /**
+     * ExperimentB：短时高压实验入口。
+     *
+     * 它和 ExperimentA 共用同一套网络构建、协议推进、输出落盘逻辑；
+     * 差异只体现在：
+     * - 背景流是否开启；
+     * - 交易流高斯时间窗；
+     * - BFT 截止时间；
+     * - 区块链交易流强度倍率。
+     *
+     * 也正因为差异被压缩到 profile 层，所以这里不复制一份新的实验主体，
+     * 只在入口切换 profile，再复用 runSharedBftExperiment100(...)。
+     */
+    public static void ExperimentB() throws InterruptedException {
+        DynamicExperimentConfigurationSnapshot profileSnapshot =
+                captureCurrentDynamicExperimentConfiguration();
+        try {
+            applyExperimentBProfile();
+            runSharedBftExperiment100("ExperimentB");
+        } finally {
+            restoreDynamicExperimentConfiguration(profileSnapshot);
+        }
+    }
+
+    /**
+     * 兼容旧入口名 `ExperimentZero()`。
+     *
+     * 历史上外部文档、README、甚至部分人工操作习惯都还是用这个名字指代“默认基线实验”。
+     * 当前把它固定委托给 ExperimentA，目的是：
+     * - 继续兼容旧调用方；
+     * - 同时把“默认 main 选哪个实验”与“旧入口名代表哪条基线”这两个概念分开。
+     *
+     * 也就是说：
+     * - `main()` 当前按配置默认跑 B；
+     * - 但谁手动调用 `ExperimentZero()`，得到的仍是旧语义上的基线长实验 A。
+     */
+    public static void ExperimentZero() throws InterruptedException {
+        ExperimentA();
+    }
+
+    /**
+     * 生成统一的实验运行摘要。
+     *
+     * 这里刻意把“协议、拓扑、节点数、流量窗口、流量强度、停止条件”压成一行，
+     * 方便同时写到 stdout / DEBUGGER / ROUTING / static 输出旁边做人工排查。
+     *
+     * 这份摘要描述的是“本轮真正生效的运行期参数”，
+     * 因此必须在 profile 已经 apply、NUM_OF_NODES / FLOW_COUNT 已经覆写完成之后再调用。
+     */
+    private static String buildBftExperimentRuntimeSummary(String experimentLabel) {
+        return "ExperimentLabel:" + experimentLabel
+                + " ALGO:" + ALGO
+                + " Network_Topology:" + Network_Topology
+                + " NUM_OF_NODES:" + NUM_OF_NODES
+                + " ISS_PARALLEL_LEADER_COUNT:" + ISS_PARALLEL_LEADER_COUNT
+                + " ISS_SEGMENT_SIZE:" + ISS_SEGMENT_SIZE
+                + " ISS_BUCKET_COUNT:" + ISS_BUCKET_COUNT
+                + " ISS_COMMIT_EXECUTION_BLOCKS_EPOCH:" + ISS_COMMIT_EXECUTION_BLOCKS_EPOCH
+                + " EXPERIMENT_RUN_SEED:" + EXPERIMENT_RUN_SEED
+                + " STUDY_RUN_TAG:" + STUDY_RUN_TAG
+                + " STUDY_OUTPUT_DIR:" + STUDY_OUTPUT_DIR
+                + " ENABLE_BACKGROUND_TRAFFIC:" + ENABLE_BACKGROUND_TRAFFIC
+                + " ENABLE_BLOCKCHAIN_TRANSACTION_TRAFFIC:" + ENABLE_BLOCKCHAIN_TRANSACTION_TRAFFIC
+                + " BACKGROUND_TRAFFIC_FLOW_COUNT:" + BACKGROUND_TRAFFIC_FLOW_COUNT
+                + " BLOCKCHAIN_TRANSACTION_FLOW_COUNT:" + BLOCKCHAIN_TRANSACTION_FLOW_COUNT
+                + " BACKGROUND_TRAFFIC_START_TIME:" + BACKGROUND_TRAFFIC_START_TIME
+                + " BACKGROUND_TRAFFIC_STABLE_TIME:" + BACKGROUND_TRAFFIC_STABLE_TIME
+                + " BACKGROUND_TRAFFIC_PEAK_TIME:" + BACKGROUND_TRAFFIC_PEAK_TIME
+                + " BACKGROUND_TRAFFIC_RETURN_TIME:" + BACKGROUND_TRAFFIC_RETURN_TIME
+                + " BACKGROUND_TRAFFIC_END_TIME:" + BACKGROUND_TRAFFIC_END_TIME
+                + " BACKGROUND_TRAFFIC_GAUSSIAN_SIGMA_TIME:" + BACKGROUND_TRAFFIC_GAUSSIAN_SIGMA_TIME
+                + " BACKGROUND_TRAFFIC_BASE_RATE_PER_FLOW:" + BACKGROUND_TRAFFIC_BASE_RATE_PER_FLOW
+                + " BACKGROUND_TRAFFIC_GAUSSIAN_PEAK_RATE_PER_FLOW:" + BACKGROUND_TRAFFIC_GAUSSIAN_PEAK_RATE_PER_FLOW
+                + " BLOCKCHAIN_TRANSACTION_RATE_RATIO:" + BLOCKCHAIN_TRANSACTION_RATE_RATIO
+                + " ENABLE_BFT_STOP_BY_TIME:" + ENABLE_BFT_STOP_BY_TIME
+                + " ENABLE_BFT_STOP_BY_HEIGHT:" + ENABLE_BFT_STOP_BY_HEIGHT
+                + " BFT_STOP_TIME:" + BFT_STOP_TIME
+                + " BLOCK_STOP_HEIGHT:" + BLOCK_STOP_HEIGHT
+                + " Block_Consensus_Mode:" + Block_Consensus_Mode;
+    }
+
 	/**
      * 默认实验入口，当前已经合并了原先的 HotStuff100 长实验逻辑，
      * 并扩展为 HotStuff / ISS-HotStuff 共用的 100 节点 BFT 长实验入口：
      * 只跑 1 个 epoch、默认走命令行/日志路径、不再打开实时图表窗口，并在 finally 中统一恢复全局配置。
 	 *
 	 */
-	public static void ExperimentZero() throws InterruptedException {
+	private static void runSharedBftExperiment100(String experimentLabel) throws InterruptedException {
         if (!"TSNBlock.node.consensus.HotStuff".equals(ALGO)
                 && !"TSNBlock.node.consensus.ISSHotStuff".equals(ALGO)) {
             throw new IllegalStateException(
-                    "ExperimentZero 当前只支持 100 节点 HotStuff / ISS-HotStuff 长实验，"
+                    experimentLabel + " 当前只支持 100 节点 HotStuff / ISS-HotStuff 长实验，"
                             + "requires ALGO=TSNBlock.node.consensus.HotStuff or TSNBlock.node.consensus.ISSHotStuff, current=" + ALGO
             );
         }
         int oldNumOfNodes = NUM_OF_NODES;
+        int oldIssParallelLeaderCount = ISS_PARALLEL_LEADER_COUNT;
+        int oldIssBucketCount = ISS_BUCKET_COUNT;
         int oldBackgroundFlowCount = BACKGROUND_TRAFFIC_FLOW_COUNT;
         int oldBlockchainTxnFlowCount = BLOCKCHAIN_TRANSACTION_FLOW_COUNT;
         long oldSimulationEpoch = SimulationEpoch;
 
         try {
+            // 每个 JVM 正常只运行一轮实验；这里仍显式重置 Main 随机源，保证未来同 JVM
+            // 复用入口时，同一种子也能得到一致的拓扑辅助随机序列。
+            random = new Random(EXPERIMENT_RUN_SEED + 2L);
             NUM_OF_NODES = 100;
+            refreshIssDefaultsForNodeCountChange(oldNumOfNodes);
             validateBftStopConfiguration();
             BACKGROUND_TRAFFIC_FLOW_COUNT = NUM_OF_NODES;
             BLOCKCHAIN_TRANSACTION_FLOW_COUNT = NUM_OF_NODES;
@@ -947,29 +1266,19 @@ public class Main {
             OutFileInitial(BitcoinMode);
 
             long start = System.currentTimeMillis();
-            System.out.println("ExperimentZero start");
-            System.out.println("NodeNumber: " + NUM_OF_NODES
-                    + " ALGO: " + ALGO
-                    + " Network_Topology: " + Network_Topology
-                    + " ENABLE_BFT_STOP_BY_TIME: " + ENABLE_BFT_STOP_BY_TIME
-                    + " ENABLE_BFT_STOP_BY_HEIGHT: " + ENABLE_BFT_STOP_BY_HEIGHT
-                    + " BFT_STOP_TIME: " + BFT_STOP_TIME
-                    + " BLOCK_STOP_HEIGHT: " + BLOCK_STOP_HEIGHT
-                    + " Block_Consensus_Mode: " + Block_Consensus_Mode);
-            DEBUGGER_TEXT_FILE.println("ExperimentZero start");
-            DEBUGGER_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES
-                    + " ALGO: " + ALGO
-                    + " Network_Topology: " + Network_Topology
-                    + " ENABLE_BFT_STOP_BY_TIME: " + ENABLE_BFT_STOP_BY_TIME
-                    + " ENABLE_BFT_STOP_BY_HEIGHT: " + ENABLE_BFT_STOP_BY_HEIGHT
-                    + " BFT_STOP_TIME: " + BFT_STOP_TIME
-                    + " BLOCK_STOP_HEIGHT: " + BLOCK_STOP_HEIGHT
-                    + " Block_Consensus_Mode: " + Block_Consensus_Mode);
+            String runtimeSummary = buildBftExperimentRuntimeSummary(experimentLabel);
+            System.out.println(experimentLabel + " start");
+            System.out.println(runtimeSummary);
+            DEBUGGER_TEXT_FILE.println(experimentLabel + " start");
+            DEBUGGER_TEXT_FILE.println(runtimeSummary);
+            ROUTING_TEXT_FILE.println(experimentLabel + " start");
+            ROUTING_TEXT_FILE.println(runtimeSummary);
             ROUTING_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start");
             ROUTING_TEXT_FILE.println("{");
             ROUTING_TEXT_FILE.println("\"NodeNumber: " + NUM_OF_NODES + "Epoch: " + SimulationEpoch +"\":[");
             if(MESSAGESCHEDULEDMODE && CONSENSUS_PRE_TEXT_FILE != null){
                 CONSENSUS_PRE_TEXT_FILE.println("NodeNumber: " + NUM_OF_NODES  + "Epoch: " + SimulationEpoch + "  start");
+                CONSENSUS_PRE_TEXT_FILE.println(runtimeSummary);
             }
 
             constructPBFTNetworkWithAllNodes(NUM_OF_NODES);
@@ -1007,6 +1316,8 @@ public class Main {
         } finally {
             closeExperimentOutputFiles();
             NUM_OF_NODES = oldNumOfNodes;
+            ISS_PARALLEL_LEADER_COUNT = oldIssParallelLeaderCount;
+            ISS_BUCKET_COUNT = oldIssBucketCount;
             BACKGROUND_TRAFFIC_FLOW_COUNT = oldBackgroundFlowCount;
             BLOCKCHAIN_TRANSACTION_FLOW_COUNT = oldBlockchainTxnFlowCount;
             SimulationEpoch = oldSimulationEpoch;
@@ -1735,7 +2046,7 @@ public class Main {
     }
     // 建立半连通网络
     public static List<int[]> generateConnectedGraph(int N, int M) {
-        Random random = new Random();
+        Random random = new Random(EXPERIMENT_RUN_SEED + 3L);
         List<int[]> edges = new ArrayList<>();
         Set<String> existingEdges = new HashSet<>();
 
@@ -1813,7 +2124,7 @@ public class Main {
         int boundedCandidatePrefixSize = Math.max(0, Math.min(candidatePrefixSize, nodenum));
         nodenum = nodenum - boundedCandidatePrefixSize;
         int index = 0;
-        Random random = new Random();
+        Random random = new Random(EXPERIMENT_RUN_SEED + 4L);
         if (facum) {
             while (nodenum>0) {
                 double rand = random.nextDouble(); // 生成0到1之间的随机数

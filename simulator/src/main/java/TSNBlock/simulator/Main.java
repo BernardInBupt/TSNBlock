@@ -233,6 +233,17 @@ public class Main {
      */
     public static PrintWriter ISS_EPOCH_LAUNCH_SUMMARY_FILE;
     /**
+     * OLGR-BFT Year 启动摘要。每行记录某个 owner 在本地收齐上一 Year 全部 Segment QC 后，
+     * 实际启动自己负责的下一 Year Segment 的时刻和空块情况。
+     */
+    public static PrintWriter OLGR_YEAR_LAUNCH_SUMMARY_FILE;
+    /** OLGR 动态成员状态转换与被锁抑制的触发记录。 */
+    public static PrintWriter OLGR_MEMBERSHIP_EVENT_SUMMARY_FILE;
+    /** drain dummy 导致的连续 sequence gap 与恢复追平记录。 */
+    public static PrintWriter OLGR_SEQUENCE_GAP_SUMMARY_FILE;
+    /** TS Segment 0 quota-completion and same-Year private dummy-chain diagnostics. */
+    public static PrintWriter OLGR_TS_QUOTA_DUMMY_SUMMARY_FILE;
+    /**
      * 共识时间构成统计 CSV。
      *
      * 它和 HotStuffCommitSummary / ISSEpochLaunchSummary 不同：
@@ -244,6 +255,10 @@ public class Main {
      * ProcessingRatio 根因诊断 CSV。它与旧时间构成 CSV 并行输出，避免改变既有可视化输入格式。
      */
     public static PrintWriter ISS_PROCESSING_RATIO_DIAGNOSIS_FILE;
+    /** Per-TimeSensitive-transaction generation and first completed commit/execute latency. */
+    public static PrintWriter TIME_SENSITIVE_TRANSACTION_LATENCY_SUMMARY_FILE;
+    /** Generation-time-bucketed cumulative TimeSensitive latency summary. */
+    public static PrintWriter TIME_SENSITIVE_TRANSACTION_TIME_CUMULATIVE_SUMMARY_FILE;
     /**
      * 重传信息
      */
@@ -270,6 +285,11 @@ public class Main {
         if ("TSNBlock.node.consensus.ISSHotStuff".equals(ALGO)) {
             return "Height,Time,TxnCount,Epoch";
         }
+        if ("TSNBlock.node.consensus.OLGRBFT".equals(ALGO)) {
+            return "Height,Time,TxnCount,Year,SegmentId,SegmentType,BucketId,"
+                    + "TimeSensitiveTxnCount,NormalTxnCount,OLGRMode,MembershipVersion,"
+                    + "SegmentChainHeight,BlockKind,LifecycleEventId,RealP,BarrierCount";
+        }
         return "Height,Time,TxnCount";
     }
 
@@ -278,6 +298,34 @@ public class Main {
      */
     private static String issEpochLaunchSummaryHeader() {
         return "Epoch,Time,OwnerLeader,OwnerSegment,TxnPoolTxnCount,EpochGateTxnCount,CurrentPackableTxnCount,GlobalLockedTxnCount,ProposalImportedTxnCount";
+    }
+
+    private static String olgrYearLaunchSummaryHeader() {
+        return "Year,Time,OwnerLeader,OwnerSegment,QcCount,RequiredQcCount,CommittedAncestorYear,"
+                + "YearGateTxnCount,YearGateTimeSensitiveTxnCount,CurrentPackableTxnCount,"
+                + "SelectedTxnCount,EmptyRealBlock,TimeoutPlaceholder,GateReason,ProposalReason,"
+                + "OLGRMode,SegmentType,AssignedBucketId,SelectedTimeSensitiveTxnCount,SelectedNormalTxnCount,"
+                + "MembershipVersion,RealP,BarrierCount,SequenceBase,BlockKind,LifecycleEventId";
+    }
+
+    private static String olgrMembershipEventSummaryHeader() {
+        return "EventId,Time,EventType,Phase,TriggerYear,TriggerSegmentId,TriggerBlockId,"
+                + "TriggerTxnCount,OldP,NewP,MembershipVersion,ChangedSegmentId,OwnerNodeId,LockState,Reason,"
+                + "AckCount,RequiredAckCount,YearReportCount,RequiredYearReportCount,"
+                + "CooldownOrigin,CooldownBaselineYear,CooldownFirstProtectedYear,CooldownReleaseYear,"
+                + "CooldownCompletedYears,CooldownRemainingYears,ShrinkStreak,RequiredShrinkYears,"
+                + "LowNormalBlockThresholdExclusive,YearTotalTxnCount,YearTxnThreshold";
+    }
+
+    private static String olgrSequenceGapSummaryHeader() {
+        return "Time,MembershipVersion,Year,LastContiguousSequence,SmallestBufferedSequence,"
+                + "BufferedCount,BlockingSegmentId,BlockingBlockKind,Reason";
+    }
+
+    private static String olgrTsQuotaDummySummaryHeader() {
+        return "Year,SegmentId,TriggerRealBlockId,QuotaCompletionTime,DummyIndex,Event,EventTime,"
+                + "DummyBlockId,DummyChainHeight,NextYearGateOpened,NextYearGateOpenTime,"
+                + "StopReason,DummyQcCount";
     }
 
     /**
@@ -289,9 +337,10 @@ public class Main {
      */
     private static String consensusTimeBreakdownHeader() {
         return "Protocol,NodeId,IntervalIndex,IntervalStartTime,IntervalEndTime,"
-                + "LeaderBuildBlockTime,ReplicaProcessProposalTime,LeaderBuildQcTime,ReplicaCommitExecuteTime,PbftReplicaProcessVoteTime,ProcessingTime,"
+                + "LeaderBuildBlockTime,ReplicaProcessProposalTime,FirstLeaderReplicaProcessProposalTime,LeaderBuildQcTime,ReplicaCommitExecuteTime,PbftReplicaProcessVoteTime,ProcessingTime,"
                 + "ProposalBroadcastTime,PbftPrePrepareBroadcastTime,PbftPrepareBroadcastTime,PbftCommitBroadcastTime,CommunicationTime,"
-                + "DummyConsensusTime,DummyConsensusCount,ProcessingRatio,CommunicationRatio,DummyConsensusRatio";
+                + "DummyConsensusTime,DummyConsensusCount,ProcessingRatio,CommunicationRatio,DummyConsensusRatio,"
+                + "SecondLeaderReplicaProcessProposalTime";
     }
 
     private static String issProcessingRatioDiagnosisHeader() {
@@ -314,6 +363,7 @@ public class Main {
          */
         ConsensusTimeBreakdownCollector.reset(BFT_STOP_TIME);
         ISSProcessingRatioDiagnosisCollector.reset(BFT_STOP_TIME);
+        TimeSensitiveTransactionLatencyCollector.reset(BFT_STOP_TIME);
         try {
             ROUTING_TEXT_FILE = new PrintWriter(
                     new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./ROUTING%d.txt",SimulationEpoch))))));
@@ -346,9 +396,23 @@ public class Main {
                         new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./ConsensusTimeBreakdown%d.csv",SimulationEpoch))))));
                 ISS_PROCESSING_RATIO_DIAGNOSIS_FILE = new PrintWriter(
                         new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./ISSProcessingRatioDiagnosis%d.csv",SimulationEpoch))))));
+                TIME_SENSITIVE_TRANSACTION_LATENCY_SUMMARY_FILE = new PrintWriter(
+                        new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./TimeSensitiveTransactionLatencySummary%d.csv",SimulationEpoch))))));
+                TIME_SENSITIVE_TRANSACTION_TIME_CUMULATIVE_SUMMARY_FILE = new PrintWriter(
+                        new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./TimeSensitiveTransactionTimeCumulativeSummary%d.csv",SimulationEpoch))))));
                 if ("TSNBlock.node.consensus.ISSHotStuff".equals(ALGO)) {
                     ISS_EPOCH_LAUNCH_SUMMARY_FILE = new PrintWriter(
                             new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./ISSEpochLaunchSummary%d.csv",SimulationEpoch))))));
+                }
+                if ("TSNBlock.node.consensus.OLGRBFT".equals(ALGO)) {
+                    OLGR_YEAR_LAUNCH_SUMMARY_FILE = new PrintWriter(
+                            new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./OLGRYearLaunchSummary%d.csv",SimulationEpoch))))));
+                    OLGR_MEMBERSHIP_EVENT_SUMMARY_FILE = new PrintWriter(
+                            new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./OLGRMembershipEventSummary%d.csv",SimulationEpoch))))));
+                    OLGR_SEQUENCE_GAP_SUMMARY_FILE = new PrintWriter(
+                            new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./OLGRSequenceGapSummary%d.csv",SimulationEpoch))))));
+                    OLGR_TS_QUOTA_DUMMY_SUMMARY_FILE = new PrintWriter(
+                            new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./OLGRTSQuotaDummySummary%d.csv",SimulationEpoch))))));
                 }
                 RETRANSMISSION_TEXT_FILE = new PrintWriter(
                         new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./Retransmission%d.txt",SimulationEpoch))))));
@@ -382,6 +446,22 @@ public class Main {
             ISS_EPOCH_LAUNCH_SUMMARY_FILE.println(issEpochLaunchSummaryHeader());
             ISS_EPOCH_LAUNCH_SUMMARY_FILE.flush();
         }
+        if (OLGR_YEAR_LAUNCH_SUMMARY_FILE != null) {
+            OLGR_YEAR_LAUNCH_SUMMARY_FILE.println(olgrYearLaunchSummaryHeader());
+            OLGR_YEAR_LAUNCH_SUMMARY_FILE.flush();
+        }
+        if (OLGR_MEMBERSHIP_EVENT_SUMMARY_FILE != null) {
+            OLGR_MEMBERSHIP_EVENT_SUMMARY_FILE.println(olgrMembershipEventSummaryHeader());
+            OLGR_MEMBERSHIP_EVENT_SUMMARY_FILE.flush();
+        }
+        if (OLGR_SEQUENCE_GAP_SUMMARY_FILE != null) {
+            OLGR_SEQUENCE_GAP_SUMMARY_FILE.println(olgrSequenceGapSummaryHeader());
+            OLGR_SEQUENCE_GAP_SUMMARY_FILE.flush();
+        }
+        if (OLGR_TS_QUOTA_DUMMY_SUMMARY_FILE != null) {
+            OLGR_TS_QUOTA_DUMMY_SUMMARY_FILE.println(olgrTsQuotaDummySummaryHeader());
+            OLGR_TS_QUOTA_DUMMY_SUMMARY_FILE.flush();
+        }
         printNetProtocolSetting();
 		ROUTING_TEXT_FILE_FLAG = true;
 		DEBUGGER_TEXT_FILE_FLAG = true;
@@ -397,6 +477,7 @@ public class Main {
 	public static void OutFileInitialOne(){
         ConsensusTimeBreakdownCollector.reset(BFT_STOP_TIME);
         ISSProcessingRatioDiagnosisCollector.reset(BFT_STOP_TIME);
+		TimeSensitiveTransactionLatencyCollector.reset(BFT_STOP_TIME);
 		try {
 			ROUTING_TEXT_FILE = new PrintWriter(
 					new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./ROUTING%d.txt",SimulationEpoch))))));
@@ -410,9 +491,23 @@ public class Main {
                     new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./ConsensusTimeBreakdown%d.csv",SimulationEpoch))))));
             ISS_PROCESSING_RATIO_DIAGNOSIS_FILE = new PrintWriter(
                     new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./ISSProcessingRatioDiagnosis%d.csv",SimulationEpoch))))));
+            TIME_SENSITIVE_TRANSACTION_LATENCY_SUMMARY_FILE = new PrintWriter(
+                    new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./TimeSensitiveTransactionLatencySummary%d.csv",SimulationEpoch))))));
+            TIME_SENSITIVE_TRANSACTION_TIME_CUMULATIVE_SUMMARY_FILE = new PrintWriter(
+                    new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./TimeSensitiveTransactionTimeCumulativeSummary%d.csv",SimulationEpoch))))));
             if ("TSNBlock.node.consensus.ISSHotStuff".equals(ALGO)) {
                 ISS_EPOCH_LAUNCH_SUMMARY_FILE = new PrintWriter(
                         new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./ISSEpochLaunchSummary%d.csv",SimulationEpoch))))));
+            }
+            if ("TSNBlock.node.consensus.OLGRBFT".equals(ALGO)) {
+                OLGR_YEAR_LAUNCH_SUMMARY_FILE = new PrintWriter(
+                        new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./OLGRYearLaunchSummary%d.csv",SimulationEpoch))))));
+                OLGR_MEMBERSHIP_EVENT_SUMMARY_FILE = new PrintWriter(
+                        new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./OLGRMembershipEventSummary%d.csv",SimulationEpoch))))));
+                OLGR_SEQUENCE_GAP_SUMMARY_FILE = new PrintWriter(
+                        new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./OLGRSequenceGapSummary%d.csv",SimulationEpoch))))));
+                OLGR_TS_QUOTA_DUMMY_SUMMARY_FILE = new PrintWriter(
+                        new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./OLGRTSQuotaDummySummary%d.csv",SimulationEpoch))))));
             }
 			CONSENSUS_PRE_TEXT_FILE = new PrintWriter(
 						new BufferedWriter(new FileWriter(new File(OUT_FILE_URI.resolve(String.format("./ConsensusPRE%d.txt",SimulationEpoch))))));
@@ -436,6 +531,22 @@ public class Main {
         if (ISS_EPOCH_LAUNCH_SUMMARY_FILE != null) {
             ISS_EPOCH_LAUNCH_SUMMARY_FILE.println(issEpochLaunchSummaryHeader());
             ISS_EPOCH_LAUNCH_SUMMARY_FILE.flush();
+        }
+        if (OLGR_YEAR_LAUNCH_SUMMARY_FILE != null) {
+            OLGR_YEAR_LAUNCH_SUMMARY_FILE.println(olgrYearLaunchSummaryHeader());
+            OLGR_YEAR_LAUNCH_SUMMARY_FILE.flush();
+        }
+        if (OLGR_MEMBERSHIP_EVENT_SUMMARY_FILE != null) {
+            OLGR_MEMBERSHIP_EVENT_SUMMARY_FILE.println(olgrMembershipEventSummaryHeader());
+            OLGR_MEMBERSHIP_EVENT_SUMMARY_FILE.flush();
+        }
+        if (OLGR_SEQUENCE_GAP_SUMMARY_FILE != null) {
+            OLGR_SEQUENCE_GAP_SUMMARY_FILE.println(olgrSequenceGapSummaryHeader());
+            OLGR_SEQUENCE_GAP_SUMMARY_FILE.flush();
+        }
+        if (OLGR_TS_QUOTA_DUMMY_SUMMARY_FILE != null) {
+            OLGR_TS_QUOTA_DUMMY_SUMMARY_FILE.println(olgrTsQuotaDummySummaryHeader());
+            OLGR_TS_QUOTA_DUMMY_SUMMARY_FILE.flush();
         }
 		printNetProtocolSetting();
 		ROUTING_TEXT_FILE_FLAG = true;
@@ -491,7 +602,7 @@ public class Main {
 	}
 
     /**
-     * 根据当前配置选择 `ExperimentA` 或 `ExperimentB`。
+     * 根据当前配置选择 `ExperimentA`、`ExperimentB` 或 `ExperimentC`。
      *
      * 当前不再让 `main()` 直接写死某一个实验函数；
      * 这样只需要修改 `SimulationConfiguration.SELECTED_BFT_EXPERIMENT_PROFILE`，
@@ -505,6 +616,10 @@ public class Main {
         }
         if (EXPERIMENT_PROFILE_B.equals(SELECTED_BFT_EXPERIMENT_PROFILE)) {
             ExperimentB();
+            return;
+        }
+        if (EXPERIMENT_PROFILE_C.equals(SELECTED_BFT_EXPERIMENT_PROFILE)) {
+            ExperimentC();
             return;
         }
         throw new IllegalStateException(
@@ -548,10 +663,17 @@ public class Main {
     private static void flushExperimentOutputFiles() {
         dumpConsensusTimeBreakdownIfNeeded();
         dumpIssProcessingRatioDiagnosisIfNeeded();
+        dumpTimeSensitiveTransactionLatencyIfNeeded();
         flushWriterQuietly(HOTSTUFF_COMMIT_SUMMARY_FILE);
         flushWriterQuietly(ISS_EPOCH_LAUNCH_SUMMARY_FILE);
+        flushWriterQuietly(OLGR_YEAR_LAUNCH_SUMMARY_FILE);
+        flushWriterQuietly(OLGR_MEMBERSHIP_EVENT_SUMMARY_FILE);
+        flushWriterQuietly(OLGR_SEQUENCE_GAP_SUMMARY_FILE);
+        flushWriterQuietly(OLGR_TS_QUOTA_DUMMY_SUMMARY_FILE);
         flushWriterQuietly(CONSENSUS_TIME_BREAKDOWN_FILE);
         flushWriterQuietly(ISS_PROCESSING_RATIO_DIAGNOSIS_FILE);
+        flushWriterQuietly(TIME_SENSITIVE_TRANSACTION_LATENCY_SUMMARY_FILE);
+        flushWriterQuietly(TIME_SENSITIVE_TRANSACTION_TIME_CUMULATIVE_SUMMARY_FILE);
         flushWriterQuietly(NODE_CONSENSUS_TEXT_FILE);
         flushWriterQuietly(BLOCK_CONSENSUS_TEXT_FILE);
         flushWriterQuietly(RETRANSMISSION_TEXT_FILE);
@@ -578,10 +700,17 @@ public class Main {
         }
         dumpConsensusTimeBreakdownIfNeeded();
         dumpIssProcessingRatioDiagnosisIfNeeded();
+        dumpTimeSensitiveTransactionLatencyIfNeeded();
         closeWriterQuietly(HOTSTUFF_COMMIT_SUMMARY_FILE);
         closeWriterQuietly(ISS_EPOCH_LAUNCH_SUMMARY_FILE);
+        closeWriterQuietly(OLGR_YEAR_LAUNCH_SUMMARY_FILE);
+        closeWriterQuietly(OLGR_MEMBERSHIP_EVENT_SUMMARY_FILE);
+        closeWriterQuietly(OLGR_SEQUENCE_GAP_SUMMARY_FILE);
+        closeWriterQuietly(OLGR_TS_QUOTA_DUMMY_SUMMARY_FILE);
         closeWriterQuietly(CONSENSUS_TIME_BREAKDOWN_FILE);
         closeWriterQuietly(ISS_PROCESSING_RATIO_DIAGNOSIS_FILE);
+        closeWriterQuietly(TIME_SENSITIVE_TRANSACTION_LATENCY_SUMMARY_FILE);
+        closeWriterQuietly(TIME_SENSITIVE_TRANSACTION_TIME_CUMULATIVE_SUMMARY_FILE);
         closeWriterQuietly(NODE_CONSENSUS_TEXT_FILE);
         closeWriterQuietly(BLOCK_CONSENSUS_TEXT_FILE);
         closeWriterQuietly(RETRANSMISSION_TEXT_FILE);
@@ -616,6 +745,22 @@ public class Main {
         if (ISS_PROCESSING_RATIO_DIAGNOSIS_FILE != null) {
             ISSProcessingRatioDiagnosisCollector.dumpCsv(ISS_PROCESSING_RATIO_DIAGNOSIS_FILE);
             ISS_PROCESSING_RATIO_DIAGNOSIS_FILE.flush();
+        }
+    }
+
+    /** Writes both TimeSensitive latency CSVs once, before simulator reset clears collector state. */
+    private static void dumpTimeSensitiveTransactionLatencyIfNeeded() {
+        if (TIME_SENSITIVE_TRANSACTION_LATENCY_SUMMARY_FILE != null) {
+            TimeSensitiveTransactionLatencyCollector.dumpTransactionCsv(
+                    TIME_SENSITIVE_TRANSACTION_LATENCY_SUMMARY_FILE, ALGO
+            );
+            TIME_SENSITIVE_TRANSACTION_LATENCY_SUMMARY_FILE.flush();
+        }
+        if (TIME_SENSITIVE_TRANSACTION_TIME_CUMULATIVE_SUMMARY_FILE != null) {
+            TimeSensitiveTransactionLatencyCollector.dumpIntervalCsv(
+                    TIME_SENSITIVE_TRANSACTION_TIME_CUMULATIVE_SUMMARY_FILE
+            );
+            TIME_SENSITIVE_TRANSACTION_TIME_CUMULATIVE_SUMMARY_FILE.flush();
         }
     }
 	// 时间太久
@@ -734,11 +879,15 @@ public class Main {
             throw new IllegalStateException("PropagationMainForBFTConfiguredStop requires a BFT algorithm, current=" + ALGO);
         }
         validateBftStopConfiguration();
-        // BFT 主循环与 PoW 不同：真正的停止条件由“时间截止 / 高度截止”的可配置组合决定，
+        // BFT 主循环与 PoW 不同：真正的停止条件由“时间截止 / 高度截止 / 满块 QC”的可配置组合决定，
         // 不能继续把统一字段 BLOCK_STOP_HEIGHT 机械地当作“永远启用的硬编码终点”。
         ((ElectEnd) getSimulatedEnds().get(0)).genesisBlock();
         String stopReason = "STOP_BY_EMPTY_QUEUE";
         while (getTask() != null) {
+            if (hasReachedConfiguredFullBlockQcTarget()) {
+                stopReason = "STOP_BY_FULL_BLOCK_QC_COUNT_" + EXPERIMENT_C_FULL_BLOCK_QC_TARGET;
+                break;
+            }
             if (hasAnyConsensusNodeReachedConfiguredHeight()) {
                 stopReason = "STOP_BY_HEIGHT_" + BLOCK_STOP_HEIGHT;
                 break;
@@ -749,6 +898,10 @@ public class Main {
                 break;
             }
             runTask();
+            if (hasReachedConfiguredFullBlockQcTarget()) {
+                stopReason = "STOP_BY_FULL_BLOCK_QC_COUNT_" + EXPERIMENT_C_FULL_BLOCK_QC_TARGET;
+                break;
+            }
             if (hasAnyConsensusNodeReachedConfiguredHeight()) {
                 stopReason = "STOP_BY_HEIGHT_" + BLOCK_STOP_HEIGHT;
                 break;
@@ -769,6 +922,7 @@ public class Main {
         writeBftDiagnosticLine(
                 buildBftStopSummary(stopReason, stoppedAt, nextScheduledTime, taskQueueSize, stoppedHeight, node1Progress)
         );
+        writeExperimentCThroughputSummaryIfNeeded(stopReason, stoppedAt);
         dumpIssStateSummaryIfAvailable(stopReason);
         if ("STOP_BY_EMPTY_QUEUE_EARLY".equals(stopReason)) {
             flushExperimentOutputFiles();
@@ -785,7 +939,8 @@ public class Main {
     private static boolean isBftConsensusAlgorithm() {
         return "TSNBlock.node.consensus.PBFT".equals(ALGO)
                 || "TSNBlock.node.consensus.HotStuff".equals(ALGO)
-                || "TSNBlock.node.consensus.ISSHotStuff".equals(ALGO);
+                || "TSNBlock.node.consensus.ISSHotStuff".equals(ALGO)
+                || "TSNBlock.node.consensus.OLGRBFT".equals(ALGO);
     }
 
     private static boolean hasAnyConsensusNodeReachedConfiguredHeight() {
@@ -800,6 +955,10 @@ public class Main {
             }
         }
         return false;
+    }
+
+    private static boolean hasReachedConfiguredFullBlockQcTarget() {
+        return ENABLE_BFT_STOP_BY_FULL_BLOCK_QC_COUNT && ExperimentCLoadController.isStopReached();
     }
 
     private static int maxConsensusNodeProgressIndex() {
@@ -843,6 +1002,8 @@ public class Main {
             int maxProgress,
             int node1Progress
     ) {
+        TimeSensitiveTransactionLatencyCollector.Snapshot timeSensitiveLatency =
+                TimeSensitiveTransactionLatencyCollector.snapshot();
         return "BFT StopReason:" + stopReason
                 + " SimulationTime:" + simulationTime
                 + " NextScheduledTime:" + (nextScheduledTime == null ? "NONE" : nextScheduledTime)
@@ -851,10 +1012,45 @@ public class Main {
                 + " Node1Progress:" + node1Progress
                 + " ALGO:" + ALGO
                 + " ENABLE_BACKGROUND_TRAFFIC:" + ENABLE_BACKGROUND_TRAFFIC
-                + " ENABLE_BLOCKCHAIN_TRANSACTION_TRAFFIC:" + ENABLE_BLOCKCHAIN_TRANSACTION_TRAFFIC;
+                + " ENABLE_BLOCKCHAIN_TRANSACTION_TRAFFIC:" + ENABLE_BLOCKCHAIN_TRANSACTION_TRAFFIC
+                + " ExperimentCActive:" + ExperimentCLoadController.isActive()
+                + " ExperimentCCompletedCycles:" + ExperimentCLoadController.completedCycles()
+                + " ExperimentCFullBlockQcCount:" + ExperimentCLoadController.fullBlockQcCount()
+                + " ExperimentCLoadMultiplierXBase:" + ExperimentCLoadController.formattedCurrentMultiplier()
+                + " ExperimentCUniformRatePerFlowTxPerSec:" + ExperimentCLoadController.currentUniformRatePerFlowTxPerSec()
+                + timeSensitiveLatencySummarySuffix(timeSensitiveLatency);
+    }
+
+    private static void writeExperimentCThroughputSummaryIfNeeded(String stopReason, long simulationTime) {
+        if (!ExperimentCLoadController.isActive()) {
+            return;
+        }
+        ExperimentCMemoryTracker.observe("STOP_" + stopReason, simulationTime);
+        ExperimentCMemoryTracker.Snapshot memory = ExperimentCMemoryTracker.snapshot();
+        File output = new File(OUT_FILE_URI.resolve(String.format("./ExperimentCThroughputSummary%d.txt", SimulationEpoch)));
+        try (PrintWriter writer = new PrintWriter(new BufferedWriter(new FileWriter(output)))) {
+            writer.println("ExperimentC StopReason: " + stopReason);
+            writer.println("CompletedCycles: " + ExperimentCLoadController.completedCycles());
+            writer.println("FullBlockQcCount: " + ExperimentCLoadController.fullBlockQcCount());
+            writer.println("FinalLoadMultiplierXBase: " + ExperimentCLoadController.formattedCurrentMultiplier());
+            writer.println("FinalRateScale: " + ExperimentCLoadController.currentRateScale());
+            writer.println("FinalUniformRatePerFlowTxPerSec: "
+                    + ExperimentCLoadController.currentUniformRatePerFlowTxPerSec());
+            writer.println("SimulationTime: " + simulationTime);
+            writer.println("Protocol: " + ALGO);
+            writer.println("PeakJvmHeapUsedBytes: " + memory.peakHeapUsedBytes());
+            writer.println("PeakJvmHeapCommittedBytes: " + memory.peakHeapCommittedBytes());
+            writer.println("FinalJvmHeapUsedBytes: " + memory.finalHeapUsedBytes());
+            writer.println("FinalJvmHeapCommittedBytes: " + memory.finalHeapCommittedBytes());
+            writer.println("JvmHeapSampleCount: " + memory.sampleCount());
+        } catch (IOException exception) {
+            throw new IllegalStateException("Failed to write ExperimentC throughput summary: " + output, exception);
+        }
     }
 
     private static String buildBftAbortSummary(Throwable throwable) {
+        TimeSensitiveTransactionLatencyCollector.Snapshot timeSensitiveLatency =
+                TimeSensitiveTransactionLatencyCollector.snapshot();
         return "BFT AbortReason:ABORT_BY_EXCEPTION:"
                 + throwable.getClass().getSimpleName()
                 + ":" + sanitizeExceptionMessage(throwable)
@@ -863,7 +1059,22 @@ public class Main {
                 + " TaskQueueSize:" + getTaskQueueSize()
                 + " MaxProgress:" + maxConsensusNodeProgressIndex()
                 + " Node1Progress:" + consensusNodeProgressIndex(1)
-                + " ALGO:" + ALGO;
+                + " ALGO:" + ALGO
+                + timeSensitiveLatencySummarySuffix(timeSensitiveLatency);
+    }
+
+    private static String timeSensitiveLatencySummarySuffix(
+            TimeSensitiveTransactionLatencyCollector.Snapshot snapshot
+    ) {
+        return " TimeSensitiveExpectedOnChainIntervalUs:" + TIME_SENSITIVE_EXPECTED_ON_CHAIN_INTERVAL_US
+                + " TimeSensitiveOnChainPolicy:FIRST_REPLICA_COMMIT_EXECUTE_COMPLETION"
+                + " TimeSensitiveIntervalAttribution:GENERATION_TIME"
+                + " TimeSensitiveCumulativePolicy:FULL_LATENCY_WHEN_STRICTLY_ABOVE_THRESHOLD"
+                + " GeneratedTimeSensitiveTxnCount:" + snapshot.generatedTimeSensitiveTxnCount()
+                + " CompletedTimeSensitiveTxnCount:" + snapshot.completedTimeSensitiveTxnCount()
+                + " UncommittedTimeSensitiveTxnCount:" + snapshot.uncommittedTimeSensitiveTxnCount()
+                + " ExceededTimeSensitiveTxnCount:" + snapshot.exceededTimeSensitiveTxnCount()
+                + " TimeSensitiveTimeCumulativeValueUs:" + snapshot.timeCumulativeValueUs();
     }
 
     private static String sanitizeExceptionMessage(Throwable throwable) {
@@ -883,6 +1094,10 @@ public class Main {
 
     private static void dumpIssStateSummaryIfAvailable(String reason) {
         for (End end : getSimulatedEnds()) {
+            if (end instanceof OLGRBFTEnd && end.getNodeID() == 1) {
+                ((OLGRBFTEnd) end).dumpOlgrStateSummary(reason);
+                return;
+            }
             if (end instanceof ISSHotStuffEnd && end.getNodeID() == 1) {
                 ((ISSHotStuffEnd) end).dumpIssStateSummary(reason);
                 return;
@@ -918,6 +1133,12 @@ public class Main {
             }
             // ISS-HotStuff 的 segment leader set 使用全节点，不再继承候选节点标记。
             return new ISSHotStuffEnd(nodeID, numConnection, regionID, TABLE, ALGO);
+        }
+        if (ALGO.equals("TSNBlock.node.consensus.OLGRBFT")) {
+            if (MESSAGESCHEDULEDMODE) {
+                throw new IllegalStateException("OLGR-BFT does not support MESSAGESCHEDULEDMODE");
+            }
+            return new OLGRBFTEnd(nodeID, numConnection, regionID, TABLE, ALGO);
         }
         throw new IllegalStateException("Unsupported elect-node consensus algorithm: " + ALGO);
     }
@@ -1174,6 +1395,31 @@ public class Main {
     }
 
     /**
+     * ExperimentC: protocol-throughput experiment with a permanent uniform transaction stream.
+     * It is intentionally limited to protocols whose cycle meaning is defined by this study; PBFT
+     * has no agreed cycle hook here and must fail before any output/network state is created.
+     */
+    public static void ExperimentC() throws InterruptedException {
+        if (!"TSNBlock.node.consensus.HotStuff".equals(ALGO)
+                && !"TSNBlock.node.consensus.ISSHotStuff".equals(ALGO)
+                && !"TSNBlock.node.consensus.OLGRBFT".equals(ALGO)) {
+            throw new IllegalStateException("ExperimentC only supports HotStuff, ISSHotStuff, and OLGRBFT; current=" + ALGO);
+        }
+        DynamicExperimentConfigurationSnapshot profileSnapshot =
+                captureCurrentDynamicExperimentConfiguration();
+        try {
+            applyExperimentCProfile();
+            ExperimentCLoadController.start();
+            ExperimentCMemoryTracker.start();
+            runSharedBftExperiment100("ExperimentC");
+        } finally {
+            ExperimentCLoadController.reset();
+            ExperimentCMemoryTracker.reset();
+            restoreDynamicExperimentConfiguration(profileSnapshot);
+        }
+    }
+
+    /**
      * 兼容旧入口名 `ExperimentZero()`。
      *
      * 历史上外部文档、README、甚至部分人工操作习惯都还是用这个名字指代“默认基线实验”。
@@ -1207,6 +1453,43 @@ public class Main {
                 + " ISS_SEGMENT_SIZE:" + ISS_SEGMENT_SIZE
                 + " ISS_BUCKET_COUNT:" + ISS_BUCKET_COUNT
                 + " ISS_COMMIT_EXECUTION_BLOCKS_EPOCH:" + ISS_COMMIT_EXECUTION_BLOCKS_EPOCH
+                + " OLGR_PARALLEL_LEADER_COUNT:" + OLGR_PARALLEL_LEADER_COUNT
+                + " OLGR_YEAR_SIZE:" + OLGR_YEAR_SIZE
+                + " OLGR_TAIL_DUMMY_LENGTH:" + OLGR_TAIL_DUMMY_LENGTH
+                + " OLGR_BUCKET_COUNT:" + OLGR_BUCKET_COUNT
+                + " OLGR_MODE:" + OLGR_MODE
+                + " OLGR_TS_BUCKET_ID:" + OLGR_TS_BUCKET_ID
+                + " OLGR_NORMAL_BUCKET_COUNT:" + OLGR_NORMAL_BUCKET_COUNT
+                + " OLGR_TS_QUOTA_DUMMY_ENABLED:" + (OLGR_MODE == TSNBlock.node.node.protocol.OLGRBFTMode.TS)
+                + " OLGR_TS_QUOTA_DUMMY_MAX_COUNT:" + OLGR_TS_QUOTA_DUMMY_MAX_COUNT
+                + " OLGR_DYNAMIC_MEMBERSHIP_ENABLED:" + OLGR_DYNAMIC_MEMBERSHIP_ENABLED
+                + " OLGR_DYNAMIC_LEADER_IDS:" + OLGR_DYNAMIC_LEADER_IDS
+                + " CONSENSUS_PROCESSING_BASELINE_LABEL:" + CONSENSUS_PROCESSING_BASELINE_LABEL
+                + " CONSENSUS_PROCESSING_LINEAR_SCALE:" + CONSENSUS_PROCESSING_LINEAR_SCALE
+                + " CONSENSUS_PROCESSING_CONSTANT_SCALE:" + CONSENSUS_PROCESSING_CONSTANT_SCALE
+                + " CONSENSUS_LEADER_BUILD_BLOCK_BASE_TIME:" + CONSENSUS_LEADER_BUILD_BLOCK_BASE_TIME
+                + " CONSENSUS_LEADER_BUILD_BLOCK_PER_TX_TIME:" + CONSENSUS_LEADER_BUILD_BLOCK_PER_TX_TIME
+                + " CONSENSUS_REPLICA_PROCESS_PROPOSAL_BASE_TIME:"
+                + CONSENSUS_REPLICA_PROCESS_PROPOSAL_BASE_TIME
+                + " CONSENSUS_REPLICA_PROCESS_PROPOSAL_PER_TX_TIME:"
+                + CONSENSUS_REPLICA_PROCESS_PROPOSAL_PER_TX_TIME
+                + " CONSENSUS_LEADER_BUILD_QC_BASE_TIME:" + CONSENSUS_LEADER_BUILD_QC_BASE_TIME
+                + " CONSENSUS_LEADER_BUILD_QC_PER_VOTE_TIME:" + CONSENSUS_LEADER_BUILD_QC_PER_VOTE_TIME
+                + " CONSENSUS_REPLICA_COMMIT_EXECUTE_BASE_TIME:"
+                + CONSENSUS_REPLICA_COMMIT_EXECUTE_BASE_TIME
+                + " CONSENSUS_REPLICA_COMMIT_EXECUTE_PER_TX_TIME:"
+                + CONSENSUS_REPLICA_COMMIT_EXECUTE_PER_TX_TIME
+                + " PBFT_REPLICA_PROCESS_VOTE_BASE_TIME:" + PBFT_REPLICA_PROCESS_VOTE_BASE_TIME
+                + " MAX_TRANSACTIONS_PER_BLOCK:" + MAX_TRANSACTIONS_PER_BLOCK
+                + " OLGR_SCALE_UP_TRANSACTION_THRESHOLD:" + OLGR_SCALE_UP_TRANSACTION_THRESHOLD
+                + " OLGR_SCALE_DOWN_TRANSACTION_THRESHOLD:" + OLGR_SCALE_DOWN_TRANSACTION_THRESHOLD
+                + " OLGR_SCALE_DOWN_NORMAL_BLOCK_THRESHOLD_EXCLUSIVE:"
+                + OLGR_SCALE_DOWN_NORMAL_BLOCK_THRESHOLD_EXCLUSIVE
+                + " OLGR_SCALE_DOWN_YEAR_TRANSACTION_MULTIPLIER:"
+                + OLGR_SCALE_DOWN_YEAR_TRANSACTION_MULTIPLIER
+                + " OLGR_SCALE_DOWN_CONSECUTIVE_YEARS:" + OLGR_SCALE_DOWN_CONSECUTIVE_YEARS
+                + " OLGR_MEMBERSHIP_COOLDOWN_YEARS:" + OLGR_MEMBERSHIP_COOLDOWN_YEARS
+                + " OLGR_SEGMENT_PROGRESS_TIMEOUT:" + OLGR_SEGMENT_PROGRESS_TIMEOUT
                 + " EXPERIMENT_RUN_SEED:" + EXPERIMENT_RUN_SEED
                 + " STUDY_RUN_TAG:" + STUDY_RUN_TAG
                 + " STUDY_OUTPUT_DIR:" + STUDY_OUTPUT_DIR
@@ -1222,26 +1505,41 @@ public class Main {
                 + " BACKGROUND_TRAFFIC_GAUSSIAN_SIGMA_TIME:" + BACKGROUND_TRAFFIC_GAUSSIAN_SIGMA_TIME
                 + " BACKGROUND_TRAFFIC_BASE_RATE_PER_FLOW:" + BACKGROUND_TRAFFIC_BASE_RATE_PER_FLOW
                 + " BACKGROUND_TRAFFIC_GAUSSIAN_PEAK_RATE_PER_FLOW:" + BACKGROUND_TRAFFIC_GAUSSIAN_PEAK_RATE_PER_FLOW
+                + " TRANSACTION_LOAD_BASELINE_RATE_RATIO:" + TRANSACTION_LOAD_BASELINE_RATE_RATIO
+                + " EXPERIMENT_B_TRANSACTION_LOAD_MULTIPLIER:" + EXPERIMENT_B_TRANSACTION_LOAD_MULTIPLIER
                 + " BLOCKCHAIN_TRANSACTION_RATE_RATIO:" + BLOCKCHAIN_TRANSACTION_RATE_RATIO
+                + " TIME_SENSITIVE_EXPECTED_ON_CHAIN_INTERVAL_US:" + TIME_SENSITIVE_EXPECTED_ON_CHAIN_INTERVAL_US
+                + " TIME_SENSITIVE_LATENCY_INTERVAL_COUNT:" + TIME_SENSITIVE_LATENCY_INTERVAL_COUNT
+                + " TIME_SENSITIVE_ON_CHAIN_TIME_POLICY:FIRST_REPLICA_COMMIT_EXECUTE_COMPLETION"
+                + " TIME_SENSITIVE_INTERVAL_ATTRIBUTION:GENERATION_TIME"
+                + " TIME_SENSITIVE_CUMULATIVE_POLICY:FULL_LATENCY_WHEN_STRICTLY_ABOVE_THRESHOLD"
                 + " ENABLE_BFT_STOP_BY_TIME:" + ENABLE_BFT_STOP_BY_TIME
                 + " ENABLE_BFT_STOP_BY_HEIGHT:" + ENABLE_BFT_STOP_BY_HEIGHT
+                + " ENABLE_BFT_STOP_BY_FULL_BLOCK_QC_COUNT:" + ENABLE_BFT_STOP_BY_FULL_BLOCK_QC_COUNT
+                + " EXPERIMENT_C_FULL_BLOCK_QC_TARGET:" + EXPERIMENT_C_FULL_BLOCK_QC_TARGET
+                + " EXPERIMENT_C_CYCLE_INTERVAL:" + EXPERIMENT_C_CYCLE_INTERVAL
+                + " EXPERIMENT_C_LOAD_STEP_TENTHS:" + EXPERIMENT_C_LOAD_STEP_TENTHS
+                + " EXPERIMENT_C_INITIAL_LOAD_MULTIPLIER:" + ExperimentCLoadController.formattedCurrentMultiplier()
                 + " BFT_STOP_TIME:" + BFT_STOP_TIME
                 + " BLOCK_STOP_HEIGHT:" + BLOCK_STOP_HEIGHT
+                + " BEST_EFFORT_EMPTY_BLOCK_WAIT_TIME:" + BEST_EFFORT_EMPTY_BLOCK_WAIT_TIME
                 + " Block_Consensus_Mode:" + Block_Consensus_Mode;
     }
 
 	/**
      * 默认实验入口，当前已经合并了原先的 HotStuff100 长实验逻辑，
-     * 并扩展为 HotStuff / ISS-HotStuff 共用的 100 节点 BFT 长实验入口：
+     * 并扩展为 PBFT / HotStuff / ISS-HotStuff / OLGR-BFT 共用的 100 节点 BFT 实验入口：
      * 只跑 1 个 epoch、默认走命令行/日志路径、不再打开实时图表窗口，并在 finally 中统一恢复全局配置。
 	 *
 	 */
-	private static void runSharedBftExperiment100(String experimentLabel) throws InterruptedException {
-        if (!"TSNBlock.node.consensus.HotStuff".equals(ALGO)
-                && !"TSNBlock.node.consensus.ISSHotStuff".equals(ALGO)) {
+    private static void runSharedBftExperiment100(String experimentLabel) throws InterruptedException {
+        if (!"TSNBlock.node.consensus.PBFT".equals(ALGO)
+                && !"TSNBlock.node.consensus.HotStuff".equals(ALGO)
+                && !"TSNBlock.node.consensus.ISSHotStuff".equals(ALGO)
+                && !"TSNBlock.node.consensus.OLGRBFT".equals(ALGO)) {
             throw new IllegalStateException(
-                    experimentLabel + " 当前只支持 100 节点 HotStuff / ISS-HotStuff 长实验，"
-                            + "requires ALGO=TSNBlock.node.consensus.HotStuff or TSNBlock.node.consensus.ISSHotStuff, current=" + ALGO
+                    experimentLabel + " 当前只支持 100 节点 PBFT / HotStuff / ISS-HotStuff / OLGR-BFT 实验，"
+                            + "current=" + ALGO
             );
         }
         int oldNumOfNodes = NUM_OF_NODES;
@@ -1306,6 +1604,9 @@ public class Main {
             else if(PBFTMode){
                 PBFTLog();
             }
+            // 动态成员 manager 与全局区块链交易档案会在 ResetSimulator() 中清空。所有依赖最终 P/version/event
+            // 计数的 collector 必须先落盘；closeExperimentOutputFiles() 仍会幂等关闭 writer。
+            flushExperimentOutputFiles();
             ResetSimulator();
             long end = System.currentTimeMillis();
             System.out.println("NodeNumber: " + NUM_OF_NODES

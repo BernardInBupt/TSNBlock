@@ -4,7 +4,6 @@ import TSNBlock.node.node.Node;
 import TSNBlock.node.traffic.BlockchainTransactionFlow;
 import TSNBlock.node.traffic.BlockchainTransactionManager;
 
-import static TSNBlock.settings.SimulationConfiguration.BACKGROUND_TRAFFIC_END_TIME;
 import static TSNBlock.settings.SimulationConfiguration.ENABLE_BLOCKCHAIN_TRANSACTION_TRAFFIC;
 import static TSNBlock.simulator.Timer.getCurrentTime;
 import static TSNBlock.simulator.Timer.putTaskAbsoluteTime;
@@ -15,22 +14,26 @@ import static TSNBlock.simulator.Timer.putTaskAbsoluteTime;
  */
 public class BlockchainTransactionGeneratorTask extends AbstractScheduledTask {
     private final BlockchainTransactionFlow flow;
+    private final long generation;
 
-    public BlockchainTransactionGeneratorTask(Node scheduledNode, BlockchainTransactionFlow flow, long scheduledTime) {
+    public BlockchainTransactionGeneratorTask(
+            Node scheduledNode,
+            BlockchainTransactionFlow flow,
+            long scheduledTime,
+            long generation
+    ) {
         super(scheduledNode, 0, scheduledTime);
         this.flow = flow;
+        this.generation = generation;
     }
 
     @Override
     public void run() {
-        if (!ENABLE_BLOCKCHAIN_TRANSACTION_TRAFFIC || getCurrentTime() > BACKGROUND_TRAFFIC_END_TIME) {
+        if (!ENABLE_BLOCKCHAIN_TRANSACTION_TRAFFIC
+                || !BlockchainTransactionManager.isCurrentGeneratorGeneration(generation)) {
             return;
         }
         BlockchainTransactionManager.emit(flow);
-        long nextArrivalTime = flow.sampleNextArrivalTime(getCurrentTime());
-        if (nextArrivalTime <= BACKGROUND_TRAFFIC_END_TIME) {
-            putTaskAbsoluteTime(new BlockchainTransactionGeneratorTask(flow.getIngressNode(), flow, nextArrivalTime),
-                    nextArrivalTime);
-        }
+        BlockchainTransactionManager.scheduleNextArrival(flow, getCurrentTime(), generation);
     }
 }

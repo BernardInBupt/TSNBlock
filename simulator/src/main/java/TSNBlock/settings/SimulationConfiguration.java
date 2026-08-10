@@ -16,6 +16,8 @@
 
 package TSNBlock.settings;
 
+import TSNBlock.node.node.protocol.OLGRBFTMode;
+
 import java.io.*;
 
 import static TSNBlock.simulator.Main.OUT_FILE_URI;
@@ -60,13 +62,15 @@ public class SimulationConfiguration {
     public static final boolean ENABLE_PBFT_VOTE_PROCESSING_SIMULATION = true;
 
     /**
-     * 当前本地处理时延参数采用统一的 10 倍校准尺度。
+     * 当前本地处理时延被重新定义为新的“处理 1x”基准。
      *
-     * 相比最初的基准参数，下面所有阶段的固定项和线性项都同时乘以 10，目的不是改变
-     * O(n)/O(q) 数学模型，而是把原先普遍低于 1ms 的处理开销整体放大，使其在网络通信
-     * 和共识关键路径中更容易被观察。统一缩放还能保持“执行交易明显重于验证交易”、
-     * “QC 主要随阈值票数增长”等阶段间相对关系，避免只放大某一阶段造成模型失真。
+     * 为保留实验可追溯性，下面两个 scale 仍记录它相对最初历史基准的换算值：
+     * 线性项为历史 20 倍、常数项为历史 40 倍。但从本轮之后，用户所说的处理 1x
+     * 就是这些实际数值；未来处理 2x/0.5x 都应相对此处的新 1x 计算，不再相对旧基准。
      */
+    public static final String CONSENSUS_PROCESSING_BASELINE_LABEL = "1x";
+    public static final long CONSENSUS_PROCESSING_LINEAR_SCALE = 20L;
+    public static final long CONSENSUS_PROCESSING_CONSTANT_SCALE = 40L;
     /**
      * leader 构造区块的固定处理时延。
      *
@@ -77,12 +81,12 @@ public class SimulationConfiguration {
      * leader build block delay = BASE + PER_TX * n
      * 其中 n 是区块实际携带的交易数。
      */
-    public static final long CONSENSUS_LEADER_BUILD_BLOCK_BASE_TIME = 1000L;
+    public static final long CONSENSUS_LEADER_BUILD_BLOCK_BASE_TIME = 100L * CONSENSUS_PROCESSING_CONSTANT_SCALE;
     /**
      * leader 构造区块时，每笔交易额外增加的线性处理时延。
      * 它与 BASE 一起构成 O(n) 的 leader 构块成本。
      */
-    public static final long CONSENSUS_LEADER_BUILD_BLOCK_PER_TX_TIME = 100L;
+    public static final long CONSENSUS_LEADER_BUILD_BLOCK_PER_TX_TIME = 10L * CONSENSUS_PROCESSING_LINEAR_SCALE;
     /**
      * replica 处理 proposal 的固定处理时延。
      *
@@ -92,12 +96,12 @@ public class SimulationConfiguration {
      * 公式：
      * replica process proposal delay = BASE + PER_TX * n
      */
-    public static final long CONSENSUS_REPLICA_PROCESS_PROPOSAL_BASE_TIME = 600L;
+    public static final long CONSENSUS_REPLICA_PROCESS_PROPOSAL_BASE_TIME = 60L * CONSENSUS_PROCESSING_CONSTANT_SCALE;
     /**
      * replica 处理 proposal 时，每笔交易额外增加的线性处理时延。
      * 它用于表达“验证交易合法性 / 哈希 / 业务规则”等 O(n) 成本。
      */
-    public static final long CONSENSUS_REPLICA_PROCESS_PROPOSAL_PER_TX_TIME = 60L;
+    public static final long CONSENSUS_REPLICA_PROCESS_PROPOSAL_PER_TX_TIME = 6L * CONSENSUS_PROCESSING_LINEAR_SCALE;
     /**
      * HotStuff / ISSHotStuff leader 聚合 QC 的固定处理时延。
      *
@@ -108,11 +112,11 @@ public class SimulationConfiguration {
      * leader build QC delay = BASE + PER_VOTE * q
      * 其中 q 固定取协议阈值票数 quorumSize()，不随迟到冗余 vote 继续增加。
      */
-    public static final long CONSENSUS_LEADER_BUILD_QC_BASE_TIME = 200L;
+    public static final long CONSENSUS_LEADER_BUILD_QC_BASE_TIME = 20L * CONSENSUS_PROCESSING_CONSTANT_SCALE;
     /**
      * HotStuff / ISSHotStuff leader 聚合 QC 时，每张阈值投票额外增加的线性处理时延。
      */
-    public static final long CONSENSUS_LEADER_BUILD_QC_PER_VOTE_TIME = 20L;
+    public static final long CONSENSUS_LEADER_BUILD_QC_PER_VOTE_TIME = 2L * CONSENSUS_PROCESSING_LINEAR_SCALE;
     /**
      * replica commit/执行区块的固定处理时延。
      *
@@ -128,19 +132,19 @@ public class SimulationConfiguration {
      * - 空块 / dummy / timeout-placeholder 仍有构块、proposal、QC 的固定开销；
      * - 但“执行交易”这一步对零交易块来说不应再额外付费。
      */
-    public static final long CONSENSUS_REPLICA_COMMIT_EXECUTE_BASE_TIME = 2000L;
+    public static final long CONSENSUS_REPLICA_COMMIT_EXECUTE_BASE_TIME = 200L * CONSENSUS_PROCESSING_CONSTANT_SCALE;
     /**
      * replica commit/执行区块时，每笔交易额外增加的线性处理时延。
      * 这通常应显著大于 proposal 阶段的“验证交易”成本，用来表达执行比验证更重。
      */
-    public static final long CONSENSUS_REPLICA_COMMIT_EXECUTE_PER_TX_TIME = 300L;
+    public static final long CONSENSUS_REPLICA_COMMIT_EXECUTE_PER_TX_TIME = 30L * CONSENSUS_PROCESSING_LINEAR_SCALE;
     /**
      * PBFT replica 处理 prepare / commit 投票的固定处理时延。
      *
      * 这里按当前需求只建模 O(1) 验票/更新本地计票状态的成本；
      * 不再引入 HotStuff 风格的 QC 聚合阶段。
      */
-    public static final long PBFT_REPLICA_PROCESS_VOTE_BASE_TIME = 250L;
+    public static final long PBFT_REPLICA_PROCESS_VOTE_BASE_TIME = 25L * CONSENSUS_PROCESSING_CONSTANT_SCALE;
     // 5000000pps中端企业级交换机/路由器=100000*50
     // 服务时间
     public static final int NETDEVPROCESSDURATION = 10;// TODO 仿真的服务时间不是多服务员模型 服务员应是进入时-1，完成时+1
@@ -324,8 +328,11 @@ public class SimulationConfiguration {
     public static final String STUDY_RUN_TAG = System.getProperty("tsn.study.runTag", "default");
     /** 可选独立输出目录；为空时继续写入 installDist/lib/output 等旧位置。 */
     public static final String STUDY_OUTPUT_DIR = System.getProperty("tsn.study.outputDir", "").trim();
-    /** 仅供 smoke test 缩短仿真时间；未设置时固定为 -1，不覆盖 ExperimentA/B。 */
+    /** 仅供 smoke test 缩短仿真时间；未设置时固定为 -1，不覆盖 ExperimentA/B/C。 */
     public static final long STUDY_STOP_TIME_OVERRIDE = Long.getLong("tsn.study.stopTime", -1L);
+    /** 受控高压 smoke 可提前停止新增交易，让已触发的成员生命周期在无新流量下排空。 */
+    public static final long STUDY_TRANSACTION_TRAFFIC_END_TIME_OVERRIDE =
+            Long.getLong("tsn.study.transactionTrafficEndTime", -1L);
 
     /**
      * ISS commit/执行是否重新成为下一 epoch 的阻塞前置条件。
@@ -369,26 +376,77 @@ public class SimulationConfiguration {
     public static final String ISS_HOTSTUFF_LOG_PREFIX = "ISS-HotStuff";
 
     /**
+     * OLGR-BFT 的 Year 与启动成员配置。
+     *
+     * OLGR_PARALLEL_LEADER_COUNT 是默认 P、最小 P 和缩容下限；运行时实际 P 由动态成员管理器维护。
+     * 稳态没有 ISS tail dummy，但 fresh join/drain 会使用显式 lifecycle dummy，它们不改变
+     * OLGR_TAIL_DUMMY_LENGTH=0 的“正常 Year 不补尾块”语义。
+     */
+    public static final int OLGR_YEAR_SIZE = 1;
+    public static final int OLGR_TAIL_DUMMY_LENGTH = 0;
+    public static final int OLGR_PARALLEL_LEADER_COUNT =
+            Integer.getInteger("tsn.study.olgrParallelLeaders", 4);
+    /**
+     * 是否允许 OLGR 根据负载动态创建或挂起 Segment。
+     *
+     * 默认 true 保持现有动态成员行为。对照实验可在 JVM 启动时设置为 false；此时成员
+     * manager 仍负责固定 YearLayout、sequence 和 barrier，但不会观察扩缩容触发条件。
+     */
+    public static final boolean OLGR_DYNAMIC_MEMBERSHIP_ENABLED = Boolean.parseBoolean(
+            System.getProperty("tsn.study.olgrDynamicMembershipEnabled", "true")
+    );
+    /** 可选的动态 owner 任命顺序；空值由 manager 自动展开为 defaultP+1..NUM_OF_NODES。 */
+    public static final String OLGR_DYNAMIC_LEADER_IDS =
+            System.getProperty("tsn.study.olgrDynamicLeaderIds", "").trim();
+    /** OLGR transaction routing mode is immutable for the lifetime of this JVM. */
+    public static final OLGRBFTMode OLGR_MODE = OLGRBFTMode.parse(
+            System.getProperty("tsn.study.olgrMode", "NORMAL")
+    );
+    public static final int OLGR_BUCKET_COUNT = OLGR_PARALLEL_LEADER_COUNT;
+    /** TS mode reserves bucket 0, so only P-1 buckets carry normal transactions. */
+    public static final int OLGR_TS_BUCKET_ID = 0;
+    public static final int OLGR_NORMAL_BUCKET_COUNT =
+            OLGR_MODE == OLGRBFTMode.TS ? OLGR_PARALLEL_LEADER_COUNT - 1 : OLGR_PARALLEL_LEADER_COUNT;
+    /**
+     * TS Segment 0 may append at most this many same-Year private dummy blocks after its REAL QC.
+     * These blocks are deliberately not Year slots, barriers, or global sequence numbers.
+     */
+    public static final int OLGR_TS_QUOTA_DUMMY_MAX_COUNT = 3;
+    /**
+     * OLGR 在 Y>=3 的真实 Segment slot 等不到 owned-bucket 交易时使用的 owner 自救超时。
+     * 默认与 ISS 一样为 10 秒；JVM 覆盖只用于受控实验和快速 smoke，不改变正式默认值。
+     */
+    public static final long OLGR_SEGMENT_PROGRESS_TIMEOUT = Long.getLong(
+            "tsn.study.olgrSegmentProgressTimeout",
+            ISS_SEGMENT_PROGRESS_TIMEOUT
+    );
+    public static final String OLGR_BFT_LOG_PREFIX = "OLGR-BFT";
+
+    /**
      * 当前默认启用的 BFT 实验档位。
      *
      * 这里的设计目标不是“让 main 写死去跑哪个函数”，而是把实验入口选择也收口到配置里：
      * - `A`：基线长实验，10/30/50 分钟高斯窗口，60 分钟截止；
-     * - `B`：短时高压实验，0.5/1.5/2.5 分钟高斯窗口，3 分钟截止，背景流关闭，交易流 20 倍。
+     * - `B`：短时高压实验，0.5/1.5/2.5 分钟高斯窗口，3 分钟截止，背景流关闭，默认使用新基准 2x。
      *
      * 当前按你的要求，默认实验配置固定为 `B`。
      */
     public static final String EXPERIMENT_PROFILE_A = "A";
     public static final String EXPERIMENT_PROFILE_B = "B";
-    public static final String SELECTED_BFT_EXPERIMENT_PROFILE = EXPERIMENT_PROFILE_B;
+    public static final String EXPERIMENT_PROFILE_C = "C";
+    /** JVM-selectable profile; keeping B as the default preserves all existing runs. */
+    public static final String SELECTED_BFT_EXPERIMENT_PROFILE = System.getProperty(
+            "tsn.study.experimentProfile", EXPERIMENT_PROFILE_B
+    ).trim().toUpperCase(java.util.Locale.ROOT);
 
     /**
-     * 下面这组 DEFAULT_* 常量表示“ExperimentA 的基线值”，也就是：
-     * - 不加 20 倍；
+     * 下面这组 DEFAULT_* 常量表示“ExperimentA 的新 1x 基线值”，也就是：
+     * - 交易流采用旧 100x（rateScale=20.0），从现在起把它重新定义为新 1x；
      * - 背景流开启；
      * - 时间窗是 10min 稳态 / 30min 峰值 / 50min 回落 / 60min 结束。
      *
      * 之所以额外保留这一组默认值，而不是只保留当前可变字段，是为了：
-     * 1. `ExperimentA` / `ExperimentB` 的 profile 应用逻辑更清楚；
+     * 1. `ExperimentA` / `ExperimentB` / `ExperimentC` 的 profile 应用逻辑更清楚；
      * 2. finally 恢复配置时不需要依赖“上一次跑完时内存里碰巧是什么值”；
      * 3. 后续要新增 `ExperimentC` 时，也能明确知道“基线”到底是什么。
      */
@@ -401,7 +459,13 @@ public class SimulationConfiguration {
     public static final long DEFAULT_BFT_STOP_TIME = 60L * 60 * 1000 * 1000;
     public static final double DEFAULT_BACKGROUND_TRAFFIC_BASE_RATE_PER_FLOW = 0.2;
     public static final double DEFAULT_BACKGROUND_TRAFFIC_GAUSSIAN_PEAK_RATE_PER_FLOW = 1.2;
-    public static final double DEFAULT_BLOCKCHAIN_TRANSACTION_RATE_RATIO = 0.2;
+    /** 历史最初的 1x，仅用于记录新旧倍率换算，不再作为当前实验基准。 */
+    public static final double LEGACY_BLOCKCHAIN_TRANSACTION_RATE_RATIO = 0.2;
+    /** 新 1x 基准：等于历史 100x，即运行期 rateScale=20.0。 */
+    public static final double TRANSACTION_LOAD_BASELINE_RATE_RATIO =
+            LEGACY_BLOCKCHAIN_TRANSACTION_RATE_RATIO * 100.0;
+    public static final double DEFAULT_BLOCKCHAIN_TRANSACTION_RATE_RATIO =
+            TRANSACTION_LOAD_BASELINE_RATE_RATIO;
 
     /**
      * `ExperimentB` 的固定实验参数。
@@ -410,8 +474,10 @@ public class SimulationConfiguration {
      * - 背景流关闭；
      * - 0.5min 稳态 / 1.5min 峰值 / 2.5min 回落 / 3min 结束；
      * - 截止时间 3min；
-     * - 交易流总强度为 ExperimentA 基准的 100 倍；
-     * - 100 倍通过“每条交易流强度放大”实现，而不是把流条数放大 100 倍。
+     * - 旧 100x 已重新定义为新 1x；
+     * - ExperimentB 默认使用新 2x，也就是旧 200x、运行期 rateScale=40.0；
+     * - 倍率通过“每条交易流强度放大”实现，不增加交易流条数；
+     * - `-Dtsn.study.transactionLoadMultiplier=<x>` 可覆盖 ExperimentB 的新基准倍率。
      */
     public static final boolean EXPERIMENT_B_ENABLE_BACKGROUND_TRAFFIC = false;
     public static final long EXPERIMENT_B_BACKGROUND_TRAFFIC_START_TIME = 0L;
@@ -426,8 +492,36 @@ public class SimulationConfiguration {
             DEFAULT_BACKGROUND_TRAFFIC_BASE_RATE_PER_FLOW;
     public static final double EXPERIMENT_B_BACKGROUND_TRAFFIC_GAUSSIAN_PEAK_RATE_PER_FLOW =
             DEFAULT_BACKGROUND_TRAFFIC_GAUSSIAN_PEAK_RATE_PER_FLOW;
+    public static final double EXPERIMENT_B_TRANSACTION_LOAD_MULTIPLIER =
+            positiveDoubleSystemProperty("tsn.study.transactionLoadMultiplier", 2.0);
     public static final double EXPERIMENT_B_BLOCKCHAIN_TRANSACTION_RATE_RATIO =
-            DEFAULT_BLOCKCHAIN_TRANSACTION_RATE_RATIO * 100.0;
+            TRANSACTION_LOAD_BASELINE_RATE_RATIO * EXPERIMENT_B_TRANSACTION_LOAD_MULTIPLIER;
+
+    /**
+     * ExperimentC: uniform 1XBase start, then +0.5XBase every 20 committed protocol cycles.
+     * C always creates 100 blockchain transaction flows. The study's new base is therefore a total
+     * offered load of 100 tx/s: rateScale 20.0 multiplied by 0.05 tx/s/flow gives 1 tx/s/flow.
+     */
+    public static final double EXPERIMENT_C_BASE_RATE_SCALE = TRANSACTION_LOAD_BASELINE_RATE_RATIO;
+    public static final int EXPERIMENT_C_TRANSACTION_FLOW_COUNT = 100;
+    public static final double EXPERIMENT_C_BASE_TOTAL_TX_PER_SEC = 100.0d;
+    /** Poisson profile input before rateScale is applied. */
+    public static final double EXPERIMENT_C_BASE_RATE_PER_FLOW_BEFORE_SCALE =
+            EXPERIMENT_C_BASE_TOTAL_TX_PER_SEC
+                    / EXPERIMENT_C_TRANSACTION_FLOW_COUNT
+                    / EXPERIMENT_C_BASE_RATE_SCALE;
+    /** Actual 1XBase arrival rate after rateScale is applied. */
+    public static final double EXPERIMENT_C_UNIFORM_RATE_PER_FLOW_TX_PER_SEC =
+            EXPERIMENT_C_BASE_TOTAL_TX_PER_SEC / EXPERIMENT_C_TRANSACTION_FLOW_COUNT;
+    public static final int EXPERIMENT_C_FULL_BLOCK_QC_TARGET = positiveIntSystemProperty(
+            "tsn.study.experimentCFullBlockQcTarget", 10
+    );
+    public static final int EXPERIMENT_C_CYCLE_INTERVAL = positiveIntSystemProperty(
+            "tsn.study.experimentCCycleInterval", 20
+    );
+    public static final int EXPERIMENT_C_LOAD_STEP_TENTHS = positiveIntSystemProperty(
+            "tsn.study.experimentCLoadStepTenths", 5
+    );
 
     // 时变泊松背景流量。当前默认 profile 会在实验入口启动前显式应用，因此这里的字段设计成“可运行时覆写”。
 	// 逐条日志默认关闭，避免大规模实验中 Background traffic emit / OuterEnd received 等调试输出刷屏。
@@ -450,6 +544,8 @@ public class SimulationConfiguration {
     // 4. 两个都关会在实验启动前 fail-fast，避免长实验无限跑下去。
     public static boolean ENABLE_BFT_STOP_BY_TIME = true;
     public static boolean ENABLE_BFT_STOP_BY_HEIGHT = false;
+    /** ExperimentC enables this third stop condition while deliberately disabling time and height. */
+    public static boolean ENABLE_BFT_STOP_BY_FULL_BLOCK_QC_COUNT = false;
     public static long BFT_STOP_TIME = DEFAULT_BFT_STOP_TIME;
     public static int BLOCK_STOP_HEIGHT = 1000;
     // 注意：背景流的 base / gaussian peak 也必须做成可变字段。
@@ -462,7 +558,9 @@ public class SimulationConfiguration {
     public static final int BACKGROUND_TRAFFIC_PAYLOAD_MAX_BYTES = 256 * 1024;
     public static final double BACKGROUND_TRAFFIC_PAYLOAD_LOGNORMAL_SIGMA = 1.0;
     public static final long BACKGROUND_TRAFFIC_RANDOM_SEED = EXPERIMENT_RUN_SEED;
-    public static final boolean ENABLE_BLOCKCHAIN_TRANSACTION_TRAFFIC = true;
+    public static final boolean ENABLE_BLOCKCHAIN_TRANSACTION_TRAFFIC = Boolean.parseBoolean(
+            System.getProperty("tsn.study.enableBlockchainTransactionTraffic", "true")
+    );
     public static final boolean ENABLE_BLOCKCHAIN_TRANSACTION_TRAFFIC_LOG = false;
     public static double BLOCKCHAIN_TRANSACTION_RATE_RATIO = DEFAULT_BLOCKCHAIN_TRANSACTION_RATE_RATIO;
     public static final int BLOCKCHAIN_TRANSACTION_PAYLOAD_BYTES = 512;
@@ -491,7 +589,8 @@ public class SimulationConfiguration {
     static {
         if(ALGO.equals("TSNBlock.node.consensus.PBFT")
                 || ALGO.equals("TSNBlock.node.consensus.HotStuff")
-                || ALGO.equals("TSNBlock.node.consensus.ISSHotStuff")) {
+                || ALGO.equals("TSNBlock.node.consensus.ISSHotStuff")
+                || ALGO.equals("TSNBlock.node.consensus.OLGRBFT")) {
             TABLE = "TSNBlock.node.routing.EndCoreTable";
         }
         else{
@@ -562,16 +661,34 @@ public class SimulationConfiguration {
     public static final int MTU_TRANSMISSION_100Gpbs = 0;// 0.12
     // public static final String Block_Consensus_Mode = "FIXED_SIZE";// TODO累积大小出块
     // public static final String Block_Consensus_Mode = "BEST_EFFORT";// 达成共识后如果有可以打包的一笔交易才出块，否则会一直等，等待到GST-10s时出一个空快，GST暂定60s。
-    public static final String Block_Consensus_Mode = "BEST_EFFORT_WAIT";// 达成共识后等到X笔交易再出块；TimeSensitive交易可提前触发，GST-10s后空块兜底。
+    public static final String Block_Consensus_Mode = resolveBlockConsensusMode();// 默认 BEST_EFFORT_WAIT，可由 JVM 属性覆盖。
 	// public static final String Block_Consensus_Mode = "FIXED_INTERVAL";// 周期出块
     // BEST_EFFORT/BEST_EFFORT_WAIT 的交易驱动等待窗口：GST 暂定 60s，空块兜底时间为 GST-10s = 50s，时间单位按微秒级仿真换算。
     public static final long BEST_EFFORT_GST_TIME = 60L * 1000 * 1000;
-    public static final long BEST_EFFORT_EMPTY_BLOCK_WAIT_TIME = BEST_EFFORT_GST_TIME - 10L * 1000 * 1000;
+    public static final long BEST_EFFORT_EMPTY_BLOCK_WAIT_TIME = Long.getLong(
+            "tsn.study.bestEffortEmptyBlockWaitTime",
+            BEST_EFFORT_GST_TIME - 10L * 1000 * 1000
+    );
     // BEST_EFFORT_WAIT 的批量阈值：普通交易累计到 X 笔才提案；TimeSensitive 交易不受该阈值限制。
     public static final int BEST_EFFORT_WAIT_MIN_TRANSACTIONS = 10;
     // 区块链交易流中 TimeSensitive 交易的默认比例，只影响出块等待，不改变网络路由优先级。
     // 这里恢复到关闭前的实验比例 0.05，便于直接观察“普通流 + 时间敏感流”共同作用下的开闸行为。
     public static final double TIME_SENSITIVE_TRANSACTION_RATIO = 0.05;
+    /**
+     * TimeSensitive 交易从生成到首次副本完成 commit/execute 的预计上链间隔。
+     * 默认 300 ms；延迟严格大于该值时，时间累计值才计入完整实际延迟；单位为仿真微秒。
+     */
+    public static final long TIME_SENSITIVE_EXPECTED_ON_CHAIN_INTERVAL_US = Long.getLong(
+            "tsn.study.timeSensitiveExpectedOnChainIntervalUs", 300L * 1000L
+    );
+    /**
+     * TimeSensitive 延迟图与汇总使用的等宽生成时刻区间数。
+     * 默认 30 个区间可把 3 分钟 ExperimentB 细分为每段 6 秒；保留 JVM 覆盖以便历史
+     * 10 区间结果仍可按其原始口径重绘，而不会把旧 CSV 和新实验数据混在一起。
+     */
+    public static final int TIME_SENSITIVE_LATENCY_INTERVAL_COUNT = Integer.getInteger(
+            "tsn.study.timeSensitiveLatencyIntervalCount", 30
+    );
     public static final int EndMTUTransmissionDelay = MTU_TRANSMISSION_1Gpbs;
     public static final int NetDevMTUTransmissionDelay = MTU_TRANSMISSION_10Gpbs;
     public static final int MPLS_OutBound_NetDevMTUTransmissionDelay = MTU_TRANSMISSION_40Gpbs;// MPLS外接带宽
@@ -599,7 +716,7 @@ public class SimulationConfiguration {
      * 捕获“当前实验 profile 可能改写的动态配置”快照。
      *
      * 这里不把 NUM_OF_NODES / FLOW_COUNT 这些也塞进来，是因为它们属于 `Main` 实验入口本身的运行期覆写；
-     * 而本快照只负责恢复“ExperimentA / ExperimentB` 这类 traffic/time profile 字段。
+     * 而本快照只负责恢复“ExperimentA / ExperimentB / ExperimentC` 这类 traffic/time profile 字段。
      */
     public static final class DynamicExperimentConfigurationSnapshot {
         public final boolean enableBackgroundTraffic;
@@ -610,6 +727,10 @@ public class SimulationConfiguration {
         public final long backgroundTrafficGaussianSigmaTime;
         public final long backgroundTrafficEndTime;
         public final long bftStopTime;
+        public final boolean enableBftStopByTime;
+        public final boolean enableBftStopByHeight;
+        public final boolean enableBftStopByFullBlockQcCount;
+        public final int blockStopHeight;
         public final double backgroundTrafficBaseRatePerFlow;
         public final double backgroundTrafficGaussianPeakRatePerFlow;
         public final double blockchainTransactionRateRatio;
@@ -623,6 +744,10 @@ public class SimulationConfiguration {
                 long backgroundTrafficGaussianSigmaTime,
                 long backgroundTrafficEndTime,
                 long bftStopTime,
+                boolean enableBftStopByTime,
+                boolean enableBftStopByHeight,
+                boolean enableBftStopByFullBlockQcCount,
+                int blockStopHeight,
                 double backgroundTrafficBaseRatePerFlow,
                 double backgroundTrafficGaussianPeakRatePerFlow,
                 double blockchainTransactionRateRatio
@@ -635,6 +760,10 @@ public class SimulationConfiguration {
             this.backgroundTrafficGaussianSigmaTime = backgroundTrafficGaussianSigmaTime;
             this.backgroundTrafficEndTime = backgroundTrafficEndTime;
             this.bftStopTime = bftStopTime;
+            this.enableBftStopByTime = enableBftStopByTime;
+            this.enableBftStopByHeight = enableBftStopByHeight;
+            this.enableBftStopByFullBlockQcCount = enableBftStopByFullBlockQcCount;
+            this.blockStopHeight = blockStopHeight;
             this.backgroundTrafficBaseRatePerFlow = backgroundTrafficBaseRatePerFlow;
             this.backgroundTrafficGaussianPeakRatePerFlow = backgroundTrafficGaussianPeakRatePerFlow;
             this.blockchainTransactionRateRatio = blockchainTransactionRateRatio;
@@ -654,6 +783,10 @@ public class SimulationConfiguration {
                 BACKGROUND_TRAFFIC_GAUSSIAN_SIGMA_TIME,
                 BACKGROUND_TRAFFIC_END_TIME,
                 BFT_STOP_TIME,
+                ENABLE_BFT_STOP_BY_TIME,
+                ENABLE_BFT_STOP_BY_HEIGHT,
+                ENABLE_BFT_STOP_BY_FULL_BLOCK_QC_COUNT,
+                BLOCK_STOP_HEIGHT,
                 BACKGROUND_TRAFFIC_BASE_RATE_PER_FLOW,
                 BACKGROUND_TRAFFIC_GAUSSIAN_PEAK_RATE_PER_FLOW,
                 BLOCKCHAIN_TRANSACTION_RATE_RATIO
@@ -663,7 +796,7 @@ public class SimulationConfiguration {
     /**
      * 恢复先前快照下的动态实验配置。
      *
-     * 这样 `ExperimentA()` / `ExperimentB()` 即使未来要在同一 JVM 内连续跑多轮，
+     * 这样 `ExperimentA()` / `ExperimentB()` / `ExperimentC()` 即使未来要在同一 JVM 内连续跑多轮，
      * 也不会把上一个实验 profile 的流量窗口和强度泄漏到下一轮。
      */
     public static void restoreDynamicExperimentConfiguration(DynamicExperimentConfigurationSnapshot snapshot) {
@@ -678,6 +811,10 @@ public class SimulationConfiguration {
         BACKGROUND_TRAFFIC_GAUSSIAN_SIGMA_TIME = snapshot.backgroundTrafficGaussianSigmaTime;
         BACKGROUND_TRAFFIC_END_TIME = snapshot.backgroundTrafficEndTime;
         BFT_STOP_TIME = snapshot.bftStopTime;
+        ENABLE_BFT_STOP_BY_TIME = snapshot.enableBftStopByTime;
+        ENABLE_BFT_STOP_BY_HEIGHT = snapshot.enableBftStopByHeight;
+        ENABLE_BFT_STOP_BY_FULL_BLOCK_QC_COUNT = snapshot.enableBftStopByFullBlockQcCount;
+        BLOCK_STOP_HEIGHT = snapshot.blockStopHeight;
         BACKGROUND_TRAFFIC_BASE_RATE_PER_FLOW = snapshot.backgroundTrafficBaseRatePerFlow;
         BACKGROUND_TRAFFIC_GAUSSIAN_PEAK_RATE_PER_FLOW = snapshot.backgroundTrafficGaussianPeakRatePerFlow;
         BLOCKCHAIN_TRANSACTION_RATE_RATIO = snapshot.blockchainTransactionRateRatio;
@@ -688,7 +825,10 @@ public class SimulationConfiguration {
      */
     public static String currentSelectedExperimentLabel() {
         validateSelectedExperimentProfile();
-        return EXPERIMENT_PROFILE_A.equals(SELECTED_BFT_EXPERIMENT_PROFILE) ? "ExperimentA" : "ExperimentB";
+        if (EXPERIMENT_PROFILE_A.equals(SELECTED_BFT_EXPERIMENT_PROFILE)) {
+            return "ExperimentA";
+        }
+        return EXPERIMENT_PROFILE_B.equals(SELECTED_BFT_EXPERIMENT_PROFILE) ? "ExperimentB" : "ExperimentC";
     }
 
     /**
@@ -696,11 +836,13 @@ public class SimulationConfiguration {
      */
     public static void validateSelectedExperimentProfile() {
         if (!EXPERIMENT_PROFILE_A.equals(SELECTED_BFT_EXPERIMENT_PROFILE)
-                && !EXPERIMENT_PROFILE_B.equals(SELECTED_BFT_EXPERIMENT_PROFILE)) {
+                && !EXPERIMENT_PROFILE_B.equals(SELECTED_BFT_EXPERIMENT_PROFILE)
+                && !EXPERIMENT_PROFILE_C.equals(SELECTED_BFT_EXPERIMENT_PROFILE)) {
             throw new IllegalStateException(
                     "Invalid experiment profile selection: "
                             + SELECTED_BFT_EXPERIMENT_PROFILE
-                            + ", supported values are " + EXPERIMENT_PROFILE_A + " or " + EXPERIMENT_PROFILE_B
+                            + ", supported values are " + EXPERIMENT_PROFILE_A + ", "
+                            + EXPERIMENT_PROFILE_B + " or " + EXPERIMENT_PROFILE_C
             );
         }
     }
@@ -716,8 +858,10 @@ public class SimulationConfiguration {
         validateSelectedExperimentProfile();
         if (EXPERIMENT_PROFILE_A.equals(SELECTED_BFT_EXPERIMENT_PROFILE)) {
             applyExperimentAProfile();
-        } else {
+        } else if (EXPERIMENT_PROFILE_B.equals(SELECTED_BFT_EXPERIMENT_PROFILE)) {
             applyExperimentBProfile();
+        } else {
+            applyExperimentCProfile();
         }
     }
 
@@ -728,7 +872,7 @@ public class SimulationConfiguration {
      * - 背景流开启；
      * - 10/30/50 分钟高斯窗口；
      * - 60 分钟截止；
-     * - 不额外放大交易流。
+     * - 使用重新定义后的新 1x，即旧 100x、rateScale=20.0。
      */
     public static void applyExperimentAProfile() {
         ENABLE_BACKGROUND_TRAFFIC = DEFAULT_ENABLE_BACKGROUND_TRAFFIC;
@@ -737,6 +881,9 @@ public class SimulationConfiguration {
         BACKGROUND_TRAFFIC_PEAK_TIME = DEFAULT_BACKGROUND_TRAFFIC_PEAK_TIME;
         BACKGROUND_TRAFFIC_RETURN_TIME = DEFAULT_BACKGROUND_TRAFFIC_RETURN_TIME;
         BACKGROUND_TRAFFIC_END_TIME = DEFAULT_BACKGROUND_TRAFFIC_END_TIME;
+        if (STUDY_TRANSACTION_TRAFFIC_END_TIME_OVERRIDE >= 0L) {
+            BACKGROUND_TRAFFIC_END_TIME = STUDY_TRANSACTION_TRAFFIC_END_TIME_OVERRIDE;
+        }
         BACKGROUND_TRAFFIC_GAUSSIAN_SIGMA_TIME =
                 Math.max(1L, (BACKGROUND_TRAFFIC_RETURN_TIME - BACKGROUND_TRAFFIC_PEAK_TIME) / 3L);
         BFT_STOP_TIME = STUDY_STOP_TIME_OVERRIDE > 0L
@@ -754,8 +901,8 @@ public class SimulationConfiguration {
      * - 背景流关闭；
      * - 0.5min 稳态 / 1.5min 峰值 / 2.5min 回落 / 3min 结束；
      * - BFT 截止时间 3min；
-     * - 交易流总量 20 倍；
-     * - 20 倍通过“每条交易流强度”放大实现，不增加交易流条数。
+     * - 默认交易流为新 2x，即旧 200x、rateScale=40.0；
+     * - 新倍率通过“每条交易流强度”放大实现，不增加交易流条数。
      */
     public static void applyExperimentBProfile() {
         ENABLE_BACKGROUND_TRAFFIC = EXPERIMENT_B_ENABLE_BACKGROUND_TRAFFIC;
@@ -764,6 +911,9 @@ public class SimulationConfiguration {
         BACKGROUND_TRAFFIC_PEAK_TIME = EXPERIMENT_B_BACKGROUND_TRAFFIC_PEAK_TIME;
         BACKGROUND_TRAFFIC_RETURN_TIME = EXPERIMENT_B_BACKGROUND_TRAFFIC_RETURN_TIME;
         BACKGROUND_TRAFFIC_END_TIME = EXPERIMENT_B_BACKGROUND_TRAFFIC_END_TIME;
+        if (STUDY_TRANSACTION_TRAFFIC_END_TIME_OVERRIDE >= 0L) {
+            BACKGROUND_TRAFFIC_END_TIME = STUDY_TRANSACTION_TRAFFIC_END_TIME_OVERRIDE;
+        }
         BACKGROUND_TRAFFIC_GAUSSIAN_SIGMA_TIME =
                 Math.max(1L, (BACKGROUND_TRAFFIC_RETURN_TIME - BACKGROUND_TRAFFIC_PEAK_TIME) / 3L);
         BFT_STOP_TIME = STUDY_STOP_TIME_OVERRIDE > 0L
@@ -775,18 +925,73 @@ public class SimulationConfiguration {
     }
 
     /**
+     * Applies ExperimentC's permanent uniform stream. Its endpoint is intentionally unbounded because
+     * the QC target, not simulated time, owns termination. The generator replaces future arrivals at
+     * each load ramp through a generation token.
+     */
+    public static void applyExperimentCProfile() {
+        if (!ENABLE_BLOCKCHAIN_TRANSACTION_TRAFFIC) {
+            throw new IllegalStateException("ExperimentC requires ENABLE_BLOCKCHAIN_TRANSACTION_TRAFFIC=true.");
+        }
+        ENABLE_BACKGROUND_TRAFFIC = false;
+        BACKGROUND_TRAFFIC_START_TIME = 0L;
+        BACKGROUND_TRAFFIC_STABLE_TIME = 0L;
+        BACKGROUND_TRAFFIC_PEAK_TIME = 0L;
+        BACKGROUND_TRAFFIC_RETURN_TIME = 0L;
+        BACKGROUND_TRAFFIC_GAUSSIAN_SIGMA_TIME = 1L;
+        BACKGROUND_TRAFFIC_END_TIME = Long.MAX_VALUE;
+        // Keep ExperimentC's 1XBase independent from A/B's historical 0.2 per-flow baseline.
+        // With rateScale=20 this is 1 tx/s per flow and 100 tx/s over its fixed 100 flows.
+        BACKGROUND_TRAFFIC_BASE_RATE_PER_FLOW = EXPERIMENT_C_BASE_RATE_PER_FLOW_BEFORE_SCALE;
+        BACKGROUND_TRAFFIC_GAUSSIAN_PEAK_RATE_PER_FLOW = 0.0d;
+        BLOCKCHAIN_TRANSACTION_RATE_RATIO = EXPERIMENT_C_BASE_RATE_SCALE;
+        ENABLE_BFT_STOP_BY_TIME = false;
+        ENABLE_BFT_STOP_BY_HEIGHT = false;
+        ENABLE_BFT_STOP_BY_FULL_BLOCK_QC_COUNT = true;
+    }
+
+    /**
      * 校验 BFT 实验停止条件配置。
-     * 这里只校验“时间停止”和“高度停止”不能同时关闭；否则背景流量、交易流和共识任务会让实验没有明确上限。
+     * 三种停止条件至少必须启用一种；ExperimentC 合法地只启用满块 QC 截止。
      */
     public static void validateBftStopConfiguration() {
         validateSelectedExperimentProfile();
-        if (!ENABLE_BFT_STOP_BY_TIME && !ENABLE_BFT_STOP_BY_HEIGHT) {
+        if (!ENABLE_BFT_STOP_BY_TIME && !ENABLE_BFT_STOP_BY_HEIGHT && !ENABLE_BFT_STOP_BY_FULL_BLOCK_QC_COUNT) {
             throw new IllegalStateException(
-                    "Invalid BFT stop configuration: ENABLE_BFT_STOP_BY_TIME and ENABLE_BFT_STOP_BY_HEIGHT cannot both be false."
+                    "Invalid BFT stop configuration: time, height, and full-block-QC stop conditions cannot all be false."
             );
         }
         validateConsensusProcessingConfiguration();
+        validateTimeSensitiveLatencyConfiguration();
+        validateBlockConsensusModeConfiguration();
         validateIssHotStuffConfiguration();
+        validateOlgrBftConfiguration();
+    }
+
+    /** The latency statistic has a strict SLA boundary, so a non-positive value is meaningless. */
+    private static void validateTimeSensitiveLatencyConfiguration() {
+        if (TIME_SENSITIVE_EXPECTED_ON_CHAIN_INTERVAL_US <= 0L) {
+            throw new IllegalStateException(
+                    "Invalid TIME_SENSITIVE_EXPECTED_ON_CHAIN_INTERVAL_US: must be > 0, current="
+                            + TIME_SENSITIVE_EXPECTED_ON_CHAIN_INTERVAL_US
+            );
+        }
+        if (TIME_SENSITIVE_LATENCY_INTERVAL_COUNT <= 0) {
+            throw new IllegalStateException(
+                    "Invalid TIME_SENSITIVE_LATENCY_INTERVAL_COUNT: must be > 0, current="
+                            + TIME_SENSITIVE_LATENCY_INTERVAL_COUNT
+            );
+        }
+    }
+
+    /** 统一校验运行期可覆盖的出块模式和等待时长，避免把任务安排到当前时刻之前。 */
+    private static void validateBlockConsensusModeConfiguration() {
+        if (BEST_EFFORT_EMPTY_BLOCK_WAIT_TIME <= 0L) {
+            throw new IllegalStateException(
+                    "Invalid BEST_EFFORT_EMPTY_BLOCK_WAIT_TIME: must be > 0, current="
+                            + BEST_EFFORT_EMPTY_BLOCK_WAIT_TIME
+            );
+        }
     }
 
     /**
@@ -879,17 +1084,117 @@ public class SimulationConfiguration {
     }
 
     /**
+     * 校验 OLGR-BFT 的固定 Year/Segment 配置。
+     *
+     * OLGR 的 Year 屏障需要每个 owner 都能被确定性映射到一个 Segment，因此 P 必须为正且
+     * 不能超过当前共识节点数；YearSize 和 tail dummy 是协议定义，不允许被运行期误改。
+     */
+    public static void validateOlgrBftConfiguration() {
+        if (!ALGO.equals("TSNBlock.node.consensus.OLGRBFT")) {
+            return;
+        }
+        if (OLGR_YEAR_SIZE != 1) {
+            throw new IllegalStateException("Invalid OLGR configuration: OLGR_YEAR_SIZE must be 1");
+        }
+        if (OLGR_TAIL_DUMMY_LENGTH != 0) {
+            throw new IllegalStateException("Invalid OLGR configuration: OLGR_TAIL_DUMMY_LENGTH must be 0");
+        }
+        if (OLGR_PARALLEL_LEADER_COUNT < 1 || OLGR_PARALLEL_LEADER_COUNT > NUM_OF_NODES) {
+            throw new IllegalStateException(
+                    "Invalid OLGR configuration: OLGR_PARALLEL_LEADER_COUNT must be in [1, NUM_OF_NODES], current="
+                            + OLGR_PARALLEL_LEADER_COUNT + ", nodes=" + NUM_OF_NODES
+            );
+        }
+        if (OLGR_MODE == OLGRBFTMode.TS && OLGR_PARALLEL_LEADER_COUNT < 2) {
+            throw new IllegalStateException(
+                    "Invalid OLGR configuration: TS mode requires OLGR_PARALLEL_LEADER_COUNT >= 2"
+            );
+        }
+        if (OLGR_BUCKET_COUNT != OLGR_PARALLEL_LEADER_COUNT) {
+            throw new IllegalStateException(
+                    "Invalid OLGR configuration: OLGR_BUCKET_COUNT must equal OLGR_PARALLEL_LEADER_COUNT"
+            );
+        }
+        int expectedNormalBucketCount = OLGR_MODE == OLGRBFTMode.TS
+                ? OLGR_PARALLEL_LEADER_COUNT - 1
+                : OLGR_PARALLEL_LEADER_COUNT;
+        if (OLGR_NORMAL_BUCKET_COUNT != expectedNormalBucketCount) {
+            throw new IllegalStateException(
+                    "Invalid OLGR configuration: OLGR_NORMAL_BUCKET_COUNT=" + OLGR_NORMAL_BUCKET_COUNT
+                            + ", expected=" + expectedNormalBucketCount
+            );
+        }
+        if (OLGR_SEGMENT_PROGRESS_TIMEOUT <= 0L) {
+            throw new IllegalStateException(
+                    "Invalid OLGR configuration: OLGR_SEGMENT_PROGRESS_TIMEOUT must be > 0, current="
+                            + OLGR_SEGMENT_PROGRESS_TIMEOUT
+            );
+        }
+    }
+
+    /**
+     * 解析实验运行期的出块模式。
+     *
+     * 返回值主动 intern，是为了兼容 PBFT 历史路径中仍存在的字符串 `==` 比较；新代码统一使用 equals。
+     */
+    private static String resolveBlockConsensusMode() {
+        String configured = System.getProperty(
+                "tsn.study.blockConsensusMode",
+                "BEST_EFFORT_WAIT"
+        ).trim().toUpperCase();
+        return switch (configured) {
+            case "BEST_EFFORT", "BEST_EFFORT_WAIT", "FIXED_SIZE", "FIXED_INTERVAL" -> configured.intern();
+            default -> throw new IllegalArgumentException(
+                    "Unsupported -Dtsn.study.blockConsensusMode=" + configured
+                            + "; expected BEST_EFFORT, BEST_EFFORT_WAIT, FIXED_SIZE or FIXED_INTERVAL"
+            );
+        };
+    }
+
+    /** 解析必须为有限正数的 double JVM 属性，避免无效负载倍率让泊松流停止或产生 NaN。 */
+    private static double positiveDoubleSystemProperty(String propertyName, double defaultValue) {
+        String rawValue = System.getProperty(propertyName);
+        double value = rawValue == null || rawValue.isBlank()
+                ? defaultValue
+                : Double.parseDouble(rawValue.trim());
+        if (!Double.isFinite(value) || value <= 0.0) {
+            throw new IllegalArgumentException(
+                    "Invalid -D" + propertyName + "=" + rawValue + "; expected a finite value > 0"
+            );
+        }
+        return value;
+    }
+
+    private static int positiveIntSystemProperty(String propertyName, int defaultValue) {
+        String rawValue = System.getProperty(propertyName);
+        if (rawValue == null || rawValue.isBlank()) {
+            return defaultValue;
+        }
+        try {
+            int value = Integer.parseInt(rawValue.trim());
+            if (value <= 0) {
+                throw new IllegalArgumentException(propertyName + " must be > 0, current=" + value);
+            }
+            return value;
+        } catch (NumberFormatException exception) {
+            throw new IllegalArgumentException(propertyName + " must be an integer, current=" + rawValue, exception);
+        }
+    }
+
+    /**
      * 把实验脚本使用的短协议名转换成工程内部反射需要的完整类名。
      * 不传属性时保持当前 HotStuff 默认值，避免普通 IDE 运行发生行为变化。
      */
     private static String resolveStudyProtocol() {
         String configured = System.getProperty("tsn.study.protocol", "HotStuff").trim();
         return switch (configured) {
+            case "PBFT", "TSNBlock.node.consensus.PBFT" -> "TSNBlock.node.consensus.PBFT";
             case "HotStuff", "TSNBlock.node.consensus.HotStuff" -> "TSNBlock.node.consensus.HotStuff";
             case "ISSHotStuff", "TSNBlock.node.consensus.ISSHotStuff" -> "TSNBlock.node.consensus.ISSHotStuff";
+            case "OLGRBFT", "OLGR-BFT", "TSNBlock.node.consensus.OLGRBFT" -> "TSNBlock.node.consensus.OLGRBFT";
             default -> throw new IllegalArgumentException(
                     "Unsupported -Dtsn.study.protocol=" + configured
-                            + "; expected HotStuff or ISSHotStuff"
+                            + "; expected PBFT, HotStuff, ISSHotStuff or OLGRBFT"
             );
         };
     }
@@ -897,16 +1202,24 @@ public class SimulationConfiguration {
     /**
      * 当实验入口临时改写 NUM_OF_NODES 时，同步刷新“显式想跟随节点数变化”的 ISS 配置。
      *
-     * 当前默认值已经固定成 4，因此 ExperimentZero 从 10 节点切到 100 节点时不会动它。
-     * 这里仍保留“若字段显式等于旧节点数，就视为它想继续跟随节点数变化”的兼容逻辑：
+     * 这里仍保留“若字段等于旧节点数，就视为它想继续跟随节点数变化”的历史兼容逻辑：
      * - 例如手动把 ISS_PARALLEL_LEADER_COUNT 设成 old NUM_OF_NODES，用来模拟“所有节点都是 owner leader”；
      * - 此时实验入口把 NUM_OF_NODES 放大后，也会把这类显式跟随配置一起刷新。
+     *
+     * <p>但 JVM 参数 {@code -Dtsn.study.issParallelLeaders=P} 的语义是固定的实验自变量，优先级
+     * 高于旧的数值猜测。例如 ExperimentC 的 {@code P=10} 恰好等于入口扩容前的默认 10 节点，
+     * 不能因此被错误解释为“100 个节点都担任 owner”。显式参数存在时，本方法必须完全保留
+     * leader 数和由其初始化出的 bucket 数。</p>
      */
     public static void refreshIssDefaultsForNodeCountChange(int previousNodeCount) {
-        if (ISS_PARALLEL_LEADER_COUNT == previousNodeCount) {
+        boolean parallelLeaderCountWasExplicitlyConfigured =
+                System.getProperty("tsn.study.issParallelLeaders") != null;
+        boolean followsNodeCount = !parallelLeaderCountWasExplicitlyConfigured
+                && ISS_PARALLEL_LEADER_COUNT == previousNodeCount;
+        if (followsNodeCount) {
             ISS_PARALLEL_LEADER_COUNT = NUM_OF_NODES;
         }
-        if (ISS_BUCKET_COUNT == previousNodeCount) {
+        if (followsNodeCount && ISS_BUCKET_COUNT == previousNodeCount) {
             ISS_BUCKET_COUNT = ISS_PARALLEL_LEADER_COUNT;
         }
     }
@@ -928,8 +1241,26 @@ public class SimulationConfiguration {
     // 区块交易打包模型：每笔交易在 Merkle 树中按 SHA256 哈希大小计入，不直接累加交易广播 payload。
     public static final int TRANSACTION_HASH_SIZE_BYTES = 32;
     public static final int BLOCK_HEADER_BASE_SIZE_BYTES = 256;
-    public static final int MAX_TRANSACTIONS_PER_BLOCK = 1024;
-    // pending 区块长时间未 commit 时释放交易锁，采用懒清理，避免为每个锁额外创建定时任务。
+    /** 当前仿真区块最多容纳的交易数；扩容满块阈值和各协议装箱上限均引用此常量。 */
+    public static final int MAX_TRANSACTIONS_PER_BLOCK = 256;
+    public static final int OLGR_SCALE_UP_TRANSACTION_THRESHOLD = MAX_TRANSACTIONS_PER_BLOCK;
+    /**
+     * OLGR 缩容的普通 Segment 单块边界采用严格小于语义：0..19 笔满足，20 笔不满足。
+     * 同一 Year 的全部普通真实块都必须满足，不能再由单个低负载 proposal 代表整轮。
+     */
+    public static final int OLGR_SCALE_DOWN_NORMAL_BLOCK_THRESHOLD_EXCLUSIVE = 20;
+    /** OLGR 缩容 Year 总交易阈值为当前真实主节点数乘以该独立倍数。 */
+    public static final int OLGR_SCALE_DOWN_YEAR_TRANSACTION_MULTIPLIER = 20;
+    /** OLGR 必须连续满足低负载条件的完整 Year 数。 */
+    public static final int OLGR_SCALE_DOWN_CONSECUTIVE_YEARS = 5;
+    /**
+     * 保留旧名称供历史诊断读取；值表示新的严格上界，不再表示“<= threshold”。
+     */
+    public static final int OLGR_SCALE_DOWN_TRANSACTION_THRESHOLD =
+            OLGR_SCALE_DOWN_NORMAL_BLOCK_THRESHOLD_EXCLUSIVE;
+    /** 扩容/缩容生命周期结束后，继续禁止成员变化的完整 Year 数；该值是协议固定规则。 */
+    public static final int OLGR_MEMBERSHIP_COOLDOWN_YEARS = 10;
+    // 保留旧配置常量供诊断兼容；proposal claim 已不再按时间自动释放。
     public static final long TRANSACTION_LOCK_TIMEOUT = 3L * PBFTBLOCKINTERVAL;
     // 终端层对“已完整接收并交付过的消息”做去重时，不能把消息对象永久留在内存里。
     // 否则 ACK / proposal / vote / retransmission task 会整轮实验都被 ReceivedTaskSet 持有，最终导致 OOM。

@@ -27,8 +27,8 @@ import static TSNBlock.settings.SimulationConfiguration.MSS;
  * - BEST_EFFORT / BEST_EFFORT_WAIT 等待交易足够的时间；
  * - ACK、普通交易流量、背景流量；
  * - HotStuff / ISS 的 vote 单播。
- * - ISS tail dummy 自己的构块、proposal 处理、QC 聚合和 proposal 广播；这些时间只进入独立的
- *   DummyConsensusTime，避免再次进入 ProcessingTime / CommunicationTime 后发生直接重复归因。
+ * - ISS tail dummy 以及 OLGR join/drain lifecycle block 自己的构块、proposal 处理、QC 聚合和
+ *   proposal 广播；这些时间只进入独立的 DummyConsensusTime，避免重复归因。
  *
  * ISS 会保留所有节点的原始阶段数据，最终由可视化脚本按角色组合：
  * - leader 构块、leader 形成 QC、proposal 广播：对 owner leader 节点取平均；
@@ -44,6 +44,10 @@ import static TSNBlock.settings.SimulationConfiguration.MSS;
  */
 public final class ConsensusTimeBreakdownCollector {
     public static final int INTERVAL_BUCKET_COUNT = 10;
+    /** OLGR Segment 0 的稳定 owner leader 1，用于单独提取该代表链的副本处理时间。 */
+    private static final int FIRST_LEADER_NODE_ID = 1;
+    /** OLGR TS 默认测量的普通 Segment owner leader 2；动态 P 下也必须保留独立列。 */
+    private static final int SECOND_LEADER_NODE_ID = 2;
 
     private static final Map<String, Map<Integer, IntervalAggregate[]>> AGGREGATES = new LinkedHashMap<>();
 
@@ -76,6 +80,32 @@ public final class ConsensusTimeBreakdownCollector {
             long startInclusive,
             long endExclusive
     ) {
+        recordProcessingSpan(
+                protocol,
+                nodeId,
+                stage,
+                subject,
+                -1,
+                startInclusive,
+                endExclusive
+        );
+    }
+
+    /**
+     * 记录带 proposal 来源 leader 的处理时间。
+     *
+     * 普通阶段传 -1；REPLICA_PROCESS_PROPOSAL 传 proposal proposer。这样 OLGR 即使动态 P>2，
+     * 也能分别精确抽出 leader 1/2 proposal 在其余 99 个副本上的处理时间。
+     */
+    public static void recordProcessingSpan(
+            String protocol,
+            int nodeId,
+            ConsensusProcessingStage stage,
+            ConsensusProcessingSubject subject,
+            int proposalLeaderNodeId,
+            long startInclusive,
+            long endExclusive
+    ) {
         if (!initialized || stage == null) {
             return;
         }
@@ -89,7 +119,17 @@ public final class ConsensusTimeBreakdownCollector {
         addSpan(protocol, nodeId, startInclusive, endExclusive, aggregate -> {
             switch (stage) {
                 case LEADER_BUILD_BLOCK -> aggregate.leaderBuildBlockTime += aggregate.currentOverlap;
-                case REPLICA_PROCESS_PROPOSAL -> aggregate.replicaProcessProposalTime += aggregate.currentOverlap;
+                case REPLICA_PROCESS_PROPOSAL -> {
+                    aggregate.replicaProcessProposalTime += aggregate.currentOverlap;
+                    if (proposalLeaderNodeId == FIRST_LEADER_NODE_ID
+                            && nodeId != FIRST_LEADER_NODE_ID) {
+                        aggregate.firstLeaderReplicaProcessProposalTime += aggregate.currentOverlap;
+                    }
+                    if (proposalLeaderNodeId == SECOND_LEADER_NODE_ID
+                            && nodeId != SECOND_LEADER_NODE_ID) {
+                        aggregate.secondLeaderReplicaProcessProposalTime += aggregate.currentOverlap;
+                    }
+                }
                 case LEADER_BUILD_QC -> aggregate.leaderBuildQcTime += aggregate.currentOverlap;
                 case REPLICA_COMMIT_EXECUTE -> {
                     // commit/执行仍然保留协议内的本地处理时延，但不计入当前 ProcessingTime 口径：
@@ -133,7 +173,7 @@ public final class ConsensusTimeBreakdownCollector {
     }
 
     /**
-     * 记录一次 ISS tail dummy 的完整共识跨度。
+     * 记录一次 ISS tail dummy 或 OLGR join/drain lifecycle block 的完整共识跨度。
      *
      * 起点固定为 owner leader 开始广播 dummy proposal 的时刻；终点固定为该 dummy 的 QC
      * 真正聚合完成的时刻。因此这段 span 天然包含 dummy proposal 的发送、网络传播、
@@ -247,6 +287,7 @@ public final class ConsensusTimeBreakdownCollector {
                             .append(intervalEnd).append(",")
                             .append(aggregate.leaderBuildBlockTime).append(",")
                             .append(aggregate.replicaProcessProposalTime).append(",")
+                            .append(aggregate.firstLeaderReplicaProcessProposalTime).append(",")
                             .append(aggregate.leaderBuildQcTime).append(",")
                             .append(aggregate.replicaCommitExecuteTime).append(",")
                             .append(aggregate.pbftReplicaProcessVoteTime).append(",")
@@ -260,7 +301,8 @@ public final class ConsensusTimeBreakdownCollector {
                             .append(aggregate.dummyConsensusCount).append(",")
                             .append(processingRatio).append(",")
                             .append(communicationRatio).append(",")
-                            .append(dummyConsensusRatio));
+                            .append(dummyConsensusRatio).append(",")
+                            .append(aggregate.secondLeaderReplicaProcessProposalTime));
                 }
             }
         }
@@ -406,6 +448,8 @@ public final class ConsensusTimeBreakdownCollector {
     private static final class IntervalAggregate {
         private long leaderBuildBlockTime = 0L;
         private long replicaProcessProposalTime = 0L;
+        private long firstLeaderReplicaProcessProposalTime = 0L;
+        private long secondLeaderReplicaProcessProposalTime = 0L;
         private long leaderBuildQcTime = 0L;
         private long replicaCommitExecuteTime = 0L;
         private long pbftReplicaProcessVoteTime = 0L;

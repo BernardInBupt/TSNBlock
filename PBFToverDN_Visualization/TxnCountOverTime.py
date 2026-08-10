@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-读取 HotStuff / ISSHotStuff commit 摘要 CSV，输出对应协议对交易峰值的响应诊断图。
+读取 HotStuff / ISSHotStuff / OLGR-BFT commit 摘要 CSV，输出对应协议对交易峰值的响应诊断图。
 
 图中会同时展示：
 1. 单个已提交区块的 TxnCount 散点，以及 10 个等宽时间区间的平均 TxnCount 柱状图；
-   对 ISSHotStuff，如果摘要里带有 Epoch 信息，还会额外叠加一条“每个 epoch 总交易数”的散点图；
+   对 ISSHotStuff / OLGR-BFT，如果摘要里带有 Epoch / Year 信息，还会叠加每轮总交易数散点图；
 2. 10 个等宽时间区间的出块速率 blocks / second；
 3. 10 个等宽时间区间内“实际已提交交易吞吐 tx / second”与“理论交易到达速率 tx / second”的对比。
 
@@ -91,7 +91,7 @@ def parse_arguments() -> argparse.Namespace:
     """解析命令行参数。"""
 
     parser = argparse.ArgumentParser(
-        description="Plot a HotStuff/ISSHotStuff TxnCount-over-time diagnosis chart from HotStuffCommitSummary*.csv"
+        description="Plot a HotStuff/ISSHotStuff/OLGR-BFT TxnCount-over-time diagnosis chart from HotStuffCommitSummary*.csv"
     )
     parser.add_argument(
         "csv_path",
@@ -106,7 +106,7 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument(
         "--epoch-only",
         action="store_true",
-        help="只输出 Txn per Epoch 散点图，不再额外生成三联诊断图。",
+        help="只输出 Txn per Epoch/Year 散点图，不再额外生成三联诊断图。",
     )
     parser.add_argument(
         "--with-epoch-side-plots",
@@ -138,9 +138,20 @@ def find_latest_summary_csv() -> Path:
     return candidates[0]
 
 
-def load_summary(csv_path: Path) -> Tuple[List[int], List[int], List[int], List[int | None]]:
+def load_summary(
+    csv_path: Path,
+) -> Tuple[
+    List[int],
+    List[int],
+    List[int],
+    List[int | None],
+    List[int | None],
+    List[str | None],
+    List[int | None],
+    List[int | None],
+]:
     """
-    读取 Height / Time / TxnCount，并兼容可选的 Epoch 列。
+    读取 Height / Time / TxnCount，并兼容 ISS 的 Epoch 列和 OLGR-BFT 的 Year 列。
 
     Time 保持使用仿真器的原始微秒级时间单位，后续统一在绘图层换算成分钟显示。
     """
@@ -149,6 +160,10 @@ def load_summary(csv_path: Path) -> Tuple[List[int], List[int], List[int], List[
     times: List[int] = []
     txn_counts: List[int] = []
     epochs: List[int | None] = []
+    segment_ids: List[int | None] = []
+    segment_types: List[str | None] = []
+    time_sensitive_txn_counts: List[int | None] = []
+    normal_txn_counts: List[int | None] = []
 
     with csv_path.open("r", encoding="utf-8", newline="") as csv_file:
         reader = csv.DictReader(csv_file)
@@ -156,13 +171,34 @@ def load_summary(csv_path: Path) -> Tuple[List[int], List[int], List[int], List[
             heights.append(int(row["Height"]))
             times.append(int(row["Time"]))
             txn_counts.append(int(row["TxnCount"]))
-            epoch_text = row.get("Epoch")
+            epoch_text = row.get("Year") if row.get("Year") not in (None, "") else row.get("Epoch")
             epochs.append(int(epoch_text) if epoch_text not in (None, "") else None)
+            segment_id_text = row.get("SegmentId")
+            segment_ids.append(int(segment_id_text) if segment_id_text not in (None, "") else None)
+            segment_type_text = row.get("SegmentType")
+            segment_types.append(segment_type_text if segment_type_text not in (None, "") else None)
+            ts_count_text = row.get("TimeSensitiveTxnCount")
+            time_sensitive_txn_counts.append(
+                int(ts_count_text) if ts_count_text not in (None, "") else None
+            )
+            normal_count_text = row.get("NormalTxnCount")
+            normal_txn_counts.append(
+                int(normal_count_text) if normal_count_text not in (None, "") else None
+            )
 
     if not times:
         raise ValueError(f"CSV 中没有 commit 数据: {csv_path}")
 
-    return heights, times, txn_counts, epochs
+    return (
+        heights,
+        times,
+        txn_counts,
+        epochs,
+        segment_ids,
+        segment_types,
+        time_sensitive_txn_counts,
+        normal_txn_counts,
+    )
 
 
 def resolve_epoch_values(
@@ -192,11 +228,15 @@ def resolve_epoch_values(
                 resolved_epochs.append(max(0, int((height - 1) / epoch_size)))
         return resolved_epochs
 
-    if protocol_label != "ISSHotStuff":
+    if protocol_label not in ("ISSHotStuff", "OLGRBFT"):
         return None
 
-    leader_count = max(1, int(config["ISS_PARALLEL_LEADER_COUNT"]))
-    segment_length = max(1, int(config["ISS_SEGMENT_SIZE"]))
+    if protocol_label == "OLGRBFT":
+        leader_count = max(1, int(config.get("OLGR_PARALLEL_LEADER_COUNT", 4)))
+        segment_length = 1
+    else:
+        leader_count = max(1, int(config["ISS_PARALLEL_LEADER_COUNT"]))
+        segment_length = max(1, int(config["ISS_SEGMENT_SIZE"]))
     epoch_size = leader_count * segment_length
     return [max(0, int((height - 1) / epoch_size)) for height in heights]
 
@@ -352,6 +392,34 @@ def find_companion_file(csv_path: Path, stem_keyword: str, extension: str) -> Pa
     return candidates[0] if candidates else None
 
 
+def load_membership_lock_events(csv_path: Path) -> List[Dict[str, int | str]]:
+    """读取同轮 OLGR 扩缩容取得全局锁的时刻，避免把 lifecycle/cooldown 重复画成事件。"""
+
+    event_path = find_companion_file(csv_path, "OLGRMembershipEventSummary", "csv")
+    if event_path is None:
+        return []
+
+    events: List[Dict[str, int | str]] = []
+    with event_path.open("r", encoding="utf-8", newline="") as csv_file:
+        reader = csv.DictReader(csv_file)
+        for row in reader:
+            if row.get("Phase") != "LOCK_ACQUIRED":
+                continue
+            event_type = row.get("EventType", "")
+            if event_type not in {"JOIN", "SHRINK"}:
+                continue
+            events.append(
+                {
+                    "time": int(row["Time"]),
+                    "event_type": event_type,
+                    "trigger_year": int(row.get("TriggerYear", -1)),
+                    "old_p": int(row.get("OldP", -1)),
+                    "new_p": int(row.get("NewP", -1)),
+                }
+            )
+    return sorted(events, key=lambda event: int(event["time"]))
+
+
 def resolve_effective_runtime_configuration(csv_path: Path, config: Dict[str, float]) -> Dict[str, float]:
     """
     根据同轮实验输出补齐“运行时有效配置”。
@@ -389,6 +457,8 @@ def resolve_effective_runtime_configuration(csv_path: Path, config: Dict[str, fl
     runtime_overrides: Dict[str, tuple[str, type]] = {
         "ISS_PARALLEL_LEADER_COUNT": (r'"ISS_PARALLEL_LEADER_COUNT"\s*:\s*(\d+)', int),
         "ISS_SEGMENT_SIZE": (r'"ISS_SEGMENT_SIZE"\s*:\s*(\d+)', int),
+        "OLGR_PARALLEL_LEADER_COUNT": (r'"OLGR_PARALLEL_LEADER_COUNT"\s*:\s*(\d+)', int),
+        "OLGR_YEAR_SIZE": (r'"OLGR_YEAR_SIZE"\s*:\s*(\d+)', int),
         "BEST_EFFORT_WAIT_MIN_TRANSACTIONS": (r'"BEST_EFFORT_WAIT_MIN_TRANSACTIONS"\s*:\s*(\d+)', int),
         "BFT_STOP_TIME": (r'"BFT_STOP_TIME"\s*:\s*([-+]?\d+(?:\.\d+)?)', int),
         "BACKGROUND_TRAFFIC_FLOW_COUNT": (r'"BACKGROUND_TRAFFIC_FLOW_COUNT"\s*:\s*(\d+)', int),
@@ -479,11 +549,42 @@ def resolve_runtime_protocol_label(csv_path: Path, default_label: str = "HotStuf
         return algo_name.split(".")[-1]
 
     filename_lower = csv_path.name.lower()
+    if "olgrbft" in filename_lower or "olgr-bft" in filename_lower:
+        return "OLGRBFT"
     if "isshotstuff" in filename_lower:
         return "ISSHotStuff"
     if "hotstuff" in filename_lower:
         return "HotStuff"
     return default_label
+
+
+def resolve_runtime_olgr_mode(csv_path: Path) -> str:
+    """从本轮 static 元数据恢复 OLGR 模式；旧输出没有该字段时按 NORMAL 兼容。"""
+
+    static_file = find_companion_file(csv_path, "static", "json")
+    if static_file is None:
+        return "NORMAL"
+    configured_mode = try_extract_first_text(
+        static_file,
+        r'"OLGR_MODE"\s*:\s*"([^"\r\n]+)"',
+    )
+    return configured_mode.upper() if configured_mode else "NORMAL"
+
+
+def expected_blockchain_arrival_rate_per_flow_at(
+    time_microseconds: int,
+    config: Dict[str, float],
+) -> float:
+    """复现单条区块链交易流的时变泊松到达率。"""
+
+    positive_time = max(0, int(time_microseconds))
+    distance_to_peak = positive_time - float(config["BACKGROUND_TRAFFIC_PEAK_TIME"])
+    sigma = max(1.0, float(config["BACKGROUND_TRAFFIC_GAUSSIAN_SIGMA_TIME"]))
+    gaussian = math.exp(-0.5 * ((distance_to_peak / sigma) ** 2))
+    return float(config["BLOCKCHAIN_TRANSACTION_RATE_RATIO"]) * (
+        float(config["BACKGROUND_TRAFFIC_BASE_RATE_PER_FLOW"])
+        + float(config["BACKGROUND_TRAFFIC_GAUSSIAN_PEAK_RATE_PER_FLOW"]) * gaussian
+    )
 
 
 def expected_blockchain_arrival_rate_at(time_microseconds: int, config: Dict[str, float]) -> float:
@@ -496,14 +597,7 @@ def expected_blockchain_arrival_rate_at(time_microseconds: int, config: Dict[str
     - 总交易到达速率：区块链交易流强度 * BLOCKCHAIN_TRANSACTION_FLOW_COUNT
     """
 
-    positive_time = max(0, int(time_microseconds))
-    distance_to_peak = positive_time - float(config["BACKGROUND_TRAFFIC_PEAK_TIME"])
-    sigma = max(1.0, float(config["BACKGROUND_TRAFFIC_GAUSSIAN_SIGMA_TIME"]))
-    gaussian = math.exp(-0.5 * ((distance_to_peak / sigma) ** 2))
-    per_flow_rate = float(config["BLOCKCHAIN_TRANSACTION_RATE_RATIO"]) * (
-        float(config["BACKGROUND_TRAFFIC_BASE_RATE_PER_FLOW"])
-        + float(config["BACKGROUND_TRAFFIC_GAUSSIAN_PEAK_RATE_PER_FLOW"]) * gaussian
-    )
+    per_flow_rate = expected_blockchain_arrival_rate_per_flow_at(time_microseconds, config)
     return int(config["BLOCKCHAIN_TRANSACTION_FLOW_COUNT"]) * per_flow_rate
 
 
@@ -681,6 +775,8 @@ def plot_epoch_txn_scatter(
     让人不容易直接看出它在不同时间段的波动范围。
     """
 
+    round_label = "Year" if protocol_label == "OLGRBFT" else "Epoch"
+    round_label_lower = round_label.lower()
     x_minutes = [microseconds_to_minutes(item["end_time"]) for item in epoch_statistics]
     epoch_totals = [item["txn_total"] for item in epoch_statistics]
     epoch_ids = [int(item["epoch"]) for item in epoch_statistics]
@@ -693,25 +789,25 @@ def plot_epoch_txn_scatter(
         s=22,
         alpha=0.72,
         marker="^",
-        label="Epoch total TxnCount",
+        label=f"{round_label} total TxnCount",
     )
-    axis.set_title(f"{protocol_label} Epoch Total TxnCount Over Time", fontsize=15)
+    axis.set_title(f"{protocol_label} {round_label} Total TxnCount Over Time", fontsize=15)
     axis.set_xlabel("Simulation Time (minutes)")
-    axis.set_ylabel("TxnCount per epoch")
+    axis.set_ylabel(f"TxnCount per {round_label_lower}")
     axis.set_ylim(bottom=0)
     axis.set_xlim(0, end_time_minutes)
     axis.grid(True, linestyle="--", alpha=0.35)
     annotate_reference_lines(axis, reference_points, with_labels=True)
     axis.legend(loc="upper left")
     axis.annotate(
-        f"Start Epoch={epoch_ids[0]}",
+        f"Start {round_label}={epoch_ids[0]}",
         xy=(x_minutes[0], epoch_totals[0]),
         xytext=(8, 8),
         textcoords="offset points",
         fontsize=9,
     )
     axis.annotate(
-        f"End Epoch={epoch_ids[-1]}",
+        f"End {round_label}={epoch_ids[-1]}",
         xy=(x_minutes[-1], epoch_totals[-1]),
         xytext=(8, -14),
         textcoords="offset points",
@@ -805,16 +901,40 @@ def plot_txn_count_over_time_diagnosis(
     `with_epoch_side_plots=True` 才会生成，避免每次 rerun 都自动多产出两张图。
     """
 
-    heights, times, txn_counts, epochs_from_csv = load_summary(csv_path)
+    (
+        heights,
+        times,
+        txn_counts,
+        epochs_from_csv,
+        segment_ids,
+        segment_types,
+        time_sensitive_txn_counts,
+        normal_txn_counts,
+    ) = load_summary(csv_path)
     config = resolve_effective_runtime_configuration(
         csv_path,
         resolve_required_constants(CONFIG_PATH, REQUIRED_CONSTANTS),
     )
     protocol_label = resolve_runtime_protocol_label(csv_path)
+    olgr_mode = resolve_runtime_olgr_mode(csv_path) if protocol_label == "OLGRBFT" else "NORMAL"
+    display_protocol_label = (
+        f"{protocol_label} {olgr_mode}" if protocol_label == "OLGRBFT" else protocol_label
+    )
+    membership_events = load_membership_lock_events(csv_path) if protocol_label == "OLGRBFT" else []
+    round_label = "Year" if protocol_label == "OLGRBFT" else "Epoch"
     epoch_values = resolve_epoch_values(protocol_label, heights, epochs_from_csv, config)
     epoch_statistics = compute_epoch_txn_statistics(times, txn_counts, epoch_values)
-    first_wave_block_count = max(1, int(config["ISS_PARALLEL_LEADER_COUNT"]))
-    first_wave_statistics = compute_epoch_first_wave_statistics(
+    first_wave_block_count = max(
+        1,
+        int(
+            config.get("OLGR_PARALLEL_LEADER_COUNT", 4)
+            if protocol_label == "OLGRBFT"
+            else config["ISS_PARALLEL_LEADER_COUNT"]
+        ),
+    )
+    # OLGR 每个 Year 固定只有 P 个真实块，Year total 已经等价于 first wave；
+    # 同时 OLGR 不使用交易开闸门槛，因此不生成会造成误解的 Epoch-threshold 辅助统计。
+    first_wave_statistics = [] if protocol_label == "OLGRBFT" else compute_epoch_first_wave_statistics(
         times,
         txn_counts,
         epoch_values,
@@ -837,6 +957,18 @@ def plot_txn_count_over_time_diagnosis(
     interval_width_minutes = interval_statistics[0]["duration_minutes"] if interval_statistics else 1.0
 
     reference_points = build_reference_points(config)
+    arrival_curve_time_points = build_time_points(
+        int(config["BACKGROUND_TRAFFIC_START_TIME"]),
+        int(config["BACKGROUND_TRAFFIC_END_TIME"]),
+        simulation_second_microseconds(config),
+    )
+    arrival_curve_x_minutes = [
+        microseconds_to_minutes(time_point) for time_point in arrival_curve_time_points
+    ]
+    arrival_rate_per_flow = [
+        expected_blockchain_arrival_rate_per_flow_at(time_point, config)
+        for time_point in arrival_curve_time_points
+    ]
 
     output_path = Path(output_path).resolve()
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -854,15 +986,51 @@ def plot_txn_count_over_time_diagnosis(
         label=f"Interval average TxnCount ({INTERVAL_BUCKET_COUNT} equal-width buckets)",
         zorder=1,
     )
-    axes[0].scatter(
-        x_minutes,
-        txn_counts,
-        color="#1f77b4",
-        s=16,
-        alpha=0.75,
-        label="Committed block TxnCount",
-        zorder=2,
+    ts_mode_has_segment_metadata = (
+        protocol_label == "OLGRBFT"
+        and olgr_mode == "TS"
+        and any(segment_id is not None for segment_id in segment_ids)
     )
+    if ts_mode_has_segment_metadata:
+        ts_indexes = [
+            index
+            for index, (segment_id, segment_type) in enumerate(zip(segment_ids, segment_types))
+            if segment_type == "TS" or segment_id == 0
+        ]
+        ts_index_set = set(ts_indexes)
+        normal_indexes = [
+            index for index in range(len(times)) if index not in ts_index_set
+        ]
+        axes[0].scatter(
+            [x_minutes[index] for index in ts_indexes],
+            [txn_counts[index] for index in ts_indexes],
+            color="#d95f02",
+            s=19,
+            alpha=0.78,
+            marker="o",
+            label="TS Segment 0 committed block TxnCount",
+            zorder=2,
+        )
+        axes[0].scatter(
+            [x_minutes[index] for index in normal_indexes],
+            [txn_counts[index] for index in normal_indexes],
+            color="#167d8d",
+            s=19,
+            alpha=0.72,
+            marker="s",
+            label="Normal Segment committed block TxnCount",
+            zorder=2,
+        )
+    else:
+        axes[0].scatter(
+            x_minutes,
+            txn_counts,
+            color="#1f77b4",
+            s=16,
+            alpha=0.75,
+            label="Committed block TxnCount",
+            zorder=2,
+        )
     epoch_axis = None
     if epoch_statistics:
         epoch_axis = axes[0].twinx()
@@ -873,17 +1041,72 @@ def plot_txn_count_over_time_diagnosis(
             s=18,
             alpha=0.6,
             marker="^",
-            label="Epoch total TxnCount",
+            label=f"{round_label} total TxnCount",
             zorder=3,
         )
-        epoch_axis.set_ylabel("TxnCount per epoch", color="#9467bd")
+        epoch_axis.set_ylabel(f"TxnCount per {round_label.lower()}", color="#9467bd")
         epoch_axis.tick_params(axis="y", labelcolor="#9467bd")
         epoch_axis.grid(False)
+
+    labeled_membership_event_types: set[str] = set()
+    for event in membership_events:
+        event_type = str(event["event_type"])
+        is_join = event_type == "JOIN"
+        color = "#238b45" if is_join else "#cb181d"
+        linestyle = "-." if is_join else ":"
+        action_label = "Scale up" if is_join else "Scale down"
+        event_minute = microseconds_to_minutes(int(event["time"]))
+        legend_label = None
+        if event_type not in labeled_membership_event_types:
+            legend_label = f"{action_label} event"
+            labeled_membership_event_types.add(event_type)
+        axes[0].axvline(
+            event_minute,
+            color=color,
+            linestyle=linestyle,
+            linewidth=3.2,
+            alpha=0.95,
+            label=legend_label,
+            zorder=8,
+        )
+        axes[0].scatter(
+            [event_minute],
+            [0.985],
+            transform=axes[0].get_xaxis_transform(),
+            marker="v",
+            s=95,
+            color=color,
+            edgecolor="white",
+            linewidth=1.2,
+            clip_on=False,
+            zorder=11,
+        )
+        axes[0].annotate(
+            f"{action_label} P{event['old_p']}->{event['new_p']} / Y{event['trigger_year']}",
+            xy=(event_minute, 0.94),
+            xycoords=("data", "axes fraction"),
+            xytext=(6, -4),
+            textcoords="offset points",
+            rotation=90,
+            va="top",
+            ha="left",
+            fontsize=11,
+            fontweight="bold",
+            color=color,
+            bbox={
+                "boxstyle": "round,pad=0.25",
+                "facecolor": "white",
+                "edgecolor": color,
+                "alpha": 0.95,
+                "linewidth": 1.2,
+            },
+            zorder=10,
+        )
     axes[0].set_title(
         (
-            f"{protocol_label} Per-block TxnCount with {INTERVAL_BUCKET_COUNT} Equal-width Interval Averages"
+            f"{display_protocol_label} Per-block TxnCount with {INTERVAL_BUCKET_COUNT} Equal-width Interval Averages"
             if not epoch_statistics
-            else f"{protocol_label} Per-block TxnCount and Per-epoch Total TxnCount"
+            else f"{display_protocol_label} Per-block TxnCount and Per-{round_label} Total TxnCount"
         ),
         fontsize=14,
     )
@@ -919,7 +1142,7 @@ def plot_txn_count_over_time_diagnosis(
         alpha=0.8,
     )
     axes[1].set_title(
-        f"{protocol_label} Committed Block Rate by {INTERVAL_BUCKET_COUNT} Equal-width Intervals",
+        f"{display_protocol_label} Committed Block Rate by {INTERVAL_BUCKET_COUNT} Equal-width Intervals",
         fontsize=14,
     )
     axes[1].set_ylabel("blocks / second")
@@ -942,23 +1165,38 @@ def plot_txn_count_over_time_diagnosis(
         width=throughput_bar_width,
         color="#d62728",
         alpha=0.55,
-        label="Expected transaction arrival rate",
+        label="Expected aggregate transaction arrival rate",
     )
+    per_flow_axis = axes[2].twinx()
+    per_flow_axis.plot(
+        arrival_curve_x_minutes,
+        arrival_rate_per_flow,
+        color="#6a3d9a",
+        linewidth=2.2,
+        linestyle="--",
+        label="Transaction arrival rate per flow",
+        zorder=4,
+    )
+    per_flow_axis.set_ylabel("transaction arrival rate per flow (tx / second)", color="#6a3d9a")
+    per_flow_axis.tick_params(axis="y", labelcolor="#6a3d9a")
+    per_flow_axis.grid(False)
     axes[2].set_title(
-        f"{protocol_label} Committed Throughput vs Expected Transaction Arrival Rate",
+        f"{display_protocol_label} Throughput, Aggregate Arrival Rate, and Per-flow Arrival Profile",
         fontsize=14,
     )
     axes[2].set_xlabel("Simulation Time (minutes)")
     axes[2].set_ylabel("tx / second")
     axes[2].grid(True, linestyle="--", alpha=0.35)
-    axes[2].legend(loc="upper left")
+    left_handles, left_labels = axes[2].get_legend_handles_labels()
+    right_handles, right_labels = per_flow_axis.get_legend_handles_labels()
+    axes[2].legend(left_handles + right_handles, left_labels + right_labels, loc="upper left")
 
     for axis in axes[:-1]:
         annotate_reference_lines(axis, reference_points, with_labels=False)
     annotate_reference_lines(axes[-1], reference_points, with_labels=True)
     axes[-1].set_xlim(0, microseconds_to_minutes(float(config["BACKGROUND_TRAFFIC_END_TIME"])))
 
-    figure.suptitle(f"{protocol_label} TxnCount Over Time Diagnosis", fontsize=16)
+    figure.suptitle(f"{display_protocol_label} TxnCount Over Time Diagnosis", fontsize=16)
     figure.savefig(output_path, dpi=160)
     plt.close(figure)
 
@@ -987,15 +1225,36 @@ def plot_txn_count_over_time_diagnosis(
     print(f"配置文件: {CONFIG_PATH}")
     print(f"输出图片: {output_path}")
     if epoch_output_path is not None:
-        print(f"Epoch 散点图: {epoch_output_path}")
+        print(f"{round_label} 散点图: {epoch_output_path}")
     if epoch_first_wave_output_path is not None:
-        print(f"Epoch 首批块散点图: {epoch_first_wave_output_path}")
+        print(f"{round_label} 首批块散点图: {epoch_first_wave_output_path}")
     print(f"协议标签: {protocol_label}")
+    if protocol_label == "OLGRBFT":
+        print(f"OLGR 模式: {olgr_mode}")
+    if any(value is not None for value in time_sensitive_txn_counts):
+        print(
+            "提交交易分类: "
+            f"TimeSensitive={sum(value or 0 for value in time_sensitive_txn_counts)}, "
+            f"Normal={sum(value or 0 for value in normal_txn_counts)}"
+        )
     print(f"数据点数量: {len(times)}")
     print(
         f"有效 NUM_OF_NODES / BLOCKCHAIN_TRANSACTION_FLOW_COUNT: "
         f"{int(config['NUM_OF_NODES'])} / {int(config['BLOCKCHAIN_TRANSACTION_FLOW_COUNT'])}"
     )
+    print(
+        "Transaction arrival rate per flow 范围: "
+        f"{min(arrival_rate_per_flow):.2f} -> {max(arrival_rate_per_flow):.2f} tx/s"
+    )
+    if membership_events:
+        print("扩缩容事件纵线:")
+        for event in membership_events:
+            action_label = "Scale up" if event["event_type"] == "JOIN" else "Scale down"
+            print(
+                f"- {action_label}: time={event['time']}us "
+                f"({microseconds_to_minutes(int(event['time'])):.4f}min), "
+                f"P{event['old_p']}->{event['new_p']}, Year={event['trigger_year']}"
+            )
     print(
         f"Time 范围: {times[0]} -> {times[-1]} "
         f"(≈ {microseconds_to_minutes(times[0]):.2f} -> {microseconds_to_minutes(times[-1]):.2f} min)"
@@ -1004,8 +1263,8 @@ def plot_txn_count_over_time_diagnosis(
     if epoch_statistics:
         epoch_totals = [int(item["txn_total"]) for item in epoch_statistics]
         print(
-            f"Epoch 总交易数范围: {min(epoch_totals)} -> {max(epoch_totals)} "
-            f"(Epoch {int(epoch_statistics[0]['epoch'])} -> {int(epoch_statistics[-1]['epoch'])})"
+            f"{round_label} 总交易数范围: {min(epoch_totals)} -> {max(epoch_totals)} "
+            f"({round_label} {int(epoch_statistics[0]['epoch'])} -> {int(epoch_statistics[-1]['epoch'])})"
         )
     if first_wave_statistics:
         first_wave_totals = [int(item["txn_total"]) for item in first_wave_statistics]
@@ -1013,7 +1272,7 @@ def plot_txn_count_over_time_diagnosis(
             1 for total in first_wave_totals if total >= epoch_launch_threshold
         )
         print(
-            f"Epoch 首批 {first_wave_block_count} 块总交易数范围: "
+            f"{round_label} 首批 {first_wave_block_count} 块总交易数范围: "
             f"{min(first_wave_totals)} -> {max(first_wave_totals)} "
             f"(threshold={epoch_launch_threshold}, "
             f">=threshold epochs={threshold_or_above_epochs}/{len(first_wave_totals)})"
@@ -1031,17 +1290,27 @@ def plot_epoch_txn_only(csv_path: Path, output_path: Path) -> Path:
     - 但不再额外生成三联诊断图，避免产出多余图片。
     """
 
-    heights, times, txn_counts, epochs_from_csv = load_summary(csv_path)
+    (
+        heights,
+        times,
+        txn_counts,
+        epochs_from_csv,
+        _segment_ids,
+        _segment_types,
+        _time_sensitive_txn_counts,
+        _normal_txn_counts,
+    ) = load_summary(csv_path)
     config = resolve_effective_runtime_configuration(
         csv_path,
         resolve_required_constants(CONFIG_PATH, REQUIRED_CONSTANTS),
     )
     protocol_label = resolve_runtime_protocol_label(csv_path)
+    round_label = "Year" if protocol_label == "OLGRBFT" else "Epoch"
     epoch_values = resolve_epoch_values(protocol_label, heights, epochs_from_csv, config)
     epoch_statistics = compute_epoch_txn_statistics(times, txn_counts, epoch_values)
     if not epoch_statistics:
         raise ValueError(
-            "当前 CSV 无法恢复 epoch 统计结果；只有 ISSHotStuff 摘要才支持绘制 Txn per Epoch 图。"
+            "当前 CSV 无法恢复 Epoch/Year 统计结果；只有 ISSHotStuff 或 OLGR-BFT 摘要支持该图。"
         )
 
     reference_points = build_reference_points(config)
@@ -1061,8 +1330,8 @@ def plot_epoch_txn_only(csv_path: Path, output_path: Path) -> Path:
     print(f"输出图片: {output_path}")
     print(f"协议标签: {protocol_label}")
     print(
-        f"Epoch 总交易数范围: {min(epoch_totals)} -> {max(epoch_totals)} "
-        f"(Epoch {int(epoch_statistics[0]['epoch'])} -> {int(epoch_statistics[-1]['epoch'])})"
+        f"{round_label} 总交易数范围: {min(epoch_totals)} -> {max(epoch_totals)} "
+        f"({round_label} {int(epoch_statistics[0]['epoch'])} -> {int(epoch_statistics[-1]['epoch'])})"
     )
     return output_path
 

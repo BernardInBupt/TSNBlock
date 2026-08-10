@@ -13,7 +13,10 @@
 - 这里的 Communication 采用“发送端占用”口径，不是端到端到达时延；
 - ISS tail dummy 的处理和 proposal 广播不进入整体 Processing / Communication，只进入独立 DummyConsensus；
 - 对 ISS-HOTSTUFF，构块、QC 和通信对 owner leaders 1..ISS_PARALLEL_LEADER_COUNT 取平均；
-- ReplicaProcessProposalTime 改为对其它非主节点副本取平均，因为所有副本使用同一公式，
+- 对 OLGR-BFT，TS 模式默认测量 owner leader 2，NORMAL 模式默认测量 owner leader 1；
+  也可用 --olgr-leader-id 显式覆盖；
+  现有 CSV 对 leader 1 有专属列，P=2 时 leader 2 可由“全部 proposal 处理 - leader 1”精确得到；
+- ISS 的 ReplicaProcessProposalTime 对其它非主节点副本取平均，因为所有副本使用同一公式，
   这样既反映 replica 角色，又不会把 99 个副本的时间错误相加。
 """
 
@@ -21,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import re
 from collections import defaultdict
 from pathlib import Path
 from statistics import mean
@@ -67,6 +71,15 @@ def parse_arguments() -> argparse.Namespace:
         default=str(DEFAULT_OUTPUT_PATH),
         help="输出 PNG 路径，默认保存到 PBFToverDN_Visualization/output/ConsensusTimeBreakdownOverTime.png",
     )
+    parser.add_argument(
+        "--olgr-leader-id",
+        type=int,
+        default=None,
+        help=(
+            "显式覆盖 OLGR-BFT 要测量的 owner leader；未传时 TS 模式自动选择 leader 2，"
+            "NORMAL 模式选择 leader 1。leader 2 专属处理时间要求实验 P=2。"
+        ),
+    )
     return parser.parse_args()
 
 
@@ -107,6 +120,22 @@ def load_breakdown_rows(csv_path: Path) -> List[Dict[str, float | int | str]]:
         for row in reader:
             leader_build_block_time = float(row["LeaderBuildBlockTime"])
             replica_process_proposal_time = float(row["ReplicaProcessProposalTime"])
+            first_leader_replica_process_proposal_text = row.get(
+                "FirstLeaderReplicaProcessProposalTime"
+            )
+            first_leader_replica_process_proposal_time = (
+                None
+                if first_leader_replica_process_proposal_text in (None, "")
+                else float(first_leader_replica_process_proposal_text)
+            )
+            second_leader_replica_process_proposal_text = row.get(
+                "SecondLeaderReplicaProcessProposalTime"
+            )
+            second_leader_replica_process_proposal_time = (
+                None
+                if second_leader_replica_process_proposal_text in (None, "")
+                else float(second_leader_replica_process_proposal_text)
+            )
             leader_build_qc_time = float(row["LeaderBuildQcTime"])
             pbft_replica_process_vote_time = float(row["PbftReplicaProcessVoteTime"])
             processing_time = (
@@ -128,6 +157,8 @@ def load_breakdown_rows(csv_path: Path) -> List[Dict[str, float | int | str]]:
                     "IntervalEndTime": int(row["IntervalEndTime"]),
                     "LeaderBuildBlockTime": leader_build_block_time,
                     "ReplicaProcessProposalTime": replica_process_proposal_time,
+                    "FirstLeaderReplicaProcessProposalTime": first_leader_replica_process_proposal_time,
+                    "SecondLeaderReplicaProcessProposalTime": second_leader_replica_process_proposal_time,
                     "LeaderBuildQcTime": leader_build_qc_time,
                     "PbftReplicaProcessVoteTime": pbft_replica_process_vote_time,
                     "ProcessingTime": processing_time,
@@ -157,10 +188,51 @@ def resolve_protocol(rows: List[Dict[str, float | int | str]]) -> str:
     return protocols[0]
 
 
+def resolve_runtime_olgr_mode(csv_path: Path) -> str:
+    """从实验目录的 static 元数据恢复 OLGR 模式；旧数据按 NORMAL 兼容。"""
+
+    static_candidates = sorted(
+        csv_path.parent.glob("static*.json"),
+        key=lambda path: path.stat().st_mtime,
+        reverse=True,
+    )
+    if not static_candidates:
+        return "NORMAL"
+    static_text = static_candidates[0].read_text(encoding="utf-8", errors="ignore")
+    match = re.search(r'"OLGR_MODE"\s*:\s*"([^"\r\n]+)"', static_text)
+    return match.group(1).strip().upper() if match else "NORMAL"
+
+
+def resolve_runtime_parallel_leader_count(
+    csv_path: Path,
+    protocol: str,
+    fallback: int,
+) -> int:
+    """优先从本轮 static 快照恢复 ISS/OLGR 的真实运行期 P。"""
+
+    key = {
+        "ISS-HOTSTUFF": "ISS_PARALLEL_LEADER_COUNT",
+        "OLGR-BFT": "OLGR_PARALLEL_LEADER_COUNT",
+    }.get(protocol)
+    if key is None:
+        return fallback
+    static_candidates = sorted(
+        csv_path.parent.glob("static*.json"),
+        key=lambda path: path.stat().st_mtime,
+        reverse=True,
+    )
+    if not static_candidates:
+        return fallback
+    static_text = static_candidates[0].read_text(encoding="utf-8", errors="ignore")
+    match = re.search(rf'"{re.escape(key)}"\s*:\s*(\d+)', static_text)
+    return int(match.group(1)) if match else fallback
+
+
 def select_node_ids(
     protocol: str,
     rows: List[Dict[str, float | int | str]],
     iss_parallel_leader_count: int,
+    olgr_leader_id: int = 1,
 ) -> List[int]:
     """
     根据协议选择参与平均的节点集合。
@@ -173,6 +245,14 @@ def select_node_ids(
     """
 
     available_node_ids = sorted({int(row["NodeId"]) for row in rows})
+    if protocol == "OLGR-BFT":
+        if not 1 <= olgr_leader_id <= iss_parallel_leader_count:
+            raise ValueError(
+                f"OLGR leader {olgr_leader_id} 不在本轮 owner 范围 1..{iss_parallel_leader_count} 内。"
+            )
+        if olgr_leader_id not in available_node_ids:
+            raise ValueError(f"ConsensusTimeBreakdown CSV 中不存在 OLGR leader {olgr_leader_id}。")
+        return [olgr_leader_id]
     if protocol == "ISS-HOTSTUFF":
         return [node_id for node_id in available_node_ids if 1 <= node_id <= iss_parallel_leader_count]
     return available_node_ids
@@ -185,7 +265,7 @@ def select_non_leader_replica_node_ids(
 ) -> List[int]:
     """选择用于计算 proposal 处理平均值的非主节点副本。"""
 
-    if protocol != "ISS-HOTSTUFF":
+    if protocol not in ("ISS-HOTSTUFF", "OLGR-BFT"):
         return []
     owner_leader_node_id_set = set(owner_leader_node_ids)
     return sorted(
@@ -200,6 +280,7 @@ def average_rows_by_interval(
     selected_node_ids: Iterable[int],
     non_leader_replica_node_ids: Iterable[int],
     protocol: str,
+    olgr_parallel_leader_count: int = 1,
 ) -> List[Dict[str, float | int]]:
     """
     按区间聚合并对节点取平均。
@@ -228,7 +309,7 @@ def average_rows_by_interval(
             1,
             int(interval_rows[0]["IntervalEndTime"]) - int(interval_rows[0]["IntervalStartTime"]),
         )
-        if protocol == "ISS-HOTSTUFF":
+        if protocol in ("ISS-HOTSTUFF", "OLGR-BFT"):
             owner_rows = [
                 row for row in interval_rows if int(row["NodeId"]) in selected_node_id_set
             ]
@@ -239,15 +320,53 @@ def average_rows_by_interval(
             ]
             if not owner_rows or not replica_rows:
                 raise ValueError(
-                    "ISS 时间构成需要同时包含 owner leader 与非主节点 replica 数据；"
+                    "ISS/OLGR 时间构成需要同时包含 owner leader 与非主节点 replica 数据；"
                     "请使用修改 collector 后重新运行生成的 CSV。"
                 )
-            leader_build_block_time = mean(
-                float(row["LeaderBuildBlockTime"]) for row in owner_rows
-            )
-            replica_process_proposal_time = mean(
-                float(row["ReplicaProcessProposalTime"]) for row in replica_rows
-            )
+            leader_build_block_time = mean(float(row["LeaderBuildBlockTime"]) for row in owner_rows)
+            if protocol == "OLGR-BFT":
+                measured_leader_id = next(iter(selected_node_id_set))
+                if measured_leader_id == 1:
+                    if any(row["FirstLeaderReplicaProcessProposalTime"] is None for row in replica_rows):
+                        raise ValueError(
+                            "当前 OLGR CSV 缺少 FirstLeaderReplicaProcessProposalTime；"
+                            "无法恢复 leader 1 的副本处理时间。"
+                        )
+                    replica_process_proposal_time = mean(
+                        float(row["FirstLeaderReplicaProcessProposalTime"]) for row in replica_rows
+                    )
+                elif measured_leader_id == 2:
+                    if all(row["SecondLeaderReplicaProcessProposalTime"] is not None for row in replica_rows):
+                        # 新 collector 直接按 proposer=2 记录，动态扩容到 P>2 时仍保持精确。
+                        replica_process_proposal_time = mean(
+                            float(row["SecondLeaderReplicaProcessProposalTime"])
+                            for row in replica_rows
+                        )
+                    elif olgr_parallel_leader_count == 2:
+                        # 兼容旧的固定 P=2 CSV：总量中只有 leader 1/2 两条 proposal 流，可安全做差。
+                        if any(row["FirstLeaderReplicaProcessProposalTime"] is None for row in replica_rows):
+                            raise ValueError("旧 OLGR CSV 缺少 leader 1 专属列，无法恢复 leader 2。")
+                        leader_two_times = [
+                            float(row["ReplicaProcessProposalTime"])
+                            - float(row["FirstLeaderReplicaProcessProposalTime"])
+                            for row in replica_rows
+                        ]
+                        if any(value < -1e-9 for value in leader_two_times):
+                            raise ValueError("OLGR leader 2 proposal 处理差分出现负值，CSV 统计口径不一致。")
+                        replica_process_proposal_time = mean(max(0.0, value) for value in leader_two_times)
+                    else:
+                        raise ValueError(
+                            "动态/多 leader OLGR CSV 缺少 SecondLeaderReplicaProcessProposalTime；"
+                            "请使用新 collector 重新运行实验。"
+                        )
+                else:
+                    raise ValueError(
+                        "当前 CSV 只提供 leader 1/2 专属处理列；更多 leader 需要 collector 增加对应专属列。"
+                    )
+            else:
+                replica_process_proposal_time = mean(
+                    float(row["ReplicaProcessProposalTime"]) for row in replica_rows
+                )
             leader_build_qc_time = mean(float(row["LeaderBuildQcTime"]) for row in owner_rows)
             pbft_replica_process_vote_time = 0.0
             processing_time = (
@@ -324,6 +443,7 @@ def plot_breakdown(
     selected_node_ids: List[int],
     non_leader_replica_node_ids: List[int],
     output_path: Path,
+    olgr_mode: str = "NORMAL",
 ) -> Path:
     """
     生成两层表达的时间构成图。
@@ -474,11 +594,26 @@ def plot_breakdown(
     axes[1].grid(True, axis="y", linestyle="--", alpha=0.35)
     axes[1].legend(loc="upper left")
 
-    if protocol == "ISS-HOTSTUFF":
-        title_suffix = (
-            f"owner leaders {selected_node_ids[0]}-{selected_node_ids[-1]}; "
-            f"avg proposal processing across {len(non_leader_replica_node_ids)} non-leader replicas"
-        )
+    if protocol in ("ISS-HOTSTUFF", "OLGR-BFT"):
+        if protocol == "OLGR-BFT":
+            if olgr_mode == "TS" and selected_node_ids[0] == 1:
+                measured_leader = "TS Segment 0 / leader 1"
+            elif olgr_mode == "TS":
+                measured_leader = (
+                    f"Normal Segment {selected_node_ids[0] - 1} / leader {selected_node_ids[0]}"
+                )
+            else:
+                measured_leader = f"Segment {selected_node_ids[0] - 1} / leader {selected_node_ids[0]}"
+            title_suffix = (
+                f"{measured_leader}; "
+                f"its proposal processing averaged across {len(non_leader_replica_node_ids)} replicas; "
+                "Global Year QC barrier"
+            )
+        else:
+            title_suffix = (
+                f"owner leaders {selected_node_ids[0]}-{selected_node_ids[-1]}; "
+                f"avg proposal processing across {len(non_leader_replica_node_ids)} non-leader replicas"
+            )
     elif protocol == "HOTSTUFF":
         title_suffix = (
             f"rotating leader role across {len(selected_node_ids)} nodes; "
@@ -486,7 +621,13 @@ def plot_breakdown(
         )
     else:
         title_suffix = f"Avg across {len(selected_node_ids)} nodes"
-    figure.suptitle(f"{protocol} Consensus Time Breakdown Over Time ({title_suffix})", fontsize=16)
+    # owner/replica/barrier 说明较长，单行标题在高 DPI 输出中会被左右裁切；
+    # 拆成两行既保留完整统计口径，也让最终 PNG 在常见屏幕宽度下可读。
+    display_protocol = f"{protocol} {olgr_mode}" if protocol == "OLGR-BFT" else protocol
+    figure.suptitle(
+        f"{display_protocol} Consensus Time Breakdown Over Time\n({title_suffix})",
+        fontsize=14,
+    )
 
     figure.savefig(output_path, dpi=160)
     plt.close(figure)
@@ -500,6 +641,7 @@ def print_summary(
     selected_node_ids: List[int],
     non_leader_replica_node_ids: List[int],
     averaged_rows: List[Dict[str, float | int]],
+    olgr_mode: str = "NORMAL",
 ) -> None:
     """在控制台打印简要摘要，便于不打开图也能快速核对结果。"""
 
@@ -507,9 +649,20 @@ def print_summary(
     print(f"配置文件: {CONFIG_PATH}")
     print(f"输出图片: {output_path.resolve()}")
     print(f"协议标签: {protocol}")
-    if protocol == "ISS-HOTSTUFF":
-        print(f"owner leader 节点: {selected_node_ids}")
-        print(f"proposal 处理平均的非主节点副本数: {len(non_leader_replica_node_ids)}")
+    if protocol in ("ISS-HOTSTUFF", "OLGR-BFT"):
+        if protocol == "OLGR-BFT":
+            print(f"OLGR 模式: {olgr_mode}")
+            if olgr_mode == "TS" and selected_node_ids[0] == 1:
+                measured_segment = "TS Segment 0"
+            elif olgr_mode == "TS":
+                measured_segment = f"Normal Segment {selected_node_ids[0] - 1}"
+            else:
+                measured_segment = f"Segment {selected_node_ids[0] - 1}"
+            print(f"测量对象: {measured_segment} / owner leader {selected_node_ids[0]}")
+            print(f"只处理该 leader proposal 的副本平均节点数: {len(non_leader_replica_node_ids)}")
+        else:
+            print(f"owner leader 节点: {selected_node_ids}")
+            print(f"proposal 处理平均的非主节点副本数: {len(non_leader_replica_node_ids)}")
     elif protocol == "HOTSTUFF":
         print(f"轮转 leader / replica 节点数: {len(selected_node_ids)}")
     else:
@@ -559,10 +712,28 @@ def main() -> None:
     config = resolve_required_constants(CONFIG_PATH, REQUIRED_CONSTANTS)
     rows = load_breakdown_rows(csv_path)
     protocol = resolve_protocol(rows)
+    olgr_mode = resolve_runtime_olgr_mode(csv_path) if protocol == "OLGR-BFT" else "NORMAL"
+    # ISS 和 OLGR 的 P 都可由 JVM 属性覆盖。可视化必须读取本轮 static 快照，不能把
+    # SimulationConfiguration.java 中的源码默认值误当成正式实验的实际 owner 数。
+    fallback_parallel_leaders = 4 if protocol == "OLGR-BFT" else int(
+        config["ISS_PARALLEL_LEADER_COUNT"]
+    )
+    parallel_leader_count = resolve_runtime_parallel_leader_count(
+        csv_path,
+        protocol,
+        fallback_parallel_leaders,
+    )
+    # 用户确认的 OLGR 默认口径：TS 测 leader 2，其它 OLGR 模式测 leader 1。
+    # 非 OLGR 协议继续沿用各自既有的 owner/角色聚合规则。
+    # CLI 显式参数优先，便于诊断旧实验或手工选择 leader 1 对照。
+    olgr_leader_id = arguments.olgr_leader_id
+    if olgr_leader_id is None:
+        olgr_leader_id = 2 if protocol == "OLGR-BFT" and olgr_mode == "TS" else 1
     selected_node_ids = select_node_ids(
         protocol,
         rows,
-        int(config["ISS_PARALLEL_LEADER_COUNT"]),
+        parallel_leader_count,
+        olgr_leader_id,
     )
     non_leader_replica_node_ids = select_non_leader_replica_node_ids(
         protocol,
@@ -574,6 +745,7 @@ def main() -> None:
         selected_node_ids,
         non_leader_replica_node_ids,
         protocol,
+        parallel_leader_count,
     )
     output_path = plot_breakdown(
         protocol,
@@ -581,6 +753,7 @@ def main() -> None:
         selected_node_ids,
         non_leader_replica_node_ids,
         Path(arguments.output),
+        olgr_mode,
     )
     print_summary(
         csv_path,
@@ -589,6 +762,7 @@ def main() -> None:
         selected_node_ids,
         non_leader_replica_node_ids,
         averaged_rows,
+        olgr_mode,
     )
 
 

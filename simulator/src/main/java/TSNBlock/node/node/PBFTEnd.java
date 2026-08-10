@@ -477,6 +477,10 @@ public class PBFTEnd extends ElectEnd {
             // System.out.println("Consensus NodeID:" + nodeID + " Time:" + getCurrentTime());
             // commit 阶段达到 2f 后，本节点认为该块完成共识并进入统一上链统计。
             if(this.theVoteCount.get(Vote.getBlock()).get(phase)==((int)Math.floor(((NUM_OF_NODES-1)/3.0))*2)){//theVoteCount足够票数后BlockConsensus计票，BlockConsensus足够后BlockConsensus计时
+                // PBFT 没有 HotStuff QC；commit phase 达到 2f 是最接近 QC-ready 的事件。
+                // 这里只把 blockId 标成 certified；交易继续留在每个节点的本地池，直到该节点
+                // commit/execute 完成后自行移除。
+                certifyTransactionsForBlock((Block) Vote.getBlock());
                 scheduleReplicaCommitExecution((Block) Vote.getBlock(), Vote.RaiseTime);
             }
         }

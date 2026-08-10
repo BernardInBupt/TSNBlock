@@ -7,6 +7,9 @@ import TSNBlock.node.routing.SimplexLinkLabel;
 import TSNBlock.node.structure.Block;
 import TSNBlock.node.consensus.AbstractConsensusAlgo;
 import TSNBlock.node.structure.Transaction;
+import TSNBlock.node.node.protocol.BlockchainTransactionPool;
+import TSNBlock.node.node.protocol.CompactBlockIdSet;
+import TSNBlock.node.node.protocol.CompactTransactionIdSet;
 import TSNBlock.node.task.*;
 import TSNBlock.simulator.ISSProcessingRatioDiagnosisCollector;
 import TSNBlock.network.protocol.TCP;
@@ -91,7 +94,11 @@ public abstract class End extends Node {
      * received blocks known to node.
      * receivedBlock = orphans + OnChain
      */
-    protected final Set<Block> acceptedBlock = new HashSet<>();
+    /**
+     * Blocks finalized locally. Membership is all protocol code needs, so block ids are stored in
+     * a bitset rather than retaining a HashSet node for every committed block at every replica.
+     */
+    protected final CompactBlockIdSet acceptedBlock = new CompactBlockIdSet();
 
     /**
      * Orphaned blocks receive to the node,while uncle OnChain do not count in
@@ -104,47 +111,39 @@ public abstract class End extends Node {
     // TODO verify
     protected float balance;
 
-    /**
-     * The {@link Transaction} that is sent.
-     */
+    /** 本节点见过的交易对象；proposal import 与 RAW 到达都在本地幂等登记。 */
     public final Set<Transaction> TxnSet = new HashSet<>();
 
-    /**
-     * The {@link Transaction} that is sent.
-     */
+    /** 本节点独立维护的 pending 交易池；其它节点 commit 不会直接从这里删除交易。 */
     public final Set<Transaction> TxnPool = new HashSet<>();
 
     /**
-     * 已经 commit 的交易集合。
-     * TxnSet 表示“已见过”，committedTxnSet 表示“已经被区块最终提交”，用于避免提交后的交易被旧广播重新放回 TxnPool。
+     * 本节点已经通过真实 receive 路径看见过的 transaction id。
+     * proposal import 不写入这里，因此后到 RAW 仍能把来源升级为 RAW_ARRIVAL。
      */
-    protected final Set<Transaction> committedTxnSet = new HashSet<>();
+    protected final Set<Integer> locallyObservedTransactionIds = new HashSet<>();
 
     /**
-     * 当前被 pending block 锁定的交易集合。
-     * 被锁交易仍保留在 TxnPool 中，但 selectTransactionsForBlock 会跳过它们，避免重复打包。
+     * 本节点已经 logical finality 的交易 id；用于拒绝晚到 RAW 在本地重新入池。
+     * 使用位图而不是 HashSet<Transaction>，避免 100 个副本为同一批历史交易复制海量 HashMap 节点。
      */
+    protected final CompactTransactionIdSet committedTxnSet = new CompactTransactionIdSet();
+
+    /** 本节点 TxnPool 中已经属于 pending proposal、当前不可再次选择的交易。 */
     protected final Set<Transaction> lockedTxnPool = new HashSet<>();
 
     /**
      * 全局 pending proposal 级交易占用集合。
      *
-     * HotStuff/ISSHotStuff 的 leader 是轮换的，而且每个节点都维护自己的本地 TxnPool；
-     * 仅靠本地 lockedTxnPool 只能阻止“同一个节点自己重复打包”，挡不住“下一个 leader 在还没收到前一个 proposal 时，
-     * 又从自己的本地交易池里选到同一笔交易”。
+     * HotStuff leader 会轮换，ISS/OLGR 也有多个并行 owner。各节点本地池彼此独立，因此仍需
+     * 这张紧凑的 transactionId claim 阻止不同 leader 同时选择同一交易。
      *
      * 仿真器是单 JVM 事件驱动，因此可以安全地用静态集合表达“全网已有 pending block 占用这笔交易”。
      */
-    protected static final Set<Transaction> globallyLockedTxnPool = new HashSet<>();
+    protected static final Set<Integer> globallyLockedTxnIds = new HashSet<>();
 
     /**
-     * 已经被任意节点最终提交过的交易集合。
-     * 和 committedTxnSet 的区别是：committedTxnSet 是节点本地视角，globallyCommittedTxnSet 是整个仿真的全局视角。
-     */
-    protected static final Set<Transaction> globallyCommittedTxnSet = new HashSet<>();
-
-    /**
-     * blockId -> 该 pending block 锁定的交易。
+     * 本节点 blockId -> 该 pending block 锁定的交易。
      * 使用 blockId 而不是 Block 引用做 key，可以让清理逻辑更简单，也避免不同集合里重复持有块对象。
      */
     protected final Map<Integer, Set<Transaction>> blockLockedTransactions = new HashMap<>();
@@ -153,23 +152,21 @@ public abstract class End extends Node {
      * 全局 pending blockId -> 该 proposal 占用的交易。
      * 只要某笔交易已经进入任意 pending proposal，后续所有 leader 的选交易快照都必须把它排除。
      */
-    protected static final Map<Integer, Set<Transaction>> globalBlockLockedTransactions = new HashMap<>();
+    protected static final Map<Integer, Set<Integer>> globalBlockLockedTransactionIds = new HashMap<>();
 
     /**
-     * blockId -> 首次锁定时间。
-     * 锁超时采用懒清理：下一次选交易、锁新区块或提交区块时顺手释放过期锁。
+     * blockId -> 首次锁定时间，仅作为诊断元数据。
+     * proposal claim 不再按时间自动释放，必须由 commit 或显式 abandon 清理。
      */
     protected final Map<Integer, Long> blockLockTimes = new HashMap<>();
 
     /**
-     * 全局 pending blockId -> 首次占用交易的时间。
-     * 继续复用与本地锁相同的超时语义，避免某个 proposal 永远不提交时把交易永久占住。
+     * 全局 pending blockId -> 首次占用交易的时间，仅用于诊断。
      */
     protected static final Map<Integer, Long> globalBlockLockTimes = new HashMap<>();
 
     /**
-     * transaction -> 锁住它的 pending block ids。
-     * 同一交易可能被多个未提交区块引用，只有 owner 全部释放后才真正从 lockedTxnPool 移除。
+     * 本节点 transaction -> 锁住它的 pending block ids。
      */
     protected final Map<Transaction, Set<Integer>> transactionLockOwners = new HashMap<>();
 
@@ -177,7 +174,10 @@ public abstract class End extends Node {
      * 全局 transaction -> 占用它的 pending block ids。
      * 这里记录的是“proposal 级 claim”，不是节点本地锁。
      */
-    protected static final Map<Transaction, Set<Integer>> globalTransactionLockOwners = new HashMap<>();
+    protected static final Map<Integer, Set<Integer>> globalTransactionLockOwnerIds = new HashMap<>();
+
+    /** 已经形成 QC/等价认证的 blockId；certified proposal 禁止走显式 abandon。 */
+    protected static final Set<Integer> globallyCertifiedBlockIds = new HashSet<>();
 
     public Map<Integer, Map<SPLabel, Integer>> TCPConnection_SO_SNDBUF;
     /**
@@ -246,6 +246,7 @@ public abstract class End extends Node {
         this.blockLockedTransactions.clear();
         this.blockLockTimes.clear();
         this.transactionLockOwners.clear();
+        this.locallyObservedTransactionIds.clear();
     }
 
     /**
@@ -253,11 +254,12 @@ public abstract class End extends Node {
      * 每轮实验从头开始时必须一并清空，否则新一轮的 leader 会继续继承上一轮 proposal 的全局交易占用。
      */
     public static void clearGlobalTransactionClaimState() {
-        globallyLockedTxnPool.clear();
-        globallyCommittedTxnSet.clear();
-        globalBlockLockedTransactions.clear();
+        globallyLockedTxnIds.clear();
+        globalBlockLockedTransactionIds.clear();
         globalBlockLockTimes.clear();
-        globalTransactionLockOwners.clear();
+        globalTransactionLockOwnerIds.clear();
+        globallyCertifiedBlockIds.clear();
+        BlockchainTransactionPool.reset();
     }
     // 记录分片接收情况
     public final Map<AbstractMessageTask, Set<Integer>>MTUMessage = new HashMap<>();
@@ -635,7 +637,7 @@ public abstract class End extends Node {
 				MTUMessage.remove(messageTask.FragmentSource);
                 if (messageTask.FragmentSource instanceof TransactionBatchBroadcastTask) {
                     // 批量交易广播到达后，仍然逐笔走 receiveTransaction(...)：
-                    // 1. 这样不会绕开现有的 TxnSet / TxnPool 去重和入池逻辑；
+                    // 1. 每个目的节点只修改自己的 TxnSet/TxnPool，不会绕过本地去重；
                     // 2. ISSHotStuff 的 RAW_ARRIVAL 记账、epoch gate 唤醒也能继续复用；
                     // 3. 我们只改变“网络上一次发多少笔”，不改变“共识层如何逐笔观察交易到达”。
                     for (Transaction transaction :
@@ -713,19 +715,15 @@ public abstract class End extends Node {
 
     /**
      * 统一返回“当前可打包交易快照”。
-     * 这里先做本地已提交/全局已提交/本地锁/全局锁的基础过滤，再交给上层 predicate 做协议特定的筛选。
-     * 这样 ISS 的 rotating bucketization 不需要绕开现有全局锁与提交清理逻辑。
+     * 从本节点 TxnPool 排除本地 committed/lock、跨 leader global claim 和全局 leader-committed
+     * 档案，再交给上层 predicate 做协议特定筛选。
      */
     protected List<Transaction> packableTransactionsSnapshot(Predicate<Transaction> predicate) {
-        releaseExpiredTransactionLocks();
-        releaseExpiredGlobalTransactionLocks();
-        // committedTxnSet 中的交易即使因为旧消息残留在 TxnPool，也不能再被新区块打包。
-        TxnPool.removeAll(committedTxnSet);
-        // 全局已提交集合进一步兜底：即使本节点还没来得及把某个已提交交易加入 committedTxnSet，也不能再次打包。
-        TxnPool.removeAll(globallyCommittedTxnSet);
         return TxnPool.stream()
+                .filter(transaction -> !committedTxnSet.contains(transaction))
                 .filter(transaction -> !lockedTxnPool.contains(transaction))
-                .filter(transaction -> !globallyLockedTxnPool.contains(transaction))
+                .filter(transaction -> !globallyLockedTxnIds.contains(transaction.getId()))
+                .filter(transaction -> !BlockchainTransactionPool.contains(transaction))
                 .filter(predicate)
                 .collect(Collectors.toList());
     }
@@ -738,8 +736,6 @@ public abstract class End extends Node {
     }
 
     protected void lockTransactionsForProposalChain(Block block) {
-        releaseExpiredTransactionLocks();
-        releaseExpiredGlobalTransactionLocks();
         Block current = block;
         // HotStuff/ISSHotStuff proposal 可能携带父链，父链里的未提交块也应锁住交易，避免本节点重复打包。
         while (current != null && !acceptedBlock.contains(current)) {
@@ -749,8 +745,6 @@ public abstract class End extends Node {
     }
 
     protected void lockTransactionsForBlock(Block block) {
-        releaseExpiredTransactionLocks();
-        releaseExpiredGlobalTransactionLocks();
         lockTransactionsForBlockWithoutTimeoutCleanup(block);
     }
 
@@ -759,12 +753,16 @@ public abstract class End extends Node {
             return;
         }
         int blockId = block.getId();
-        Set<Transaction> lockedForBlock = blockLockedTransactions.computeIfAbsent(blockId, ignored -> new HashSet<>());
+        Set<Transaction> lockedForBlock = blockLockedTransactions.computeIfAbsent(
+                blockId,
+                ignored -> new HashSet<>()
+        );
         for (Transaction transaction : block.getTransactions()) {
-            if (transaction == null || committedTxnSet.contains(transaction)) {
+            if (transaction == null
+                    || committedTxnSet.contains(transaction)
+                    || BlockchainTransactionPool.contains(transaction)) {
                 continue;
             }
-            // 先记录交易，再锁定；这样先收到区块、后收到交易广播时不会把同一交易重复加入池子。
             TxnSet.add(transaction);
             TxnPool.add(transaction);
             // 这条 hook 的语义是：
@@ -787,22 +785,29 @@ public abstract class End extends Node {
         claimTransactionsGloballyForBlockWithoutTimeoutCleanup(block);
     }
 
+    /** HotStuff/ISS/OLGR 在 QC 构造完成时调用；只标记认证，不修改任何节点 TxnPool。 */
+    protected void certifyTransactionsForBlock(Block block) {
+        if (block != null) {
+            globallyCertifiedBlockIds.add(block.getId());
+        }
+    }
+
     private void claimTransactionsGloballyForBlockWithoutTimeoutCleanup(Block block) {
         if (block == null || block.getTransactions().isEmpty()) {
             return;
         }
         int blockId = block.getId();
-        Set<Transaction> lockedForBlock = globalBlockLockedTransactions.computeIfAbsent(blockId, ignored -> new HashSet<>());
+        Set<Integer> lockedForBlock = globalBlockLockedTransactionIds.computeIfAbsent(blockId, ignored -> new HashSet<>());
         for (Transaction transaction : block.getTransactions()) {
-            if (transaction == null || globallyCommittedTxnSet.contains(transaction)) {
+            if (transaction == null || BlockchainTransactionPool.contains(transaction)) {
                 continue;
             }
-            lockedForBlock.add(transaction);
-            globalTransactionLockOwners.computeIfAbsent(transaction, ignored -> new HashSet<>()).add(blockId);
-            globallyLockedTxnPool.add(transaction);
+            lockedForBlock.add(transaction.getId());
+            globalTransactionLockOwnerIds.computeIfAbsent(transaction.getId(), ignored -> new HashSet<>()).add(blockId);
+            globallyLockedTxnIds.add(transaction.getId());
         }
         if (lockedForBlock.isEmpty()) {
-            globalBlockLockedTransactions.remove(blockId);
+            globalBlockLockedTransactionIds.remove(blockId);
         } else {
             // leader 首次创建 proposal 时会最先写入；副本后续再看到同一个 blockId 只会命中 putIfAbsent，不会把开始时间往后推。
             globalBlockLockTimes.putIfAbsent(blockId, getCurrentTime());
@@ -810,9 +815,11 @@ public abstract class End extends Node {
     }
 
     protected void commitTransactionsForBlock(Block block) {
-        releaseExpiredTransactionLocks();
-        releaseExpiredGlobalTransactionLocks();
         if (block == null || block.getTransactions().isEmpty()) {
+            if (block != null && isOriginalProposalLeader(block)) {
+                BlockchainTransactionPool.recordLeaderCommittedBlock(this, block);
+                unlockTransactionsGloballyForBlockId(block.getId());
+            }
             return;
         }
         for (Transaction transaction : block.getTransactions()) {
@@ -822,78 +829,50 @@ public abstract class End extends Node {
             // collector 内部按 transactionId 全局去重：任意副本第一次 finality 时扣减 backlog，
             // 后续其它副本提交同一交易不会重复增加 CommittedTransactionCount。
             ISSProcessingRatioDiagnosisCollector.recordTransactionCommitted(transaction.getId(), getCurrentTime());
-            // TxnSet 保留“已见”语义；TxnPool/锁结构清理，表示该交易已经被最终提交，不能再次打包。
             committedTxnSet.add(transaction);
-            globallyCommittedTxnSet.add(transaction);
-            TxnSet.add(transaction);
+            // TxnSet 只负责 pending/proposal-import 的本地幂等。交易已经 local finality 后，
+            // 晚到 RAW 由 compact committed index 拦截，不需要继续保留一份 Transaction 引用。
+            TxnSet.remove(transaction);
+            locallyObservedTransactionIds.remove(transaction.getId());
             TxnPool.remove(transaction);
             // 子类若额外维护“当前待处理交易来源”之类的台账，需要在本地 finality 时一起清掉。
             onTransactionCommittedLocally(transaction);
             lockedTxnPool.remove(transaction);
             Set<Integer> ownerBlockIds = transactionLockOwners.remove(transaction);
-            if (ownerBlockIds == null) {
-                continue;
-            }
-            for (Integer ownerBlockId : new HashSet<>(ownerBlockIds)) {
-                Set<Transaction> ownerTransactions = blockLockedTransactions.get(ownerBlockId);
-                if (ownerTransactions == null) {
-                    continue;
-                }
-                ownerTransactions.remove(transaction);
-                if (ownerTransactions.isEmpty()) {
-                    blockLockedTransactions.remove(ownerBlockId);
-                    blockLockTimes.remove(ownerBlockId);
-                }
-            }
-            Set<Integer> globalOwnerBlockIds = globalTransactionLockOwners.remove(transaction);
-            if (globalOwnerBlockIds == null) {
-                continue;
-            }
-            globallyLockedTxnPool.remove(transaction);
-            for (Integer ownerBlockId : new HashSet<>(globalOwnerBlockIds)) {
-                Set<Transaction> ownerTransactions = globalBlockLockedTransactions.get(ownerBlockId);
-                if (ownerTransactions == null) {
-                    continue;
-                }
-                ownerTransactions.remove(transaction);
-                if (ownerTransactions.isEmpty()) {
-                    globalBlockLockedTransactions.remove(ownerBlockId);
-                    globalBlockLockTimes.remove(ownerBlockId);
+            if (ownerBlockIds != null) {
+                for (Integer ownerBlockId : new HashSet<>(ownerBlockIds)) {
+                    Set<Transaction> ownerTransactions = blockLockedTransactions.get(ownerBlockId);
+                    if (ownerTransactions == null) {
+                        continue;
+                    }
+                    ownerTransactions.remove(transaction);
+                    if (ownerTransactions.isEmpty()) {
+                        blockLockedTransactions.remove(ownerBlockId);
+                        blockLockTimes.remove(ownerBlockId);
+                    }
                 }
             }
         }
         blockLockedTransactions.remove(block.getId());
         blockLockTimes.remove(block.getId());
-        globalBlockLockedTransactions.remove(block.getId());
-        globalBlockLockTimes.remove(block.getId());
+        if (isOriginalProposalLeader(block)) {
+            BlockchainTransactionPool.recordLeaderCommittedBlock(this, block);
+            unlockTransactionsGloballyForBlockId(block.getId());
+        }
+    }
+
+    private boolean isOriginalProposalLeader(Block block) {
+        return block != null
+                && block.getProposer() != null
+                && block.getProposer().getNodeID() == this.getNodeID();
     }
 
     protected void releaseExpiredTransactionLocks() {
-        if (blockLockTimes.isEmpty()) {
-            return;
-        }
-        long currentTime = getCurrentTime();
-        List<Integer> expiredBlockIds = blockLockTimes.entrySet().stream()
-                .filter(entry -> currentTime - entry.getValue() >= TRANSACTION_LOCK_TIMEOUT)
-                .map(Map.Entry::getKey)
-                .collect(Collectors.toList());
-        for (Integer expiredBlockId : expiredBlockIds) {
-            unlockTransactionsForBlockId(expiredBlockId);
-        }
+        // 仅保留兼容入口；本轮确认 proposal claim 只能由 commit 或显式 abandon 释放。
     }
 
     protected void releaseExpiredGlobalTransactionLocks() {
-        // 全局 proposal claim 不能沿用本地 3s 锁超时直接释放。
-        //
-        // 原因是 HotStuff 轮换 leader 的 block finality 往往就落在 3~5s 左右；
-        // 如果全局 claim 先于真正 commit 被超时释放，下一个 leader 还没收到最终提交，
-        // 就会重新从自己的本地 TxnPool 把同一笔交易选出来，形成重复打包。
-        //
-        // 因此全局 claim 只在两种情况下释放：
-        // 1. 交易被任意已提交区块最终确认；
-        // 2. 整轮实验 reset，统一清空静态状态。
-        //
-        // 这里保留 globalBlockLockTimes 元数据，便于后续若要做“显式丢块/回滚后再释放”的更细逻辑时继续扩展。
+        // 仅保留兼容入口；全局 claim 同样不按时间自动释放。
     }
 
     private void unlockTransactionsForBlockId(Integer blockId) {
@@ -923,56 +902,66 @@ public abstract class End extends Node {
         if (blockId == null) {
             return;
         }
-        Set<Transaction> transactions = globalBlockLockedTransactions.remove(blockId);
+        Set<Integer> transactionIds = globalBlockLockedTransactionIds.remove(blockId);
         globalBlockLockTimes.remove(blockId);
-        if (transactions == null || transactions.isEmpty()) {
+        if (transactionIds == null || transactionIds.isEmpty()) {
             return;
         }
-        for (Transaction transaction : transactions) {
-            Set<Integer> owners = globalTransactionLockOwners.get(transaction);
+        for (Integer transactionId : transactionIds) {
+            Set<Integer> owners = globalTransactionLockOwnerIds.get(transactionId);
             if (owners == null) {
                 continue;
             }
             owners.remove(blockId);
             if (owners.isEmpty()) {
-                globalTransactionLockOwners.remove(transaction);
-                globallyLockedTxnPool.remove(transaction);
+                globalTransactionLockOwnerIds.remove(transactionId);
+                globallyLockedTxnIds.remove(transactionId);
             }
         }
+    }
+
+    /**
+     * 协议显式确认 proposal 被合法替代/废弃时调用。certified proposal 不能 abandon；交易只解锁，
+     * 仍留在各节点本地 TxnPool，后续可重新打包。
+     */
+    protected final void abandonProposal(int blockId) {
+        if (globallyCertifiedBlockIds.contains(blockId)) {
+            throw new IllegalStateException("Cannot abandon certified proposal block=" + blockId);
+        }
+        unlockTransactionsForBlockId(blockId);
+        unlockTransactionsGloballyForBlockId(blockId);
     }
 
     public boolean receiveTransaction(Transaction transaction) {
         if (transaction == null) {
             return false;
         }
-        if (committedTxnSet.contains(transaction) || globallyCommittedTxnSet.contains(transaction)) {
-            TxnSet.add(transaction);
+        if (committedTxnSet.contains(transaction) || BlockchainTransactionPool.contains(transaction)) {
             // 即使该交易已经提交，子类仍可能需要知道：
             // “本次事件来自正常交易广播路径，而不是 proposal 导入路径”。
             onTransactionObservedFromReceivePath(transaction);
             return false;
         }
-        // TxnSet 是“已见交易”集合，TxnPool 是等待后续区块打包的交易池；重复交易只记录一次。
-        if (!TxnSet.add(transaction)) {
-            // 对 ISSHotStuff 来说，这里非常关键：
-            // 交易可能先被某个 proposal 被动导入 TxnPool，后续才真正通过正常广播到达本节点。
-            // 虽然这时 TxnSet.add() 会失败，但来源必须从 “PROPOSAL_IMPORTED” 升级成 “RAW_ARRIVAL”。
-            onTransactionObservedFromReceivePath(transaction);
-            return false;
+        boolean firstRawObservation = locallyObservedTransactionIds.add(transaction.getId());
+        boolean firstLocalPoolInsertion = TxnSet.add(transaction);
+        if (firstLocalPoolInsertion) {
+            TxnPool.add(transaction);
         }
-        TxnPool.add(transaction);
         onTransactionObservedFromReceivePath(transaction);
-        // 交易流默认开启后，BEST_EFFORT/BEST_EFFORT_WAIT leader 可能正等待交易；用 hook 唤醒共识层而不是让 End 了解具体协议。
-        onTransactionAccepted(transaction);
-        return true;
+        if (firstRawObservation && firstLocalPoolInsertion) {
+            // 交易流默认开启后，BEST_EFFORT/BEST_EFFORT_WAIT leader 可能正等待交易；
+            // 每个 owner 在自己的真实网络到达时刻被唤醒，并从自己的 TxnPool 选交易。
+            onTransactionAccepted(transaction);
+        }
+        return firstLocalPoolInsertion;
     }
 
     /**
      * 正常交易广播路径上的观测 hook。
      *
      * 它和 onTransactionAccepted(...) 的区别是：
-     * - onTransactionAccepted 只在 TxnSet.add() 成功、也就是“第一次通过正常接收路径入池”时触发；
-     * - 这里即使交易已经先被 proposal 导入、导致 TxnSet.add() 失败，也仍会触发。
+     * - onTransactionAccepted 只在本节点第一次通过正常接收路径观察到该 transactionId 时触发；
+     * - 这里即使交易已经先由 proposal 导入本地池，也仍会触发。
      *
      * 这样像 ISSHotStuff 这类需要区分“真实交易到达”与“proposal 被动导入”的协议，
      * 才能在交易后到达时把来源从 imported 升级成 raw arrival。
@@ -982,7 +971,7 @@ public abstract class End extends Node {
     }
 
     /**
-     * proposal / proposal-chain 把交易被动导入本地 TxnPool 时触发的 hook。
+     * proposal / proposal-chain 把交易被动导入本节点 TxnPool 时触发的 hook。
      *
      * 默认 End 不需要感知这个来源；ISSHotStuff 会覆盖它，维护“raw arrival / proposal imported”
      * 两类来源的本地记账。
@@ -994,7 +983,8 @@ public abstract class End extends Node {
     /**
      * 本地 finality 后的清理 hook。
      *
-     * 默认 End 只清理通用的 TxnPool / lock 结构；子类若维护额外台账，可在这里同步删除。
+     * End 已负责从本节点 TxnPool 清理 committed 交易；子类若维护额外来源/gate 台账，
+     * 可在这里同步删除。该 hook 不会修改其它节点的交易池。
      */
     protected void onTransactionCommittedLocally(Transaction transaction) {
         // 普通 End 不维护额外台账。
@@ -1031,11 +1021,12 @@ public abstract class End extends Node {
         if (transactions == null || transactions.isEmpty()) {
             return;
         }
+        SharedTransactionBatch sharedBatch = new SharedTransactionBatch(transactions);
         for (End peer : getSimulatedEnds()) {
             if (peer.getNodeID() == this.getNodeID()) {
                 continue;
             }
-            TransactionTrafficSender.sendBatch(this, peer, transactions);
+            TransactionTrafficSender.sendBatch(this, peer, sharedBatch);
         }
     }
 

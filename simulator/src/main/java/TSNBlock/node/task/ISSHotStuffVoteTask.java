@@ -29,6 +29,38 @@ public class ISSHotStuffVoteTask extends ConsensusMessageTask {
             SP peerSP,
             SPLabel allocatedSPLabel
     ) {
+        this(
+                from,
+                to,
+                payload,
+                votedBlock,
+                originTime,
+                view,
+                segmentId,
+                sequenceNumber,
+                peerSP,
+                allocatedSPLabel,
+                "ISS-HOTSTUFF"
+        );
+    }
+
+    /**
+     * 为 ISS 派生协议开放协议标签，避免 OLGR-BFT 为完全相同的 vote 载荷复制网络实现。
+     * protocolName 只影响日志与统计归类，不改变 vote 的接收者、payload、TCP 连接或重传行为。
+     */
+    protected ISSHotStuffVoteTask(
+            ISSHotStuffEnd from,
+            ISSHotStuffEnd to,
+            int payload,
+            ISSHotStuffBlock votedBlock,
+            long originTime,
+            long view,
+            int segmentId,
+            int sequenceNumber,
+            SP peerSP,
+            SPLabel allocatedSPLabel,
+            String protocolName
+    ) {
         super(
                 from,
                 to,
@@ -38,7 +70,7 @@ public class ISSHotStuffVoteTask extends ConsensusMessageTask {
                 peerSP,
                 originTime,
                 view,
-                "ISS-HOTSTUFF",
+                protocolName,
                 "vote"
         );
         this.votedBlock = votedBlock;

@@ -120,3 +120,7 @@ ENV/
 
 # Local research checkout: E:\InputFile\GitBase\OBFTBlock\mirbft-research-iss
 /mirbft-research-iss/
+
+# Local conversation context and scratch prompts.
+/Progress.md
+/TODOPrompt.md

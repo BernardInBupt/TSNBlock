@@ -11,6 +11,7 @@ import TSNBlock.node.task.ConsensusProcessingStage;
 import TSNBlock.node.task.ConsensusProcessingSubject;
 import TSNBlock.node.task.AbstractScheduledTask;
 import TSNBlock.simulator.ConsensusTimeBreakdownCollector;
+import TSNBlock.simulator.ExperimentCLoadController;
 import TSNBlock.simulator.ISSProcessingRatioDiagnosisCollector;
 
 import java.util.HashMap;
@@ -118,11 +119,17 @@ public abstract class ElectEnd extends End {
     }
 
     protected void registerConsensusBlock(Block block) {
+        if (!retainHistoricalConsensusDiagnostics()) {
+            return;
+        }
         NodeConsensus.computeIfAbsent(block, ignored -> new HashMap<>());
         BlockConsensus.putIfAbsent(block, 0);
     }
 
     protected void recordConsensusFinality(Block block, long consensusTime) {
+        if (!retainHistoricalConsensusDiagnostics()) {
+            return;
+        }
         // 先记录节点级 finality，再在达到 BFT 阈值时写入块级 finality。
         registerConsensusBlock(block);
         if (NodeConsensus.get(block).containsKey(this)) {
@@ -136,6 +143,15 @@ public abstract class ElectEnd extends End {
         } else if (currentValue == countThreshold) {
             BlockConsensus.put(block, Math.toIntExact(consensusTime));
         }
+    }
+
+    /**
+     * ExperimentC's result is the full-block-QC threshold in its compact summary file. Per-block,
+     * per-replica finality maps do not affect safety, QC construction, cycle counting or that
+     * result, and retaining them throughout an unbounded load ramp is prohibitively expensive.
+     */
+    protected boolean retainHistoricalConsensusDiagnostics() {
+        return !ExperimentCLoadController.isActive();
     }
 
     public static void addOverTimeTimes() {
@@ -193,6 +209,31 @@ public abstract class ElectEnd extends End {
             String debugDescription,
             Runnable continuation
     ) {
+        runAfterConsensusProcessingDelay(
+                stage,
+                subject,
+                -1,
+                transactionCount,
+                voteCount,
+                debugDescription,
+                continuation
+        );
+    }
+
+    /**
+     * 带 proposal 来源 leader 的处理入口。
+     *
+     * 来源 leader 只进入统计归因，不影响处理公式、任务时刻或 continuation 因果关系。
+     */
+    protected final void runAfterConsensusProcessingDelay(
+            ConsensusProcessingStage stage,
+            ConsensusProcessingSubject subject,
+            int proposalLeaderNodeId,
+            int transactionCount,
+            int voteCount,
+            String debugDescription,
+            Runnable continuation
+    ) {
         long processingDelay = consensusProcessingDelay(stage, transactionCount, voteCount);
         if (processingDelay <= 0L) {
             continuation.run();
@@ -207,6 +248,7 @@ public abstract class ElectEnd extends End {
                 this.getNodeID(),
                 stage,
                 subject,
+                proposalLeaderNodeId,
                 processingStartTime,
                 scheduledTime
         );

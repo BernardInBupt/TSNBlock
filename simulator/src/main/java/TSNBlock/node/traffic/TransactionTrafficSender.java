@@ -9,6 +9,7 @@ import TSNBlock.node.routing.SPLabel;
 import TSNBlock.node.structure.Transaction;
 import TSNBlock.node.task.TransactionBatchBroadcastTask;
 import TSNBlock.node.task.TransactionBroadcastTask;
+import TSNBlock.node.task.SharedTransactionBatch;
 
 import java.util.Collection;
 import java.util.Map;
@@ -60,6 +61,24 @@ public final class TransactionTrafficSender {
                 routeSelection.allocatedSPLabel,
                 routeSelection.peerSP,
                 transactions,
+                getCurrentTime()
+        );
+        sendPreparedTask(source, routeSelection, task);
+    }
+
+    public static void sendBatch(End source, End destination, SharedTransactionBatch batch) {
+        if (batch == null || batch.size() == 0) {
+            return;
+        }
+        RouteSelection routeSelection = selectRoute(source, destination.getNodeID());
+        TransactionBatchBroadcastTask task = new TransactionBatchBroadcastTask(
+                source,
+                destination,
+                Math.multiplyExact(batch.size(), BLOCKCHAIN_TRANSACTION_PAYLOAD_BYTES),
+                routeSelection.connection,
+                routeSelection.allocatedSPLabel,
+                routeSelection.peerSP,
+                batch,
                 getCurrentTime()
         );
         sendPreparedTask(source, routeSelection, task);

@@ -20,6 +20,7 @@ public class BlockConfiguration {
         genesisSizeConf.put("TSNBlock.node.consensus.PBFT", BFT_EMPTY_BLOCK_SIZE);
         genesisSizeConf.put("TSNBlock.node.consensus.HotStuff", BFT_EMPTY_BLOCK_SIZE);
         genesisSizeConf.put("TSNBlock.node.consensus.ISSHotStuff", BFT_EMPTY_BLOCK_SIZE);
+        genesisSizeConf.put("TSNBlock.node.consensus.OLGRBFT", BFT_EMPTY_BLOCK_SIZE);
     }
 
 }

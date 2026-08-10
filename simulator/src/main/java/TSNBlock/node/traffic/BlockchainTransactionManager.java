@@ -5,6 +5,7 @@ import TSNBlock.node.structure.Transaction;
 import TSNBlock.node.task.BlockchainTransactionBatchFlushTask;
 import TSNBlock.node.task.BlockchainTransactionGeneratorTask;
 import TSNBlock.simulator.ISSProcessingRatioDiagnosisCollector;
+import TSNBlock.simulator.TimeSensitiveTransactionLatencyCollector;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -29,6 +30,12 @@ import static TSNBlock.simulator.Timer.putTaskAbsoluteTime;
 public final class BlockchainTransactionManager {
     private static final List<BlockchainTransactionFlow> FLOWS = new ArrayList<>();
     /**
+     * ExperimentC ramp generation. A ramp never removes already queued simulator tasks; instead it
+     * advances this token and lets old generator tasks become no-ops. This preserves already emitted
+     * transactions while ensuring every future arrival is sampled exactly once at the new rate.
+     */
+    private static long generatorGeneration;
+    /**
      * 每个 ingress 节点各自维护一份待发送批次状态。
      *
      * 这里明确按 ingress 分片，而不是全局只维护一个大窗口，原因是：
@@ -44,6 +51,7 @@ public final class BlockchainTransactionManager {
     public static void reset() {
         FLOWS.clear();
         PENDING_BATCH_STATES.clear();
+        generatorGeneration = 0L;
     }
 
     public static void startIfEnabled() {
@@ -52,6 +60,7 @@ public final class BlockchainTransactionManager {
         }
         FLOWS.clear();
         PENDING_BATCH_STATES.clear();
+        generatorGeneration = 0L;
         List<End> blockchainEnds = new ArrayList<>(getSimulatedEnds());
         if (blockchainEnds.isEmpty()) {
             return;
@@ -85,6 +94,9 @@ public final class BlockchainTransactionManager {
                 flow.sampleFee(),
                 timeSensitive
         );
+        // Generation time is the user-visible start time of a TimeSensitive transaction.
+        // The collector deliberately stores this before any ingress batching or network propagation.
+        TimeSensitiveTransactionLatencyCollector.recordGenerated(transaction);
         // 这里是交易全局唯一的生成点；只在这里增加 offered-load/backlog，
         // 不能在 100 个副本各自 receiveTransaction 时重复累计。
         ISSProcessingRatioDiagnosisCollector.recordTransactionGenerated(transaction.getId(), getCurrentTime());
@@ -167,10 +179,43 @@ public final class BlockchainTransactionManager {
 
     private static void scheduleFirstArrival(BlockchainTransactionFlow flow) {
         long startTime = Math.max(getCurrentTime(), BACKGROUND_TRAFFIC_START_TIME);
-        long firstArrival = flow.sampleNextArrivalTime(startTime);
-        if (firstArrival <= BACKGROUND_TRAFFIC_END_TIME) {
-            putTaskAbsoluteTime(new BlockchainTransactionGeneratorTask(flow.getIngressNode(), flow, firstArrival),
-                    firstArrival);
+        scheduleNextArrival(flow, startTime, generatorGeneration);
+    }
+
+    /** Called by the ExperimentC controller after a completed-cycle load step. */
+    public static void applyExperimentCLoadMultiplier(double multiplierXBase) {
+        if (!(multiplierXBase > 0.0d) || Double.isInfinite(multiplierXBase) || Double.isNaN(multiplierXBase)) {
+            throw new IllegalArgumentException("Invalid ExperimentC multiplier=" + multiplierXBase);
+        }
+        BLOCKCHAIN_TRANSACTION_RATE_RATIO = EXPERIMENT_C_BASE_RATE_SCALE * multiplierXBase;
+        generatorGeneration++;
+        long generation = generatorGeneration;
+        long currentTime = getCurrentTime();
+        // FLOWS retains deterministic creation order, so all 100 sources receive the same step at the
+        // same simulation instant without changing their independent random sequences or ingress nodes.
+        for (BlockchainTransactionFlow flow : FLOWS) {
+            scheduleNextArrival(flow, currentTime, generation);
+        }
+    }
+
+    public static boolean isCurrentGeneratorGeneration(long generation) {
+        return generation == generatorGeneration;
+    }
+
+    public static long currentGeneratorGeneration() {
+        return generatorGeneration;
+    }
+
+    public static void scheduleNextArrival(BlockchainTransactionFlow flow, long fromTime, long generation) {
+        if (flow == null || generation != generatorGeneration) {
+            return;
+        }
+        long nextArrivalTime = flow.sampleNextArrivalTime(fromTime);
+        if (nextArrivalTime <= BACKGROUND_TRAFFIC_END_TIME) {
+            putTaskAbsoluteTime(
+                    new BlockchainTransactionGeneratorTask(flow.getIngressNode(), flow, nextArrivalTime, generation),
+                    nextArrivalTime
+            );
         }
     }
 

@@ -8,6 +8,7 @@ import TSNBlock.node.routing.SPLabel;
 import TSNBlock.node.structure.HotStuffBlock;
 import TSNBlock.node.structure.ISSHotStuffBlock;
 import TSNBlock.node.structure.QuorumCertificate;
+import TSNBlock.simulator.TimeSensitiveTransactionLatencyCollector;
 import TSNBlock.node.structure.Transaction;
 import TSNBlock.node.task.AbstractMessageTask;
 import TSNBlock.node.task.ConsensusProcessingStage;
@@ -16,6 +17,7 @@ import TSNBlock.node.task.HotStuffGenesisTask;
 import TSNBlock.node.task.HotStuffProposalTask;
 import TSNBlock.node.task.HotStuffVoteTask;
 import TSNBlock.simulator.ConsensusTimeBreakdownCollector;
+import TSNBlock.simulator.ExperimentCLoadController;
 import TSNBlock.simulator.ISSProcessingRatioDiagnosisCollector;
 
 import java.util.*;
@@ -315,6 +317,7 @@ public class HotStuffEnd extends ElectEnd {
         runAfterConsensusProcessingDelay(
                 ConsensusProcessingStage.REPLICA_PROCESS_PROPOSAL,
                 processingSubjectForBlock(proposalBlock),
+                proposalBlock == null ? -1 : proposalBlock.getProposer().getNodeID(),
                 proposalBlock == null ? 0 : proposalBlock.getTransactionCount(),
                 0,
                 debugDescription,
@@ -407,6 +410,9 @@ public class HotStuffEnd extends ElectEnd {
                     votedBlock.getId(),
                     getCurrentTime()
             );
+            // QC-ready 与 logical commit 明确分离：这里只标记 certified blockId；交易继续留在
+            // 每个节点自己的 TxnPool，并由本地/global claim 排除到 local commit。
+            certifyTransactionsForBlock(votedBlock);
             onQuorumCertificateBuilt(state, votedBlock, qc);
         } finally {
             if (votedBlock != null) {
@@ -469,6 +475,12 @@ public class HotStuffEnd extends ElectEnd {
             if (committedBlock == null) {
                 return;
             }
+            // NonBlock ISS/OLGR may finalize logical commit before this task. The requested
+            // TimeSensitive on-chain timestamp is intentionally this task's completion time,
+            // and the collector keeps the earliest completing replica as the unique value.
+            TimeSensitiveTransactionLatencyCollector.recordFirstCommitExecuteCompletion(
+                    committedBlock, this.getNodeID(), getCurrentTime()
+            );
             if (shouldFinalizeCommitBeforeExecution(state, committedBlock)) {
                 // ISS 的交易登记、TxnPool 清理、连续提交和下一 epoch 调度已经在识别 commit 的时刻完成。
                 // 此处故意不再调用 receiveBlock()/finality callback；这个未来事件只保留 Tcommit(n) 的
@@ -591,6 +603,10 @@ public class HotStuffEnd extends ElectEnd {
             HotStuffBlock votedBlock,
             QuorumCertificate qc
     ) {
+        // ExperimentC measures a full user block at QC formation, not at its later Three-Chain commit.
+        if (votedBlock.getTransactionCount() == MAX_TRANSACTIONS_PER_BLOCK) {
+            ExperimentCLoadController.recordFullBlockQc(votedBlock.getId(), getCurrentTime());
+        }
         long nextProposalView = votedBlock.getView() + 1;
         state.currentView = Math.max(state.currentView, nextProposalView);
         if (isBestEffortLikeMode() && !shouldStartBestEffortBlock()) {
@@ -612,6 +628,11 @@ public class HotStuffEnd extends ElectEnd {
             HotStuffBlock proposalBlock,
             long consensusTime
     ) {
+        // Node 1 sees a unique contiguous chain; genesis must not become a throughput cycle.
+        if (this.nodeID == 1 && committedBlock.getHeight() > 0) {
+            ExperimentCLoadController.recordCompletedCycle(
+                    "HOTSTUFF_HEIGHT_" + committedBlock.getHeight(), getCurrentTime());
+        }
         recordHotStuffCommit(committedBlock, consensusTime);
         printLeaderCommitHeight(committedBlock, proposalBlock, consensusTime);
     }
@@ -812,6 +833,9 @@ public class HotStuffEnd extends ElectEnd {
 
     private void recordHotStuffCommit(HotStuffBlock committedBlock, long commitTime) {
         // HotStuff 的 NodeConsensus 记录每个 block 在每个节点上的 commit 时间。
+        if (!retainHistoricalConsensusDiagnostics()) {
+            return;
+        }
         registerConsensusBlock(committedBlock);
         if (NodeConsensus.get(committedBlock).containsKey(this)) {
             return;

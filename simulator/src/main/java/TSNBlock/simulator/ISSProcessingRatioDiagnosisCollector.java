@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.TreeMap;
 
 import static TSNBlock.settings.SimulationConfiguration.*;
+import TSNBlock.node.node.protocol.OLGRDynamicMembershipManager;
 
 /**
  * HotStuff / ISSHotStuff 高峰期 ProcessingRatio 根因诊断收集器。
@@ -61,7 +62,9 @@ public final class ISSProcessingRatioDiagnosisCollector {
                 + "SegmentConsensusTime,SegmentConsensusCount,TailQcToContiguousCommitTime,TailQcToContiguousCommitCount,"
                 + "EpochGateWaitTime,EpochGateWaitCount,DummyPerRealProposalRatio,SegmentCompletionRate,RealQcRate,"
                 + "ProcessingRatio,FixedProcessingRatio,PerTransactionProcessingRatio,PerVoteProcessingRatio,"
-                + "RealBlockProcessingRatio,DummyProcessingRatio";
+                + "RealBlockProcessingRatio,DummyProcessingRatio,DefaultParallelLeaders,CurrentRealLeaders,"
+                + "CurrentBarrierMembers,MembershipVersion,StartedJoinEventCount,CompletedJoinEventCount,"
+                + "StartedShrinkEventCount,CompletedShrinkEventCount,SuppressedMembershipTriggerCount";
     }
 
     public static void reset(long endTime) {
@@ -70,14 +73,26 @@ public final class ISSProcessingRatioDiagnosisCollector {
         PROPOSAL_LIFECYCLES.clear();
         SEGMENT_LIFECYCLES.clear();
         COMMITTED_TRANSACTION_IDS.clear();
+        pendingAreaLastTime = 0L;
+        pendingTransactionCount = 0L;
+        dumped = false;
+
+        // ExperimentC measures only the offered-load threshold when the full-block QC target is
+        // reached. Its result does not consume the per-block lifecycle, per-segment lifecycle or
+        // pending-area diagnosis table, and retaining those objects grows with P * Epoch for an
+        // experiment with no time limit. Disable this diagnostic-only collector before any event
+        // is recorded; it has no role in proposal validity, QC formation, local finality or load
+        // ramp control. Normal A/B experiments keep the complete diagnosis unchanged.
+        if (ExperimentCLoadController.isActive()) {
+            globalAggregates = null;
+            initialized = false;
+            return;
+        }
         globalAggregates = new GlobalIntervalAggregate[INTERVAL_BUCKET_COUNT];
         for (int index = 0; index < INTERVAL_BUCKET_COUNT; index++) {
             globalAggregates[index] = new GlobalIntervalAggregate();
         }
-        pendingAreaLastTime = 0L;
-        pendingTransactionCount = 0L;
         initialized = true;
-        dumped = false;
     }
 
     /**
@@ -361,6 +376,18 @@ public final class ISSProcessingRatioDiagnosisCollector {
         advancePendingArea(configuredEndTime);
         for (Map.Entry<String, Map<Integer, IntervalAggregate[]>> protocolEntry : AGGREGATES.entrySet()) {
             String protocol = protocolEntry.getKey();
+            // OLGR keeps the historical ISS-oriented CSV name, but its metadata must describe the
+            // active OLGR experiment rather than the unrelated ISS defaults.
+            int parallelLeaders = "OLGR-BFT".equals(protocol)
+                    ? OLGRDynamicMembershipManager.getInstance().currentP()
+                    : ISS_PARALLEL_LEADER_COUNT;
+            int segmentSize = "OLGR-BFT".equals(protocol) ? OLGR_YEAR_SIZE : ISS_SEGMENT_SIZE;
+            OLGRDynamicMembershipManager membership = OLGRDynamicMembershipManager.getInstance();
+            boolean olgr = "OLGR-BFT".equals(protocol);
+            int defaultParallelLeaders = olgr ? membership.defaultP() : ISS_PARALLEL_LEADER_COUNT;
+            int currentRealLeaders = olgr ? membership.currentP() : ISS_PARALLEL_LEADER_COUNT;
+            int currentBarrierMembers = olgr ? membership.currentBarrierMemberCount() : ISS_PARALLEL_LEADER_COUNT;
+            long currentMembershipVersion = olgr ? membership.membershipVersion() : 0L;
             Map<Integer, IntervalAggregate[]> nodeMap = new TreeMap<>(protocolEntry.getValue());
             for (Map.Entry<Integer, IntervalAggregate[]> nodeEntry : nodeMap.entrySet()) {
                 int nodeId = nodeEntry.getKey();
@@ -387,8 +414,8 @@ public final class ISSProcessingRatioDiagnosisCollector {
                             .append(intervalIndex).append(',')
                             .append(intervalStart).append(',')
                             .append(intervalEnd).append(',')
-                            .append(ISS_PARALLEL_LEADER_COUNT).append(',')
-                            .append(ISS_SEGMENT_SIZE).append(',')
+                            .append(parallelLeaders).append(',')
+                            .append(segmentSize).append(',')
                             .append(EXPERIMENT_RUN_SEED).append(',')
                             .append(csvSafe(STUDY_RUN_TAG)).append(',')
                             .append(aggregate.realProposalCount).append(',')
@@ -451,7 +478,16 @@ public final class ISSProcessingRatioDiagnosisCollector {
                             .append((double) aggregate.perTransactionProcessingTime / intervalDuration).append(',')
                             .append((double) aggregate.perVoteProcessingTime / intervalDuration).append(',')
                             .append((double) aggregate.realBlockProcessingTime / intervalDuration).append(',')
-                            .append((double) aggregate.dummyProcessingTime / intervalDuration));
+                            .append((double) aggregate.dummyProcessingTime / intervalDuration).append(',')
+                            .append(defaultParallelLeaders).append(',')
+                            .append(currentRealLeaders).append(',')
+                            .append(currentBarrierMembers).append(',')
+                            .append(currentMembershipVersion).append(',')
+                            .append(olgr ? membership.startedJoinEventCount() : 0L).append(',')
+                            .append(olgr ? membership.completedJoinEventCount() : 0L).append(',')
+                            .append(olgr ? membership.startedShrinkEventCount() : 0L).append(',')
+                            .append(olgr ? membership.completedShrinkEventCount() : 0L).append(',')
+                            .append(olgr ? membership.suppressedTriggerCount() : 0L));
                 }
             }
         }

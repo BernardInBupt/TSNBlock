@@ -8,7 +8,8 @@ import static TSNBlock.settings.SimulationConfiguration.*;
 
 /**
  * 区块链交易到达流。
- * 它使用和一般背景流相同的单高斯泊松模型，但通过 BLOCKCHAIN_TRANSACTION_RATE_RATIO 缩放到 20%。
+ * 它使用和一般背景流相同的单高斯泊松模型，并通过 BLOCKCHAIN_TRANSACTION_RATE_RATIO
+ * 应用当前实验的新基准倍率。
  */
 public class BlockchainTransactionFlow {
     private final int flowId;

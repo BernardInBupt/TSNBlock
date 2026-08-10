@@ -4,6 +4,7 @@ import TSNBlock.node.structure.HotStuffBlock;
 import TSNBlock.node.structure.ISSHotStuffBlock;
 import TSNBlock.node.structure.QuorumCertificate;
 import TSNBlock.node.structure.Transaction;
+import TSNBlock.node.node.protocol.BlockchainTransactionPool;
 import TSNBlock.node.task.AbstractMessageTask;
 import TSNBlock.node.task.ConsensusProcessingStage;
 import TSNBlock.node.task.ConsensusProcessingSubject;
@@ -13,9 +14,11 @@ import TSNBlock.node.task.ISSHotStuffStartEpochTask;
 import TSNBlock.node.task.ISSHotStuffStartSegmentTask;
 import TSNBlock.node.task.ISSHotStuffVoteTask;
 import TSNBlock.simulator.ConsensusTimeBreakdownCollector;
+import TSNBlock.simulator.ExperimentCLoadController;
 import TSNBlock.simulator.ISSProcessingRatioDiagnosisCollector;
 
 import java.util.*;
+import java.util.stream.Collectors;
 
 import static TSNBlock.settings.SimulationConfiguration.*;
 import static TSNBlock.simulator.Main.DEBUGGER_TEXT_FILE;
@@ -80,7 +83,7 @@ public class ISSHotStuffEnd extends HotStuffEnd {
     // 连续交付后的 transactionId -> sequenceNumber 台账，用于尽早暴露“同一交易进入多个已提交 block”的异常。
     private final Map<Integer, Integer> committedTxnIdToSequenceNumber = new HashMap<>();
     /**
-     * 当前仍与本节点本地 TxnPool 生命周期相关的交易来源台账。
+     * 本节点对本地 TxnPool transactionId 的到达来源台账。
      *
      * 这里刻意只关心两类来源：
      * 1. RAW_ARRIVAL：交易真正通过 receiveTransaction() 的正常广播路径到达本节点；
@@ -88,7 +91,7 @@ public class ISSHotStuffEnd extends HotStuffEnd {
      *
      * 之所以需要这层区分，是因为：
      * - epoch gate / 启动摘要里真正想看的，是“本节点实际收到并等待处理的交易”；
-     * - 不是“为了安全锁 proposal 而被顺手塞进 TxnPool 的交易副本”。
+     * - 不是“为了验证 proposal 而看到、但尚未通过真实交易广播到达本节点的交易”。
      */
     private final Map<Integer, TransactionObservationSource> pendingTransactionSources = new HashMap<>();
 
@@ -132,9 +135,13 @@ public class ISSHotStuffEnd extends HotStuffEnd {
     }
 
     @Override
+    protected boolean isBestEffortProposalLeader() {
+        return this.nodeID >= 1 && this.nodeID <= ISS_PARALLEL_LEADER_COUNT;
+    }
+
+    @Override
     protected void onTransactionAccepted(Transaction transaction) {
         maybeDumpIssStateSummaryIfDue("HEARTBEAT");
-        rememberTransactionInBucketQueue(transaction);
         if (!isBestEffortLikeMode()) {
             return;
         }
@@ -168,7 +175,7 @@ public class ISSHotStuffEnd extends HotStuffEnd {
         if (transaction == null) {
             return;
         }
-        if (committedTxnSet.contains(transaction) || globallyCommittedTxnSet.contains(transaction)) {
+        if (committedTxnSet.contains(transaction)) {
             pendingTransactionSources.remove(transaction.getId());
             return;
         }
@@ -188,7 +195,7 @@ public class ISSHotStuffEnd extends HotStuffEnd {
         if (transaction == null) {
             return;
         }
-        if (committedTxnSet.contains(transaction) || globallyCommittedTxnSet.contains(transaction)) {
+        if (committedTxnSet.contains(transaction)) {
             pendingTransactionSources.remove(transaction.getId());
             return;
         }
@@ -765,11 +772,13 @@ public class ISSHotStuffEnd extends HotStuffEnd {
     }
 
     private void recordISSCommit(SegmentState state, ISSHotStuffBlock committedBlock, long consensusTime) {
-        registerConsensusBlock(committedBlock);
-        if (!NodeConsensus.get(committedBlock).containsKey(this)) {
-            NodeConsensus.get(committedBlock).put(this, consensusTime);
-            if (this.nodeID == 1) {
-                BlockConsensus.put(committedBlock, Math.toIntExact(consensusTime));
+        if (retainHistoricalConsensusDiagnostics()) {
+            registerConsensusBlock(committedBlock);
+            if (!NodeConsensus.get(committedBlock).containsKey(this)) {
+                NodeConsensus.get(committedBlock).put(this, consensusTime);
+                if (this.nodeID == 1) {
+                    BlockConsensus.put(committedBlock, Math.toIntExact(consensusTime));
+                }
             }
         }
         state.committedSequenceNumbers.add(committedBlock.getSequenceNumber());
@@ -822,6 +831,14 @@ public class ISSHotStuffEnd extends HotStuffEnd {
         discardObsoleteSegmentsBefore(cleanupBeforeEpoch);
         discardEpochLaunchStatesBefore(cleanupBeforeEpoch);
         if (this.nodeID == 1 && cleanupBeforeEpoch > previousCleanupBeforeEpoch) {
+            // Node 1 can advance this boundary only after every real sequence slot in the prior
+            // Epoch is delivered contiguously. Tail dummies do not count as an ExperimentC cycle.
+            for (int completedEpoch = previousCleanupBeforeEpoch;
+                 completedEpoch < cleanupBeforeEpoch;
+                 completedEpoch++) {
+                ExperimentCLoadController.recordCompletedCycle(
+                        "ISS_EPOCH_" + completedEpoch, getCurrentTime());
+            }
             dumpIssStateSummary("EPOCH_BOUNDARY_" + cleanupBeforeEpoch);
         }
         if (lastContiguousCommittedSequenceNumber >= getEffectiveBlockStopHeightLimit()) {
@@ -972,7 +989,8 @@ public class ISSHotStuffEnd extends HotStuffEnd {
             return super.shouldFinalizeCommitBeforeExecution(state, committedBlock);
         }
         // 默认情况下，ISS 的安全提交判定已经由共享 3-chain 规则完成。此后立即登记 committed transactions、
-        // 清理 TxnPool、推进全局连续 sequence number，并让下一 epoch 获得启动资格；不等待 Tcommit(n)。
+        // 清理本节点 TxnPool，并在原 Segment leader 上登记全局档案/释放 claim；随后推进连续
+        // sequence number，让下一 epoch 获得启动资格，不等待 Tcommit(n)。
         // Tcommit(n) 任务仍由 HotStuffEnd 安排并在后台运行，因此这是“解除 epoch 因果依赖”，不是删除时延。
         //
         // 诊断实验可以显式打开 ISS_COMMIT_EXECUTION_BLOCKS_EPOCH，恢复“执行完成后才 finality”的旧语义。
@@ -992,6 +1010,12 @@ public class ISSHotStuffEnd extends HotStuffEnd {
         }
         SegmentState segmentState = (SegmentState) state;
         ISSHotStuffBlock issVotedBlock = (ISSHotStuffBlock) votedBlock;
+        // Lifecycle/empty placeholders can form QCs but cannot demonstrate user transaction capacity.
+        if (!issVotedBlock.isTailDummy()
+                && !issVotedBlock.isTimeoutPlaceholder()
+                && issVotedBlock.getTransactionCount() == MAX_TRANSACTIONS_PER_BLOCK) {
+            ExperimentCLoadController.recordFullBlockQc(issVotedBlock.getId(), getCurrentTime());
+        }
         if (issVotedBlock.isTailDummy()) {
             Integer dummyIndex = segmentState.tailDummyIndexes.remove(issVotedBlock.getId());
             Long dummyBroadcastStartTime = segmentState.tailDummyBroadcastStartTimes.remove(issVotedBlock.getId());
@@ -1070,30 +1094,32 @@ public class ISSHotStuffEnd extends HotStuffEnd {
     }
 
     private Set<Transaction> selectTransactionsForBuckets(SegmentState state) {
-        Set<Integer> packableIds = new HashSet<>();
-        for (Transaction transaction : packableTransactionsSnapshot(candidate -> belongsToSegmentOwnedBuckets(state, candidate) && !isTransactionProposedInEpoch(state.epoch, candidate))) {
-            packableIds.add(transaction.getId());
+        Map<Integer, List<Transaction>> candidatesByBucket = new HashMap<>();
+        for (Transaction transaction : packableTransactionsSnapshot(
+                candidate -> belongsToSegmentOwnedBuckets(state, candidate)
+                        && !isTransactionProposedInEpoch(state.epoch, candidate))) {
+            candidatesByBucket
+                    .computeIfAbsent(bucketOf(transaction), ignored -> new ArrayList<>())
+                    .add(transaction);
+        }
+        for (List<Transaction> candidates : candidatesByBucket.values()) {
+            candidates.sort(Transaction::compareTo);
         }
         LinkedHashSet<Transaction> selectedTransactions = new LinkedHashSet<>();
         List<Integer> orderedBuckets = new ArrayList<>(state.assignedBucketIds);
         Collections.sort(orderedBuckets);
+        Map<Integer, Integer> nextIndexByBucket = new HashMap<>();
         while (selectedTransactions.size() < MAX_TRANSACTIONS_PER_BLOCK) {
             boolean madeProgress = false;
             for (Integer bucketId : orderedBuckets) {
-                LinkedHashMap<Integer, Transaction> bucketQueue = bucketQueues.get(bucketId);
-                if (bucketQueue == null || bucketQueue.isEmpty()) {
+                List<Transaction> candidates = candidatesByBucket.get(bucketId);
+                int nextIndex = nextIndexByBucket.getOrDefault(bucketId, 0);
+                if (candidates == null || nextIndex >= candidates.size()) {
                     continue;
                 }
-                for (Transaction transaction : bucketQueue.values()) {
-                    if (!packableIds.contains(transaction.getId())) {
-                        continue;
-                    }
-                    if (!selectedTransactions.add(transaction)) {
-                        continue;
-                    }
-                    madeProgress = true;
-                    break;
-                }
+                selectedTransactions.add(candidates.get(nextIndex));
+                nextIndexByBucket.put(bucketId, nextIndex + 1);
+                madeProgress = true;
                 if (selectedTransactions.size() >= MAX_TRANSACTIONS_PER_BLOCK) {
                     break;
                 }
@@ -1146,7 +1172,8 @@ public class ISSHotStuffEnd extends HotStuffEnd {
             if (!belongsToSegmentOwnedBuckets(state, transaction)) {
                 return false;
             }
-            if (committedTxnSet.contains(transaction) || globallyCommittedTxnSet.contains(transaction)) {
+            if (committedTxnSet.contains(transaction)
+                    || BlockchainTransactionPool.contains(transaction)) {
                 return false;
             }
             Integer ownerBlockId = proposedTxnOwnerByEpoch
@@ -1268,12 +1295,8 @@ public class ISSHotStuffEnd extends HotStuffEnd {
     }
 
     private void rememberTransactionInBucketQueue(Transaction transaction) {
-        if (transaction == null) {
-            return;
-        }
-        bucketQueues
-                .computeIfAbsent(bucketOf(transaction), ignored -> new LinkedHashMap<>())
-                .putIfAbsent(transaction.getId(), transaction);
+        // TxnPool 已经是本节点唯一的 pending 集合；构块时按本地快照临时分桶，
+        // 不再复制一份内容相同的持久化 bucket queue。
     }
 
     private void rememberTransactionsInBucketQueues(Collection<Transaction> transactions) {
@@ -1286,19 +1309,7 @@ public class ISSHotStuffEnd extends HotStuffEnd {
     }
 
     private void removeTransactionsFromBucketQueues(Collection<Transaction> transactions) {
-        if (transactions == null || transactions.isEmpty()) {
-            return;
-        }
-        for (Transaction transaction : transactions) {
-            LinkedHashMap<Integer, Transaction> bucketQueue = bucketQueues.get(bucketOf(transaction));
-            if (bucketQueue == null) {
-                continue;
-            }
-            bucketQueue.remove(transaction.getId());
-            if (bucketQueue.isEmpty()) {
-                bucketQueues.remove(bucketOf(transaction));
-            }
-        }
+        // 无持久化 bucket queue，无需清理。
     }
 
     private int bucketOf(Transaction transaction) {
@@ -1394,15 +1405,17 @@ public class ISSHotStuffEnd extends HotStuffEnd {
 
     /**
      * “净待处理交易”的定义：
-     * 1. 当前仍在本地 TxnPool 中；
-     * 2. 尚未本地/全局最终提交；
+     * 1. 当前仍在本节点 TxnPool；
+     * 2. 尚未本地/leader-global commit，也未被 proposal claim；
      * 3. 来源必须是 RAW_ARRIVAL，而不是仅由 proposal 导入。
      */
     private boolean isNetPendingTransaction(Transaction transaction) {
         return transaction != null
                 && TxnPool.contains(transaction)
                 && !committedTxnSet.contains(transaction)
-                && !globallyCommittedTxnSet.contains(transaction)
+                && !lockedTxnPool.contains(transaction)
+                && !globallyLockedTxnIds.contains(transaction.getId())
+                && !BlockchainTransactionPool.contains(transaction)
                 && observationSourceOf(transaction) == TransactionObservationSource.RAW_ARRIVAL;
     }
 
@@ -1410,7 +1423,7 @@ public class ISSHotStuffEnd extends HotStuffEnd {
         return transaction != null
                 && TxnPool.contains(transaction)
                 && !committedTxnSet.contains(transaction)
-                && !globallyCommittedTxnSet.contains(transaction)
+                && !BlockchainTransactionPool.contains(transaction)
                 && observationSourceOf(transaction) == TransactionObservationSource.PROPOSAL_IMPORTED;
     }
 
@@ -1428,7 +1441,7 @@ public class ISSHotStuffEnd extends HotStuffEnd {
         return netPendingTransactionsSnapshot().size();
     }
 
-    private int countProposalImportedTransactions() {
+    protected int countProposalImportedTransactions() {
         int count = 0;
         for (Transaction transaction : TxnPool) {
             if (isProposalImportedOnlyTransaction(transaction)) {
@@ -1450,7 +1463,7 @@ public class ISSHotStuffEnd extends HotStuffEnd {
     }
 
     private int countGlobalLockedTransactionsForLaunch() {
-        return uniqueTransactionIds(globallyLockedTxnPool).size();
+        return globallyLockedTxnIds.size();
     }
 
     /**
@@ -1757,7 +1770,7 @@ public class ISSHotStuffEnd extends HotStuffEnd {
      *
      * 这条日志是专门为了回答下面这类问题：
      * - 这一轮 epoch 到底是因为交易数达到阈值才启动，还是因为等待超时才启动？
-     * - 启动时当前 owner leader 本地 TxnPool 里一共看到了多少笔交易？
+     * - 启动时本节点 TxnPool 中有多少笔 RAW、未锁定且尚未 commit 的交易？
      *
      * 因此这里固定打印：
      * - Epoch
@@ -1984,12 +1997,17 @@ public class ISSHotStuffEnd extends HotStuffEnd {
         for (LinkedHashMap<Integer, Transaction> bucketQueue : bucketQueues.values()) {
             bucketQueueTxnIds.addAll(bucketQueue.keySet());
         }
-        Set<Integer> localTxnPoolIds = uniqueTransactionIds(TxnPool);
-        Set<Integer> localCommittedTxnIds = uniqueTransactionIds(committedTxnSet);
-        Set<Integer> localLockedTxnIds = uniqueTransactionIds(lockedTxnPool);
-        Set<Integer> globalCommittedTxnIds = uniqueTransactionIds(globallyCommittedTxnSet);
-        Set<Integer> globalLockedTxnIds = uniqueTransactionIds(globallyLockedTxnPool);
-        Set<Integer> globalPendingProposalTxnIds = uniqueTransactionIdsFromGroups(globalBlockLockedTransactions.values());
+        Set<Integer> localTxnPoolIds = TxnPool.stream()
+                .map(Transaction::getId)
+                .collect(Collectors.toSet());
+        Set<Integer> localLockedTxnIds = lockedTxnPool.stream()
+                .map(Transaction::getId)
+                .collect(Collectors.toSet());
+        Set<Integer> globalLockedTxnIds = new HashSet<>(globallyLockedTxnIds);
+        Set<Integer> globalPendingProposalTxnIds = new HashSet<>();
+        for (Set<Integer> transactionIds : globalBlockLockedTransactionIds.values()) {
+            globalPendingProposalTxnIds.addAll(transactionIds);
+        }
 
         String summary = "ISS StateSummary Reason:" + reason
                 + " Time:" + getCurrentTime()
@@ -2007,11 +2025,13 @@ public class ISSHotStuffEnd extends HotStuffEnd {
                 + " ProposedTxnOwners:" + proposedTxnOwnerCount
                 + " BucketQueueTxnIds:" + bucketQueueTxnIds.size()
                 + " LocalTxnPoolTxnIds:" + localTxnPoolIds.size()
-                + " LocalCommittedTxnIds:" + localCommittedTxnIds.size()
+                + " LocalPackableTxnIds:" + countPackableTransactionsForBlock()
+                + " LocalCommittedTxnIds:" + committedTxnSet.size()
                 + " LocalLockedTxnIds:" + localLockedTxnIds.size()
-                + " GlobalCommittedTxnIds:" + globalCommittedTxnIds.size()
+                + " ProposalImportedTxnIds:" + countProposalImportedTransactions()
+                + " GlobalCommittedTxnIds:" + BlockchainTransactionPool.size()
                 + " GlobalLockedTxnIds:" + globalLockedTxnIds.size()
-                + " GlobalPendingProposalBlocks:" + globalBlockLockedTransactions.size()
+                + " GlobalPendingProposalBlocks:" + globalBlockLockedTransactionIds.size()
                 + " GlobalPendingProposalTxnIds:" + globalPendingProposalTxnIds.size();
         System.out.println(summary);
         appendIssDebuggerLine(summary);
@@ -2299,7 +2319,7 @@ public class ISSHotStuffEnd extends HotStuffEnd {
     /**
      * 当前待处理交易在本节点的来源分类。
      *
-     * 这里不追求记录所有历史，而只关心“当前为什么会出现在本地 TxnPool 里”：
+     * 这里不追求记录所有历史，而只关心“当前 transactionId 为什么会进入本 owner 的来源台账”：
      * - RAW_ARRIVAL：真实通过正常交易广播路径到达；
      * - PROPOSAL_IMPORTED：只是因为观察到 proposal / proposal-chain 才被动导入。
      */

@@ -6,9 +6,7 @@ import TSNBlock.node.routing.SP;
 import TSNBlock.node.routing.SPLabel;
 import TSNBlock.node.structure.Transaction;
 
-import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.List;
 
 /**
@@ -24,7 +22,7 @@ import java.util.List;
  * 把已经进入网络中的批量消息内容一起清空掉。
  */
 public class TransactionBatchBroadcastTask extends TCPMessageTask {
-    private final List<Transaction> transactions;
+    private final SharedTransactionBatch batch;
     private final long createdTime;
 
     public TransactionBatchBroadcastTask(
@@ -38,12 +36,27 @@ public class TransactionBatchBroadcastTask extends TCPMessageTask {
             long createdTime
     ) {
         super(from, to, payload, connection, allocatedSPLabel, peerSP);
-        this.transactions = Collections.unmodifiableList(new ArrayList<>(transactions));
+        this.batch = new SharedTransactionBatch(transactions);
+        this.createdTime = createdTime;
+    }
+
+    public TransactionBatchBroadcastTask(
+            End from,
+            End to,
+            int payload,
+            TCP connection,
+            SPLabel allocatedSPLabel,
+            SP peerSP,
+            SharedTransactionBatch batch,
+            long createdTime
+    ) {
+        super(from, to, payload, connection, allocatedSPLabel, peerSP);
+        this.batch = batch;
         this.createdTime = createdTime;
     }
 
     public List<Transaction> getTransactions() {
-        return transactions;
+        return batch.transactions();
     }
 
     public long getCreatedTime() {
